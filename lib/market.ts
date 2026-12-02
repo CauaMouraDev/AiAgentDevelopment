@@ -117,12 +117,12 @@ export async function getQuotes(tickers: string[]): Promise<Result<{ quotes: Quo
   // Uma requisição por ticker: o plano gratuito da brapi não aceita múltiplos tickers por chamada.
   await Promise.all(
     clean.map(async (ticker) => {
-      const params = new URLSearchParams({ fundamental: "true" });
-      if (token) params.set("token", token);
       try {
+        // Token no cabeçalho (e não na URL) para não aparecer em logs.
         const json = (await getJson(
-          `https://brapi.dev/api/quote/${encodeURIComponent(ticker)}?${params}`,
+          `https://brapi.dev/api/quote/${encodeURIComponent(ticker)}?fundamental=true`,
           5 * 60,
+          token ? { Authorization: `Bearer ${token}` } : undefined,
         )) as { results?: Array<Record<string, unknown>> };
         const r = json.results?.[0];
         if (!r || num(r.regularMarketPrice) === null) {
