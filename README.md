@@ -8,9 +8,11 @@ Site da consultoria financeira **Monixing**, com o agente de IA **FinAgent AI** 
 |---|---|
 | `/` | Apresentação, Selic/CDI/IPCA do dia, serviços, inscrição na newsletter |
 | `/carteira` | Questionário de perfil → alocação de referência por classe de ativo + simulador de juros compostos (bruto, líquido e real) |
+| `/investimentos` | Renda fixa com filtros por indexador (Selic, CDI, IPCA+, prefixado, poupança), produto (Tesouro, CDB, LCI, LCA, LC, debêntures, CRI, CRA) e prazo (até 1 ano, 1–3, 3–5, mais de 5), com rentabilidade bruta, líquida e real; renda variável com ~700 ações, FIIs, ETFs, BDRs, Fiagro, FI-Infra e 30 criptos |
+| `/noticias` | Principais notícias do InfoMoney, Bloomberg Línea e Google News, com filtros por fonte, tema e busca |
 | `/oportunidades` | Radar: renda fixa comparada com o CDI do dia, ações, FIIs e criptos com cotação ao vivo |
 | `/indicadores` | Glossário: Selic, CDI, IPCA, P/L, P/VP, ROE, DY, EV/EBITDA, vacância, Sharpe... |
-| `/newsletter` | **Monixing Daily**, newsletter diária escrita pelo agente com dados oficiais e notícias com fonte |
+| `/newsletter` | **Monixing Daily**, newsletter diária escrita pelo agente com dados oficiais e as maiores notícias do dia, mais as manchetes ao vivo |
 | `/agente` | Chat em tela cheia com o FinAgent AI (também disponível no botão flutuante em todas as páginas) |
 
 ## FinAgent AI
@@ -23,7 +25,21 @@ pela Monixing (`lib/agent/system-prompt.ts`) e estas ferramentas (`lib/agent/too
 - `comparar_renda_fixa` — CDB, LCI/LCA, Tesouro, prefixado e IPCA+ no mesmo prazo
 - `consultar_cotacao` — ações/FIIs/ETFs da B3 (brapi.dev)
 - `consultar_cripto` — criptoativos em reais (CoinGecko)
-- `web_search` — notícias recentes (ferramenta do servidor da Anthropic)
+- `produtos_renda_fixa` — Tesouro Direto, poupança e ofertas cadastradas, com os mesmos filtros do site
+- `ultimas_noticias` — manchetes do InfoMoney, Bloomberg Línea e Google News
+- `web_search` — fatos que não estejam nas outras ferramentas (ferramenta do servidor da Anthropic)
+
+## Fontes de dados
+
+| Dado | Fonte | Atualização no site |
+|---|---|---|
+| Selic, CDI, IPCA, poupança | Banco Central (SGS) | 1 h |
+| Taxas e preços do Tesouro Direto | Tesouro Transparente (arquivo oficial) | 3 h |
+| Ações, FIIs, ETFs, BDRs | brapi.dev | 1 h (lista) / 5 min (radar) |
+| Criptos | CoinGecko | 15 min |
+| Notícias | RSS do InfoMoney, Bloomberg Línea e Google News | 15 min |
+
+As notícias mostram só título, resumo curto e link para a matéria original.
 
 Os cálculos são feitos por código (`lib/finance.ts`), não pelo modelo, e cada resultado traz as premissas usadas.
 Quando uma fonte falha, o site e o agente mostram "indisponível" em vez de estimar.
@@ -59,6 +75,9 @@ próprio; em hospedagem serverless, troque por um banco de dados ou pela lista d
 
 ## Personalização
 
+- `content/produtos.ts` — guia dos produtos de renda fixa e **ofertas de bancos/corretoras** (CDB, LCI, LCA,
+  debêntures, CRI, CRA). Não existe fonte pública gratuita dessas taxas: a equipe cadastra cada oferta com a data
+  e a fonte, e ela aparece automaticamente nos filtros e no FinAgent
 - `content/radar.ts` — ativos acompanhados no radar e na newsletter
 - `content/indicadores.ts` — textos do glossário
 - `content/site.ts` — WhatsApp, e-mail e Instagram exibidos no botão "Fale com um consultor"

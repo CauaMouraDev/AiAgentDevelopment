@@ -5,8 +5,9 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 
 const LINKS = [
-  { href: "/carteira", label: "Monte sua carteira" },
-  { href: "/oportunidades", label: "Oportunidades" },
+  { href: "/carteira", label: "Carteira" },
+  { href: "/investimentos", label: "Investimentos" },
+  { href: "/noticias", label: "Notícias" },
   { href: "/indicadores", label: "Indicadores" },
   { href: "/newsletter", label: "Newsletter" },
   { href: "/agente", label: "FinAgent AI" },

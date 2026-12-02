@@ -4,6 +4,7 @@ import { RADAR } from "@/content/radar";
 import { MODEL } from "@/lib/agent/run";
 import { SYSTEM_PROMPT } from "@/lib/agent/system-prompt";
 import { getCryptoQuotes, getMacroIndicators, getQuotes } from "@/lib/market";
+import { getNews, pickHeadlines } from "@/lib/news";
 
 export type Newsletter = {
   date: string; // aaaa-mm-dd (horário de Brasília)
@@ -22,14 +23,18 @@ Você agora escreve a newsletter diária "Monixing Daily" para o site da Monixin
 Formato (Markdown, entre 500 e 800 palavras):
 # Monixing Daily - <data por extenso>
 ## Resumo do dia (3 a 5 bullets)
+## As maiores notícias (as 5 a 7 manchetes mais importantes do bloco MANCHETES, cada uma com 1 ou 2 frases
+   explicando por que importa para o investidor e o link no formato [Veículo](url))
 ## Juros e inflação (Selic, CDI, IPCA e o que isso significa para a renda fixa)
 ## Bolsa e FIIs (movimentos dos ativos do radar - variação de preço não é recomendação)
 ## Cripto
 ## Conceito do dia (um indicador financeiro explicado de forma simples, com exemplo numérico)
-## Agenda e notícias (fatos relevantes pesquisados na web, com fonte)
 
 Regras adicionais:
-- Use APENAS os números do bloco DADOS DE MERCADO ou de fontes encontradas na pesquisa; cite a fonte e a data.
+- Use APENAS os números do bloco DADOS DE MERCADO e os fatos do bloco MANCHETES (título e resumo); cite a fonte e a data.
+- Não acrescente às notícias fatos, números ou citações que não estejam no título ou no resumo. Se faltar contexto,
+  diga apenas o que a manchete informa.
+- Priorize manchetes sobre juros, inflação, bolsa, câmbio, fiscal e grandes empresas; ignore assuntos sem relação com investimentos.
 - Se um dado estiver indisponível, escreva "dado indisponível" - nunca estime.
 - Não faça recomendação de compra ou venda nem projeções de preço.
 - Termine com: "_Conteúdo educacional. Não constitui recomendação de investimento._"
@@ -37,28 +42,33 @@ Regras adicionais:
 `.trim();
 
 async function generate(date: string): Promise<Newsletter> {
-  const [macro, stocks, fiis, crypto] = await Promise.all([
+  const [news, macro, stocks, fiis, crypto] = await Promise.all([
+    getNews().catch(() => null),
     getMacroIndicators(),
     getQuotes(RADAR.acoes.map((a) => a.ticker)),
     getQuotes(RADAR.fiis.map((a) => a.ticker)),
     getCryptoQuotes(RADAR.cripto.map((c) => c.id)),
   ]);
   const marketData = JSON.stringify({ macro, acoes: stocks, fiis, cripto: crypto }, null, 1);
+  const headlines = news ? pickHeadlines(news.items, 20) : [];
+  const headlinesBlock = headlines.length
+    ? headlines
+        .map((n, i) => `${i + 1}. [${n.publisher}] ${n.title}${n.summary ? ` — ${n.summary}` : ""} (${n.publishedAt}) ${n.link}`)
+        .join("\n")
+    : "Manchetes indisponíveis hoje: escreva 'notícias indisponíveis' na seção de notícias.";
 
   const client = new Anthropic();
   const convo: Anthropic.Beta.BetaMessageParam[] = [
     {
       role: "user",
       content:
-        `Escreva a newsletter de ${date}. Pesquise as principais notícias de economia e mercado do Brasil e do mundo de hoje.\n\n` +
+        `Escreva a newsletter de ${date}.\n\n` +
+        `<manchetes fontes="InfoMoney, Bloomberg Línea e Google News">\n${headlinesBlock}\n</manchetes>\n\n` +
         `<dados_de_mercado>\n${marketData}\n</dados_de_mercado>`,
     },
   ];
 
-  let message: Anthropic.Beta.BetaMessage;
-  // Turnos longos de pesquisa podem pausar (pause_turn); o turno é reenviado para continuar, até 3 vezes.
-  for (let attempt = 0; ; attempt++) {
-    message = await client.beta.messages
+  const message = await client.beta.messages
       .stream({
         model: MODEL,
         max_tokens: 32000,
@@ -69,13 +79,9 @@ async function generate(date: string): Promise<Newsletter> {
           { type: "text", text: SYSTEM_PROMPT },
           { type: "text", text: NEWSLETTER_INSTRUCTIONS },
         ],
-        tools: [{ type: "web_search_20260209", name: "web_search", max_uses: 5 }],
         messages: convo,
       })
       .finalMessage();
-    if (message.stop_reason !== "pause_turn" || attempt >= 3) break;
-    convo.push({ role: "assistant", content: message.content });
-  }
 
   if (message.stop_reason === "refusal") throw new Error("Geração da newsletter recusada pelo modelo.");
 
@@ -86,13 +92,11 @@ async function generate(date: string): Promise<Newsletter> {
     .trim();
   if (!markdown) throw new Error("Newsletter vazia.");
 
-  // Fontes citadas pela pesquisa na web
+  if (message.stop_reason === "max_tokens") throw new Error("Newsletter cortada pelo limite de tamanho.");
+
+  // Fontes: as manchetes que a newsletter efetivamente linkou
   const sources = new Map<string, string>();
-  for (const block of message.content) {
-    if (block.type === "web_search_tool_result" && Array.isArray(block.content)) {
-      for (const r of block.content) if (r.type === "web_search_result") sources.set(r.url, r.title);
-    }
-  }
+  for (const n of headlines) if (markdown.includes(n.link)) sources.set(n.link, `${n.publisher}: ${n.title}`);
 
   return {
     date,

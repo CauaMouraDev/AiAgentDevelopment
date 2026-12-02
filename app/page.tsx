@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { MacroTiles } from "@/components/MacroTiles";
+import { NewsCard } from "@/components/NewsBrowser";
+import { getNews, pickHeadlines } from "@/lib/news";
 import { NewsletterForm } from "@/components/NewsletterForm";
 import { SITE } from "@/content/site";
 
-export const revalidate = 3600;
+export const revalidate = 900;
 
 const SERVICES = [
   {
@@ -14,9 +16,9 @@ const SERVICES = [
   },
   {
     icon: "◎",
-    title: "Radar de oportunidades",
-    text: "Renda fixa comparada com o CDI do dia, ações, FIIs e criptos que acompanhamos, com cotações ao vivo.",
-    href: "/oportunidades",
+    title: "Produtos de investimento",
+    text: "Tesouro, CDB, LCI, LCA, debêntures, ações, FIIs, ETFs e criptos com filtros por indexador e prazo.",
+    href: "/investimentos",
   },
   {
     icon: "∑",
@@ -32,7 +34,9 @@ const SERVICES = [
   },
 ];
 
-export default function Home() {
+export default async function Home() {
+  const news = await getNews().catch(() => null);
+  const headlines = news ? pickHeadlines(news.items, 6) : [];
   const contact = [
     SITE.whatsapp && { label: "WhatsApp", href: `https://wa.me/${SITE.whatsapp}` },
     SITE.email && { label: "E-mail", href: `mailto:${SITE.email}` },
@@ -63,6 +67,23 @@ export default function Home() {
           <MacroTiles />
         </div>
       </section>
+
+      {headlines.length > 0 && (
+        <section className="section-tight">
+          <div className="container">
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 16, flexWrap: "wrap" }}>
+              <div>
+                <span className="eyebrow">Principais notícias</span>
+                <h2>O que está mexendo com o mercado</h2>
+              </div>
+              <Link href="/noticias">Ver todas as notícias →</Link>
+            </div>
+            <div className="grid grid-3">
+              {headlines.map((n) => <NewsCard key={n.id} n={n} />)}
+            </div>
+          </div>
+        </section>
+      )}
 
       <section className="section">
         <div className="container">

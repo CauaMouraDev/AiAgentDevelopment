@@ -1,7 +1,11 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { compareFixedIncome, compoundInterest } from "@/lib/finance";
+import { TERM_BUCKETS } from "@/content/produtos";
+import { getFixedIncomeCatalog } from "@/lib/fixed-income-catalog";
 import { getCryptoQuotes, getMacroIndicators, getQuotes } from "@/lib/market";
+import { NEWS_TOPICS } from "@/lib/news-types";
+import { getNews } from "@/lib/news";
 
 /**
  * Ferramentas do FinAgent AI.
@@ -49,6 +53,24 @@ const schemas = {
   consultar_cotacao: z.object({ tickers: z.array(z.string().min(3).max(12)).min(1).max(10) }).strict(),
 
   consultar_cripto: z.object({ ids: z.array(z.string().min(2).max(64)).min(1).max(10) }).strict(),
+
+  ultimas_noticias: z
+    .object({
+      tema: z.enum(NEWS_TOPICS).optional(),
+      busca: z.string().max(60).optional(),
+    })
+    .strict(),
+
+  produtos_renda_fixa: z
+    .object({
+      indexador: z.enum(["Selic", "CDI", "IPCA+", "Prefixado", "Poupança"]).optional(),
+      produto: z
+        .enum(["Tesouro Direto", "CDB", "LCI", "LCA", "LC", "Debênture", "Debênture incentivada", "CRI", "CRA", "Poupança"])
+        .optional(),
+      prazo: z.enum(["ate1", "1a3", "3a5", "mais5"]).optional(),
+      somente_isentos: z.boolean().optional(),
+    })
+    .strict(),
 } as const;
 
 export type ToolName = keyof typeof schemas;
@@ -59,6 +81,8 @@ export const TOOL_LABELS: Record<ToolName, string> = {
   comparar_renda_fixa: "Comparando aplicações de renda fixa",
   consultar_cotacao: "Consultando cotações na B3",
   consultar_cripto: "Consultando cotações de criptoativos",
+  ultimas_noticias: "Lendo as últimas notícias",
+  produtos_renda_fixa: "Consultando produtos de renda fixa",
 };
 
 export const CLIENT_TOOLS: Anthropic.Beta.BetaTool[] = [
@@ -162,6 +186,46 @@ export const CLIENT_TOOLS: Anthropic.Beta.BetaTool[] = [
         ids: { type: "array", items: { type: "string" }, description: "IDs da CoinGecko, ex.: [\"bitcoin\", \"ethereum\"]" },
       },
       required: ["ids"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "ultimas_noticias",
+    description:
+      "Retorna as manchetes mais recentes (últimas 72h) de InfoMoney, Bloomberg Línea e Google News, com veículo, data, " +
+      "resumo e link. Filtre por tema e/ou palavra-chave. Use para perguntas sobre o que está acontecendo no mercado.",
+    eager_input_streaming: true,
+    strict: true,
+    input_schema: {
+      type: "object",
+      properties: {
+        tema: { type: "string", enum: [...NEWS_TOPICS] },
+        busca: { type: "string", description: "Palavra-chave, ex.: Petrobras, Copom, dólar" },
+      },
+      required: [],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "produtos_renda_fixa",
+    description:
+      "Lista investimentos de renda fixa disponíveis: títulos do Tesouro Direto (taxas oficiais do último dia publicado), " +
+      "poupança e ofertas cadastradas pela Monixing, com taxa, vencimento e rentabilidade bruta, líquida e real estimadas. " +
+      "Filtre por indexador, produto e prazo (ate1 = até 1 ano, 1a3, 3a5, mais5 = mais de 5 anos).",
+    eager_input_streaming: true,
+    strict: true,
+    input_schema: {
+      type: "object",
+      properties: {
+        indexador: { type: "string", enum: ["Selic", "CDI", "IPCA+", "Prefixado", "Poupança"] },
+        produto: {
+          type: "string",
+          enum: ["Tesouro Direto", "CDB", "LCI", "LCA", "LC", "Debênture", "Debênture incentivada", "CRI", "CRA", "Poupança"],
+        },
+        prazo: { type: "string", enum: ["ate1", "1a3", "3a5", "mais5"] },
+        somente_isentos: { type: "boolean" },
+      },
+      required: [],
       additionalProperties: false,
     },
   },
@@ -273,6 +337,69 @@ export async function runTool(name: string, rawInput: unknown): Promise<ToolOutc
         const i = schemas.consultar_cotacao.parse(parsed.data);
         const r = await getQuotes(i.tickers);
         return { content: JSON.stringify(r), isError: !r.ok };
+      }
+
+      case "ultimas_noticias": {
+        const i = schemas.ultimas_noticias.parse(parsed.data);
+        const news = await getNews();
+        const q = i.busca?.toLowerCase();
+        const items = news.items
+          .filter((n) => (!i.tema || n.topic === i.tema) && (!q || `${n.title} ${n.summary}`.toLowerCase().includes(q)))
+          .slice(0, 15)
+          .map((n) => ({ veiculo: n.publisher, titulo: n.title, resumo: n.summary || null, tema: n.topic, publicado_em: n.publishedAt, link: n.link }));
+        return {
+          content: JSON.stringify({
+            noticias: items,
+            fontes_indisponiveis: news.failedSources,
+            observacao: "Use só o que está no título e no resumo; cite o veículo e o link.",
+          }),
+          isError: false,
+        };
+      }
+
+      case "produtos_renda_fixa": {
+        const i = schemas.produtos_renda_fixa.parse(parsed.data);
+        const catalog = await getFixedIncomeCatalog();
+        const r2 = (n: number | null) => (n === null ? null : round2(n));
+        const rows = catalog.rows
+          .filter(
+            (r) =>
+              (!i.indexador || r.indexer === i.indexador) &&
+              (!i.produto || r.kind === i.produto) &&
+              (!i.prazo || r.term === null || r.term === i.prazo) &&
+              (!i.somente_isentos || r.taxExempt),
+          )
+          .sort((a, b) => (b.netAnnual ?? -Infinity) - (a.netAnnual ?? -Infinity))
+          .slice(0, 25)
+          .map((r) => ({
+            nome: r.name,
+            produto: r.kind,
+            emissor: r.issuer,
+            taxa: r.rateLabel,
+            vencimento: r.maturity,
+            prazo: r.term ? TERM_BUCKETS.find((b) => b.id === r.term)?.label : "sem vencimento",
+            bruto_aa_estimado: r2(r.grossAnnual),
+            liquido_aa_estimado: r2(r.netAnnual),
+            real_liquido_aa_estimado: r2(r.realNetAnnual),
+            isento_ir: r.taxExempt,
+            garantia: r.guarantee,
+            liquidez: r.liquidity,
+            fonte: r.source,
+            data_referencia: r.referenceDate,
+          }));
+        return {
+          content: JSON.stringify({
+            resultados: rows,
+            mercado: catalog.market,
+            indisponivel: catalog.unavailable,
+            premissas: catalog.assumptions,
+            observacao:
+              rows.length === 0
+                ? "Nenhum produto cadastrado com esses filtros. Ofertas de bancos (CDB, LCI, LCA...) só aparecem se a equipe as cadastrou; não invente taxas - sugira usar comparar_renda_fixa com a taxa que a pessoa recebeu."
+                : undefined,
+          }),
+          isError: false,
+        };
       }
 
       case "consultar_cripto": {

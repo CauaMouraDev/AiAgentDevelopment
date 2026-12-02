@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Markdown } from "@/components/Markdown";
 import { NewsletterForm } from "@/components/NewsletterForm";
 import { fmtDateTime } from "@/lib/format";
+import { getNews, pickHeadlines } from "@/lib/news";
 import { getDailyNewsletter, type Newsletter } from "@/lib/newsletter";
 
 export const dynamic = "force-dynamic";
@@ -13,12 +15,15 @@ export const metadata: Metadata = {
 };
 
 export default async function NewsletterPage() {
-  let edition: Newsletter | null = null;
-  try {
-    edition = await getDailyNewsletter();
-  } catch (err) {
-    console.error("Newsletter unavailable", err);
-  }
+  const [editionResult, news] = await Promise.all([
+    getDailyNewsletter().catch((err) => {
+      console.error("Newsletter unavailable", err);
+      return null;
+    }),
+    getNews().catch(() => null),
+  ]);
+  const edition: Newsletter | null = editionResult;
+  const headlines = news ? pickHeadlines(news.items, 10) : [];
 
   return (
     <>
@@ -28,29 +33,48 @@ export default async function NewsletterPage() {
           <h1>Monixing Daily</h1>
           <p className="lead" style={{ marginBottom: 24 }}>
             Todo dia útil: juros, bolsa, FIIs, cripto e um conceito financeiro explicado. Escrita pelo FinAgent AI com dados
-            oficiais e notícias com fonte, e revisada pelas regras da Monixing.
+            oficiais e as maiores notícias do InfoMoney, da Bloomberg Línea e do Google News, sempre com link para a fonte.
           </p>
           <NewsletterForm />
         </div>
       </section>
       <section className="section-tight">
-        <div className="container" style={{ maxWidth: 820 }}>
-          {edition ? (
-            <article className="card">
-              <p className="dim">Edição de {edition.date.split("-").reverse().join("/")} · gerada em {fmtDateTime(edition.generatedAt)}</p>
-              <Markdown>{edition.markdown}</Markdown>
-              {edition.sources.length > 0 && (
-                <>
-                  <h3 style={{ marginTop: 24 }}>Fontes consultadas</h3>
-                  <ul className="dim" style={{ paddingLeft: "1.2em" }}>
-                    {edition.sources.map((s) => <li key={s.url}><a href={s.url} target="_blank" rel="noopener noreferrer">{s.title}</a></li>)}
-                  </ul>
-                </>
-              )}
-            </article>
-          ) : (
-            <p className="notice">A edição de hoje ainda não está disponível. Volte em alguns minutos.</p>
-          )}
+        <div className="container newsletter-layout">
+          <div>
+            {edition ? (
+              <article className="card">
+                <p className="dim">Edição de {edition.date.split("-").reverse().join("/")} · gerada em {fmtDateTime(edition.generatedAt)}</p>
+                <Markdown>{edition.markdown}</Markdown>
+                {edition.sources.length > 0 && (
+                  <>
+                    <h3 style={{ marginTop: 24 }}>Notícias citadas</h3>
+                    <ul className="dim" style={{ paddingLeft: "1.2em" }}>
+                      {edition.sources.map((s) => <li key={s.url}><a href={s.url} target="_blank" rel="noopener noreferrer">{s.title}</a></li>)}
+                    </ul>
+                  </>
+                )}
+              </article>
+            ) : (
+              <p className="notice">A edição de hoje ainda não está disponível. Enquanto isso, veja as manchetes ao lado.</p>
+            )}
+          </div>
+          <aside className="card">
+            <span className="eyebrow">Ao vivo</span>
+            <h3>Manchetes de hoje</h3>
+            {headlines.length > 0 ? (
+              <ul className="headline-list">
+                {headlines.map((n) => (
+                  <li key={n.id}>
+                    <a href={n.link} target="_blank" rel="noopener noreferrer">{n.title}</a>
+                    <div className="dim">{n.publisher} · {n.topic}</div>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="muted">Notícias indisponíveis no momento.</p>
+            )}
+            <Link href="/noticias" style={{ display: "inline-block", marginTop: 12 }}>Ver todas as notícias →</Link>
+          </aside>
         </div>
       </section>
     </>

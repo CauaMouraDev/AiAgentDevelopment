@@ -23,7 +23,9 @@ export function Footer() {
           <div>
             <h4>Monixing</h4>
             <ul>
+              <li><Link href="/investimentos">Produtos de investimento</Link></li>
               <li><Link href="/oportunidades">Radar de oportunidades</Link></li>
+              <li><Link href="/noticias">Notícias</Link></li>
               <li><Link href="/agente">FinAgent AI</Link></li>
               <li><Link href="/#contato">Fale com um consultor</Link></li>
             </ul>
@@ -33,7 +35,8 @@ export function Footer() {
           Conteúdo educacional e informativo. As informações deste site e as respostas do FinAgent AI não constituem
           recomendação de compra ou venda de ativos nem substituem uma avaliação financeira profissional. Rentabilidade
           passada não garante rentabilidade futura. Cotações e indicadores vêm de fontes públicas (Banco Central do Brasil,
-          brapi.dev, CoinGecko) e podem ter atraso. © {new Date().getFullYear()} Monixing.
+          Tesouro Transparente, brapi.dev, CoinGecko) e as notícias pertencem aos seus veículos (InfoMoney, Bloomberg Línea e
+          outros via Google News) e podem ter atraso. © {new Date().getFullYear()} Monixing.
         </p>
       </div>
     </footer>

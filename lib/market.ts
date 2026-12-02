@@ -49,22 +49,51 @@ export type MacroIndicator = {
   referenceDate: string; // dd/mm/aaaa, como publicado pelo BCB
 };
 
+type SgsPoint = { data: string; dataFim?: string; valor: string };
+
+const fmtBrDate = (d: Date) =>
+  `${String(d.getUTCDate()).padStart(2, "0")}/${String(d.getUTCMonth() + 1).padStart(2, "0")}/${d.getUTCFullYear()}`;
+
+/**
+ * Último ponto publicado de uma série do SGS.
+ * O endpoint "ultimos/N" às vezes responde 304 sem conteúdo; nesse caso consulta por intervalo de datas.
+ */
+async function sgsLatest(code: number, revalidateSeconds: number): Promise<SgsPoint | undefined> {
+  const base = `https://api.bcb.gov.br/dados/serie/bcdata.sgs.${code}/dados`;
+  try {
+    const json = (await getJson(`${base}/ultimos/1?formato=json`, revalidateSeconds)) as SgsPoint[];
+    if (json.length) return json.at(-1);
+  } catch {
+    // tenta pelo intervalo de datas abaixo
+  }
+  const end = new Date();
+  const start = new Date(end.getTime() - 400 * 24 * 3600 * 1000);
+  const json = (await getJson(
+    `${base}?formato=json&dataInicial=${fmtBrDate(start)}&dataFinal=${fmtBrDate(new Date(end.getTime() + 40 * 24 * 3600 * 1000))}`,
+    revalidateSeconds,
+  )) as SgsPoint[];
+  return json.at(-1);
+}
+
+/** A série da Selic meta publica valores até a próxima reunião do Copom; nunca exibe data futura. */
+function notAfterToday(brDate: string) {
+  const [d, m, y] = brDate.split("/").map(Number);
+  const today = new Date();
+  return new Date(Date.UTC(y, m - 1, d)) > today ? fmtBrDate(today) : brDate;
+}
+
 async function fetchSgs(key: MacroKey): Promise<Result<MacroIndicator>> {
   const { code, label } = SGS_SERIES[key];
   const source = `Banco Central do Brasil - SGS série ${code}`;
   try {
-    const json = (await getJson(
-      `https://api.bcb.gov.br/dados/serie/bcdata.sgs.${code}/dados/ultimos/1?formato=json`,
-      60 * 60,
-    )) as Array<{ data: string; valor: string }>;
-    const last = json.at(-1);
+    const last = await sgsLatest(code, 60 * 60);
     const value = last ? Number(last.valor.replace(",", ".")) : NaN;
     if (!last || !Number.isFinite(value)) {
       return { ok: false, error: "Série sem valor publicado", source };
     }
     return {
       ok: true,
-      data: { key, label, value, referenceDate: last.data },
+      data: { key, label, value, referenceDate: notAfterToday(last.data) },
       source,
       fetchedAt: new Date().toISOString(),
     };
@@ -213,6 +242,175 @@ export async function getCryptoQuotes(ids: string[]): Promise<Result<{ quotes: C
       return { ok: false, error: `Cotação indisponível para: ${missing.join(", ")}`, source };
     }
     return { ok: true, data: { quotes, missing }, source, fetchedAt: new Date().toISOString() };
+  } catch (err) {
+    return { ok: false, error: `Falha ao consultar a CoinGecko: ${errorMessage(err)}`, source };
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Poupança (BCB SGS 195)                                              */
+/* ------------------------------------------------------------------ */
+
+export type Poupanca = { monthly: number; annualized: number; periodStart: string; periodEnd: string };
+
+/** Rentabilidade da poupança (depósitos a partir de 04/05/2012) no último período mensal publicado. */
+export async function getPoupanca(): Promise<Result<Poupanca>> {
+  const source = "Banco Central do Brasil - SGS série 195";
+  try {
+    const last = await sgsLatest(195, 6 * 60 * 60);
+    const monthly = last ? Number(last.valor.replace(",", ".")) : NaN;
+    if (!last || !Number.isFinite(monthly)) return { ok: false, error: "Série sem valor publicado", source };
+    return {
+      ok: true,
+      data: {
+        monthly,
+        annualized: (Math.pow(1 + monthly / 100, 12) - 1) * 100,
+        periodStart: last.data,
+        periodEnd: last.dataFim ?? "",
+      },
+      source,
+      fetchedAt: new Date().toISOString(),
+    };
+  } catch (err) {
+    return { ok: false, error: `Falha ao consultar o BCB: ${errorMessage(err)}`, source };
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* brapi.dev - lista de ativos da B3                                   */
+/* ------------------------------------------------------------------ */
+
+export type AssetClass = "Ações" | "FIIs" | "ETFs" | "BDRs" | "Fiagro" | "FI-Infra" | "Cripto";
+
+export type ListedAsset = {
+  symbol: string;
+  name: string;
+  assetClass: AssetClass;
+  sector: string | null;
+  price: number | null;
+  changePercent: number | null;
+  volume: number | null;
+  marketCap: number | null;
+};
+
+const SECTOR_PT: Record<string, string> = {
+  "Retail Trade": "Varejo",
+  "Energy Minerals": "Petróleo e gás",
+  "Health Services": "Saúde",
+  "Health Technology": "Saúde (tecnologia)",
+  Utilities: "Energia e saneamento",
+  Finance: "Financeiro",
+  "Consumer Services": "Serviços ao consumidor",
+  "Consumer Non-Durables": "Consumo não-cíclico",
+  "Consumer Durables": "Consumo durável",
+  "Non-Energy Minerals": "Mineração e siderurgia",
+  "Commercial Services": "Serviços comerciais",
+  "Distribution Services": "Distribuição",
+  Transportation: "Transporte e logística",
+  "Technology Services": "Tecnologia",
+  "Electronic Technology": "Eletrônicos",
+  "Process Industries": "Química e papel",
+  Communications: "Telecomunicações",
+  "Producer Manufacturing": "Bens de capital",
+  "Industrial Services": "Serviços industriais",
+  Miscellaneous: "Outros",
+};
+
+function classOf(type: unknown, subType: unknown): AssetClass | null {
+  if (type === "stock") return "Ações";
+  if (type === "bdr") return "BDRs";
+  if (type === "fund") {
+    if (subType === "fii") return "FIIs";
+    if (subType === "etf") return "ETFs";
+    if (subType === "fi-agro") return "Fiagro";
+    if (subType === "fi-infra") return "FI-Infra";
+  }
+  return null;
+}
+
+/**
+ * Lista os ativos mais negociados da B3 por tipo (ações, fundos listados e BDRs).
+ * Poucas requisições por hora: cada chamada traz até 300 ativos.
+ */
+export async function getListedAssets(): Promise<Result<ListedAsset[]>> {
+  const source = "brapi.dev";
+  const token = process.env.BRAPI_TOKEN;
+  const headers = token ? { Authorization: `Bearer ${token}` } : undefined;
+  const queries = [
+    { type: "stock", limit: 300 },
+    { type: "fund", limit: 300 },
+    { type: "bdr", limit: 100 },
+  ];
+  const settled = await Promise.allSettled(
+    queries.map((q) =>
+      getJson(
+        `https://brapi.dev/api/quote/list?type=${q.type}&sortBy=volume&sortOrder=desc&limit=${q.limit}`,
+        60 * 60,
+        headers,
+      ),
+    ),
+  );
+
+  const assets: ListedAsset[] = [];
+  for (const r of settled) {
+    if (r.status !== "fulfilled") continue;
+    const rows = (r.value as { stocks?: Array<Record<string, unknown>> }).stocks ?? [];
+    for (const s of rows) {
+      const assetClass = classOf(s.type, s.subType);
+      const symbol = str(s.stock);
+      if (!assetClass || !symbol || num(s.close) === null) continue;
+      // Ignora ativos praticamente sem negociação
+      if ((num(s.volume) ?? 0) < 100) continue;
+      // Ignora direitos e recibos de subscrição (ações: finais 1, 2, 9, 10; fundos: finais 12 a 15)
+      if (assetClass === "Ações" ? /[A-Z](1|2|9|10)$/.test(symbol) : /1[2-5]$/.test(symbol)) continue;
+      const sector = str(s.sector);
+      assets.push({
+        symbol,
+        name: str(s.name) ?? symbol,
+        assetClass,
+        sector: assetClass === "Ações" && sector ? SECTOR_PT[sector] ?? sector : null,
+        price: num(s.close),
+        changePercent: num(s.change),
+        volume: num(s.volume),
+        marketCap: num(s.market_cap),
+      });
+    }
+  }
+
+  if (assets.length === 0) {
+    const reason = settled.find((r): r is PromiseRejectedResult => r.status === "rejected")?.reason;
+    return { ok: false, error: `Lista de ativos indisponível${reason ? `: ${errorMessage(reason)}` : ""}`, source };
+  }
+  return { ok: true, data: assets, source, fetchedAt: new Date().toISOString() };
+}
+
+/** Os 30 maiores criptoativos por valor de mercado, em reais (CoinGecko). */
+export async function getCryptoMarkets(): Promise<Result<ListedAsset[]>> {
+  const source = "CoinGecko";
+  try {
+    const json = (await getJson(
+      "https://api.coingecko.com/api/v3/coins/markets?vs_currency=brl&order=market_cap_desc&per_page=30&page=1",
+      15 * 60,
+    )) as Array<Record<string, unknown>>;
+    const STABLE = new Set(["usdt", "usdc", "dai", "fdusd", "usde", "tusd", "pyusd", "usds", "usd1"]);
+    const data = json.flatMap((c): ListedAsset[] => {
+      const symbol = str(c.symbol)?.toUpperCase();
+      if (!symbol || num(c.current_price) === null) return [];
+      return [
+        {
+          symbol,
+          name: str(c.name) ?? symbol,
+          assetClass: "Cripto",
+          sector: STABLE.has(symbol.toLowerCase()) ? "Stablecoin" : null,
+          price: num(c.current_price),
+          changePercent: num(c.price_change_percentage_24h),
+          volume: num(c.total_volume),
+          marketCap: num(c.market_cap),
+        },
+      ];
+    });
+    if (data.length === 0) return { ok: false, error: "Lista de criptoativos vazia", source };
+    return { ok: true, data, source, fetchedAt: new Date().toISOString() };
   } catch (err) {
     return { ok: false, error: `Falha ao consultar a CoinGecko: ${errorMessage(err)}`, source };
   }
