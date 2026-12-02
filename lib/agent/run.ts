@@ -1,0 +1,117 @@
+import Anthropic from "@anthropic-ai/sdk";
+import { SITE_CONTEXT, SYSTEM_PROMPT } from "./system-prompt";
+import { CLIENT_TOOLS, TOOL_LABELS, isToolName, runTool } from "./tools";
+
+export const MODEL = "claude-opus-5-5";
+const MAX_ITERATIONS = 8;
+
+export type AgentEvent =
+  | { type: "text"; text: string }
+  | { type: "tool"; name: string; label: string }
+  | { type: "done" }
+  | { type: "error"; message: string };
+
+let client: Anthropic | null = null;
+function getClient() {
+  client ??= new Anthropic();
+  return client;
+}
+
+function todayBR() {
+  return new Intl.DateTimeFormat("pt-BR", { dateStyle: "full", timeZone: "America/Sao_Paulo" }).format(new Date());
+}
+
+/**
+ * Executa o FinAgent AI para uma conversa e emite eventos (texto em streaming e uso de ferramentas).
+ * O loop de ferramentas roda no servidor; a chave da API nunca chega ao navegador.
+ */
+export async function runAgent(
+  history: Anthropic.Beta.BetaMessageParam[],
+  emit: (event: AgentEvent) => void,
+  signal?: AbortSignal,
+) {
+  const messages: Anthropic.Beta.BetaMessageParam[] = [...history];
+  let jsonRetries = 0;
+
+  for (let iteration = 0; iteration < MAX_ITERATIONS; iteration++) {
+    const stream = getClient().beta.messages.stream(
+      {
+        model: MODEL,
+        max_tokens: 32000,
+        betas: ["server-side-fallback-2026-07-01"],
+        fallbacks: "default",
+        output_config: { effort: "medium" },
+        cache_control: { type: "ephemeral" },
+        system: [
+          { type: "text", text: SYSTEM_PROMPT },
+          { type: "text", text: SITE_CONTEXT },
+          { type: "text", text: `Data de hoje: ${todayBR()}.` },
+        ],
+        tools: [...CLIENT_TOOLS, { type: "web_search_20260209", name: "web_search", max_uses: 3 }],
+        messages,
+      },
+      { signal },
+    );
+
+    stream.on("text", (delta) => emit({ type: "text", text: delta }));
+    stream.on("streamEvent", (event) => {
+      if (event.type === "content_block_start" && event.content_block.type === "server_tool_use") {
+        emit({ type: "tool", name: "web_search", label: "Pesquisando na web" });
+      }
+    });
+
+    let message: Anthropic.Beta.BetaMessage;
+    try {
+      message = await stream.finalMessage();
+      jsonRetries = 0;
+    } catch (err) {
+      // Erros da API (auth, limite, etc.) sobem; JSON de ferramenta ilegível ou conexão caída são re-tentados.
+      if (err instanceof Anthropic.APIError || signal?.aborted || jsonRetries++ >= 2) throw err;
+      continue;
+    }
+
+    if (message.stop_reason === "refusal") {
+      emit({
+        type: "text",
+        text: "\n\nNão consigo ajudar com esse pedido. Posso explicar conceitos de investimento, indicadores ou fazer simulações.",
+      });
+      break;
+    }
+
+    if (message.stop_reason === "pause_turn") {
+      messages.push({ role: "assistant", content: message.content });
+      continue;
+    }
+
+    const toolUses = message.content.filter((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === "tool_use");
+    if (toolUses.length === 0) break;
+
+    if (message.stop_reason === "max_tokens") {
+      throw new Error("A resposta excedeu o limite de tamanho antes de concluir a chamada de ferramenta.");
+    }
+
+    messages.push({ role: "assistant", content: message.content });
+
+    for (const t of toolUses) {
+      emit({ type: "tool", name: t.name, label: isToolName(t.name) ? TOOL_LABELS[t.name] : t.name });
+    }
+    const results = await Promise.all(toolUses.map((t) => runTool(t.name, t.input)));
+    messages.push({
+      role: "user",
+      content: toolUses.map(
+        (t, idx): Anthropic.Beta.BetaToolResultBlockParam => ({
+          type: "tool_result",
+          tool_use_id: t.id,
+          content: results[idx].content,
+          is_error: results[idx].isError,
+        }),
+      ),
+    });
+
+    if (iteration === MAX_ITERATIONS - 1) {
+      emit({ type: "text", text: "\n\n_(Limite de etapas atingido. Tente reformular a pergunta em partes menores.)_" });
+    }
+  }
+
+  emit({ type: "done" });
+}

@@ -1,0 +1,51 @@
+import type { Metadata } from "next";
+import { CompoundSimulator } from "@/components/CompoundSimulator";
+import { PortfolioBuilder } from "@/components/PortfolioBuilder";
+import { getMacroIndicators } from "@/lib/market";
+
+export const revalidate = 3600;
+
+export const metadata: Metadata = {
+  title: "Monte sua carteira",
+  description: "Descubra seu perfil de investidor, veja uma alocação de referência e simule juros compostos com IR e inflação.",
+};
+
+export default async function CarteiraPage() {
+  const macro = await getMacroIndicators();
+  const cdi = macro.cdi.ok ? macro.cdi.data : null;
+  const ipca = macro.ipca12m.ok ? macro.ipca12m.data : null;
+  const rateSource = [
+    cdi ? `Taxa inicial = CDI de ${cdi.value.toFixed(2).replace(".", ",")}% a.a. (BCB, ${cdi.referenceDate}).` : "CDI indisponível no momento; taxa inicial ilustrativa.",
+    ipca ? `Inflação inicial = IPCA 12 meses de ${ipca.value.toFixed(2).replace(".", ",")}% (BCB, ${ipca.referenceDate}).` : "IPCA indisponível no momento; inflação inicial ilustrativa.",
+  ].join(" ");
+
+  return (
+    <>
+      <section className="page-head">
+        <div className="container">
+          <span className="eyebrow">Planejamento</span>
+          <h1>Monte sua carteira</h1>
+          <p className="lead">
+            Uma boa carteira começa pelo perfil: prazo, objetivo e o quanto você aguenta ver o patrimônio oscilar.
+            Responda às perguntas e veja uma alocação de referência entre as classes de ativos.
+          </p>
+        </div>
+      </section>
+      <section className="section-tight">
+        <div className="container"><PortfolioBuilder /></div>
+      </section>
+      <section className="section">
+        <div className="container">
+          <span className="eyebrow">Simulador</span>
+          <h2>Juros compostos: quanto seu dinheiro pode virar</h2>
+          <p className="muted" style={{ maxWidth: 760 }}>
+            Veja a diferença entre valor <strong>bruto</strong> (antes do IR), <strong>líquido</strong> (depois do IR) e{" "}
+            <strong>real</strong> (descontada a inflação, em poder de compra de hoje).
+          </p>
+          <CompoundSimulator defaultRate={cdi ? Math.round(cdi.value * 100) / 100 : null}
+            defaultInflation={ipca ? Math.round(ipca.value * 100) / 100 : null} rateSource={rateSource} />
+        </div>
+      </section>
+    </>
+  );
+}
