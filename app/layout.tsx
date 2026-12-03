@@ -4,18 +4,17 @@ import "@fontsource/exo-2/latin-500.css";
 import "@fontsource/exo-2/latin-600.css";
 import "@fontsource/exo-2/latin-700.css";
 import "@fontsource/exo-2/latin-800.css";
-import "@fontsource/inter/latin-400.css";
-import "@fontsource/inter/latin-500.css";
-import "@fontsource/inter/latin-600.css";
-import "@fontsource/jetbrains-mono/latin-400.css";
-import "@fontsource/jetbrains-mono/latin-500.css";
+import "@fontsource/barlow/latin-400.css";
+import "@fontsource/barlow/latin-500.css";
+import "@fontsource/barlow/latin-600.css";
+import "@fontsource/barlow/latin-700.css";
+import "@fontsource/share-tech-mono/latin-400.css";
 import "./globals.css";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { ChatWidget } from "@/components/ChatWidget";
 import { Suspense } from "react";
 import { TickerTape } from "@/components/brand/TickerTape";
-import { Motion } from "@/components/brand/Motion";
 import { LiveRefresh } from "@/components/brand/LiveRefresh";
 import { CookieNotice } from "@/components/CookieNotice";
 
@@ -41,7 +40,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <main id="conteudo" tabIndex={-1}>{children}</main>
         <Footer />
         <ChatWidget />
-        <Motion />
         <LiveRefresh />
         <CookieNotice />
       </body>

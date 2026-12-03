@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { RADAR } from "@/content/radar";
+import { Seta } from "@/components/brand/Icons";
 import { fmtBRL, fmtDateTime, fmtNum, fmtPct } from "@/lib/format";
 import { getCryptoSparks, getDollarSeries, getListedAssets, getMacroIndicators, getPoupanca } from "@/lib/market";
 import { getTesouroBonds } from "@/lib/tesouro";
@@ -222,7 +223,7 @@ export async function MarketDashboard() {
               ))}
             </ul>
             <p className="dim">Maior taxa de compra de cada tipo. Taxa alta não é recomendação: títulos longos oscilam até o vencimento.{" "}
-              <Link href="/investimentos#renda-fixa">Comparar todos →</Link></p>
+              <Link href="/investimentos#renda-fixa">Comparar todos <Seta /></Link></p>
           </>
         )}
       </Widget>

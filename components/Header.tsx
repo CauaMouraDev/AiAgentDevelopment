@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { IconMenu } from "./brand/Icons";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -30,7 +31,7 @@ export function Header() {
           <span className="wordmark">MONIXING</span>
         </Link>
         <button className="nav-toggle" aria-label={open ? "Fechar menu" : "Abrir menu"} aria-expanded={open} aria-controls="nav-principal" onClick={() => setOpen((o) => !o)}>
-          ☰
+          <IconMenu />
         </button>
         <nav id="nav-principal" className={`nav ${open ? "open" : ""}`} aria-label="Principal">
           {LINKS.map((l) => (

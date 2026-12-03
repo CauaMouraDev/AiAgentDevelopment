@@ -65,10 +65,10 @@ export default function TermosPage() {
       <h2 id="licencas">5. Propriedade intelectual e licenças</h2>
       <ul>
         <li>A marca Monixing, o logotipo e os textos do site pertencem à Monixing.</li>
-        <li>Fontes tipográficas Exo 2, Inter e JetBrains Mono: SIL Open Font License 1.1, hospedadas no próprio site.</li>
+        <li>Fontes tipográficas Exo 2, Barlow e Share Tech Mono: SIL Open Font License 1.1, hospedadas no próprio site.</li>
         <li>
-          Componentes visuais adaptados da comunidade 21st.dev: “Market Heatmap” (ssych ui) e “Beams Background” (jahed),
-          usados conforme as condições de uso do 21st.dev e dos autores.
+          Componente visual adaptado da comunidade 21st.dev: “Market Heatmap” (ssych ui),
+          usado conforme as condições de uso do 21st.dev e dos autores.
         </li>
         <li>
           Bibliotecas de código aberto: Next.js e React (MIT), Anthropic SDK (MIT), Zod (MIT), react-markdown e remark-gfm (MIT),

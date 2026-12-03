@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Markdown } from "./Markdown";
+import { IconFerramenta } from "./brand/Icons";
 
 type ChatMessage = { role: "user" | "assistant"; content: string; tools?: string[]; error?: boolean };
 
@@ -102,7 +103,7 @@ export function Chat({ compact = false }: { compact?: boolean }) {
                 {m.tools && m.tools.length > 0 && (
                   <div>
                     {[...new Set(m.tools)].map((t) => (
-                      <span key={t} className="tool-chip">⚙ {t}</span>
+                      <span key={t} className="tool-chip"><IconFerramenta /> {t}</span>
                     ))}
                   </div>
                 )}

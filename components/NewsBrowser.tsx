@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { SetaFora } from "@/components/brand/Icons";
 import { NEWS_TOPICS, type NewsItem, type NewsSource, type NewsTopic } from "@/lib/news-types";
 
 const SOURCES: NewsSource[] = ["InfoMoney", "Bloomberg Línea", "Google News"];
@@ -40,7 +41,7 @@ export function NewsCard({ n, featured = false }: { n: NewsItem; featured?: bool
       </div>
       <h3 className="news-title">{n.title}</h3>
       {n.summary && <p className="muted news-summary">{n.summary}</p>}
-      <span className="news-link">Ler em {n.source === "Google News" ? n.publisher : n.source} ↗</span>
+      <span className="news-link">Ler em {n.source === "Google News" ? n.publisher : n.source} <SetaFora /></span>
     </a>
   );
 }

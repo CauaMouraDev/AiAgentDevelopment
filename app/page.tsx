@@ -6,32 +6,32 @@ import { NewsletterForm } from "@/components/NewsletterForm";
 import { SITE } from "@/content/site";
 import { PocketCard } from "@/components/brand/PocketCard";
 import { Candles, Flare, Gear } from "@/components/brand/Decor";
-import { HeroBeams } from "@/components/brand/HeroBeams";
+import { IconCarteira, IconDaily, IconFerramenta, IconIndicadores, IconProdutos, Seta } from "@/components/brand/Icons";
 import { MarketMap } from "@/components/MarketMap";
 
 export const revalidate = 60;
 
 const SERVICES = [
   {
-    icon: "◧",
+    Icon: IconCarteira,
     title: "Monte sua carteira",
     text: "Descubra seu perfil, defina objetivos e veja uma alocação de referência entre renda fixa, ações, FIIs, exterior e cripto.",
     href: "/carteira",
   },
   {
-    icon: "◎",
+    Icon: IconProdutos,
     title: "Produtos de investimento",
     text: "Tesouro, CDB, LCI, LCA, debêntures, ações, FIIs, ETFs e criptos com filtros por indexador e prazo.",
     href: "/investimentos",
   },
   {
-    icon: "∑",
+    Icon: IconIndicadores,
     title: "Aprenda os indicadores",
     text: "P/L, P/VP, Dividend Yield, ROE, vacância, CDI, IPCA... cada indicador explicado com fórmula e exemplo.",
     href: "/indicadores",
   },
   {
-    icon: "✉",
+    Icon: IconDaily,
     title: "Monixing Daily",
     text: "Newsletter diária com juros, bolsa, FIIs, cripto e um conceito do dia, gerada por IA com dados de fontes públicas.",
     href: "/newsletter",
@@ -51,7 +51,7 @@ export default async function Home() {
     <>
       <section className="hero">
         <div className="hero-bg" aria-hidden>
-          <HeroBeams />
+          <div className="hero-grid-paper" />
           <Gear className="hero-gear" />
           <span className="hero-outline">MONIXING</span>
         </div>
@@ -62,11 +62,11 @@ export default async function Home() {
               Consultoria financeira · Fix your pocket!
             </span>
             <h1>
-              Investir com <em>método</em>,<br />não com palpite.
+              Arrume o bolso.<br />Depois, faça ele <em>render</em>.
             </h1>
             <p className="lead">
-              A Monixing ajuda você a montar sua carteira, entender os indicadores e comparar alternativas em renda
-              fixa, ações, FIIs e criptos. Sempre com o valor bruto, o líquido e o real lado a lado.
+              Monte a carteira, entenda os indicadores e compare renda fixa, ações, FIIs e cripto. Cada número
+              aparece bruto, líquido de IR e descontada a inflação.
             </p>
             <div className="btn-row">
               <Link href="/carteira" className="btn btn-primary">Montar minha carteira</Link>
@@ -87,10 +87,10 @@ export default async function Home() {
         <div className="container">
           <div className="section-row">
             <div>
-              <span className="eyebrow">Painel Monixing</span>
-              <h2>O mercado de hoje em um só lugar</h2>
+              <span className="eyebrow">Painel</span>
+              <h2>Juros, dólar, bolsa e cripto agora</h2>
             </div>
-            <span className="dim">Atualiza sozinho a cada minuto</span>
+            <span className="dim mono">atualiza a cada 60 s</span>
           </div>
           <MarketDashboard />
         </div>
@@ -103,7 +103,7 @@ export default async function Home() {
               <span className="eyebrow">Mapa do mercado</span>
               <h2>Quem puxa a bolsa hoje</h2>
             </div>
-            <Link href="/investimentos#renda-variavel">Explorar ações, FIIs e ETFs →</Link>
+            <Link href="/investimentos#renda-variavel">Explorar ações, FIIs e ETFs <Seta /></Link>
           </div>
           <MarketMap />
         </div>
@@ -114,10 +114,10 @@ export default async function Home() {
           <div className="container">
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 16, flexWrap: "wrap" }}>
               <div>
-                <span className="eyebrow">Principais notícias</span>
+                <span className="eyebrow">Notícias</span>
                 <h2>O que está mexendo com o mercado</h2>
               </div>
-              <Link href="/noticias">Ver todas as notícias →</Link>
+              <Link href="/noticias">Ver todas as notícias <Seta /></Link>
             </div>
             <div className="grid grid-3">
               {headlines.map((n) => <NewsCard key={n.id} n={n} />)}
@@ -128,13 +128,13 @@ export default async function Home() {
 
       <section className="section">
         <div className="container">
-          <span className="eyebrow" data-n="01">O que fazemos</span>
-          <h2>Tudo o que você precisa para organizar seus investimentos</h2>
+          <span className="eyebrow" data-n="01">Ferramentas</span>
+          <h2>Quatro ferramentas, todas gratuitas</h2>
           <div className="grid grid-4" style={{ marginTop: 28 }}>
             {SERVICES.map((s) => (
               <Link key={s.href} href={s.href} className="card-link">
                 <div className="card" style={{ height: "100%" }}>
-                  <div className="card-icon" aria-hidden>{s.icon}</div>
+                  <div className="card-icon"><s.Icon /></div>
                   <h3>{s.title}</h3>
                   <p className="muted">{s.text}</p>
                 </div>
@@ -146,14 +146,14 @@ export default async function Home() {
 
       <section className="section">
         <div className="container">
-          <span className="eyebrow" data-n="02">Como funciona</span>
-          <h2>Do zero à carteira em quatro passos</h2>
-          <div className="grid grid-4 steps" style={{ marginTop: 28 }}>
-            <div className="card"><h3>Diagnóstico</h3><p className="muted">Organize orçamento, dívidas e reserva de emergência antes de investir.</p></div>
-            <div className="card"><h3>Perfil e objetivos</h3><p className="muted">Prazo, objetivo e tolerância a oscilações definem quanto risco faz sentido.</p></div>
-            <div className="card"><h3>Alocação</h3><p className="muted">Distribua entre classes de ativos e diversifique dentro de cada uma.</p></div>
-            <div className="card"><h3>Acompanhamento</h3><p className="muted">Rebalanceie periodicamente e acompanhe com a newsletter e o FinAgent.</p></div>
-          </div>
+          <span className="eyebrow" data-n="02">Método</span>
+          <h2>Primeiro arrumar, depois investir</h2>
+          <ol className="method">
+            <li><span className="method-n">01</span><h3>Diagnóstico</h3><p className="muted">Orçamento, dívidas e reserva de emergência vêm antes de qualquer aplicação.</p></li>
+            <li><span className="method-n">02</span><h3>Perfil e objetivos</h3><p className="muted">Prazo, objetivo e tolerância a oscilações definem quanto risco faz sentido.</p></li>
+            <li><span className="method-n">03</span><h3>Alocação</h3><p className="muted">Distribuir entre classes de ativos e diversificar dentro de cada uma.</p></li>
+            <li><span className="method-n">04</span><h3>Revisão</h3><p className="muted">Rebalancear de tempos em tempos, com a newsletter e o FinAgent de apoio.</p></li>
+          </ol>
         </div>
       </section>
 
@@ -161,8 +161,8 @@ export default async function Home() {
         <div className="container">
           <div className="grid grid-2" style={{ alignItems: "center" }}>
             <div>
-              <span className="eyebrow" data-n="03">Agente de IA</span>
-              <h2>Conheça o FinAgent AI</h2>
+              <span className="eyebrow" data-n="03">FinAgent AI</span>
+              <h2>Pergunte. Ele mostra a conta.</h2>
               <p className="muted">
                 Nosso agente consulta dados oficiais do Banco Central e cotações de mercado, faz contas de juros compostos
                 e compara investimentos mostrando sempre o valor bruto, o líquido e o real, com as premissas de cada cálculo.
@@ -180,7 +180,7 @@ export default async function Home() {
                 Vale mais um CDB de 110% do CDI ou uma LCI de 90% do CDI para 1 ano?
               </div>
               <div className="msg msg-assistant" style={{ maxWidth: "100%" }}>
-                <span className="tool-chip">⚙ Comparando aplicações de renda fixa</span>
+                <span className="tool-chip"><IconFerramenta /> Comparando aplicações de renda fixa</span>
                 <p className="muted" style={{ margin: 0 }}>
                   O FinAgent busca o CDI oficial do dia, aplica a tabela regressiva de IR ao CDB e compara os valores
                   líquidos, explicando quando a isenção da LCI compensa a taxa menor.
@@ -194,11 +194,11 @@ export default async function Home() {
       <section className="section" id="newsletter">
         <div className="container">
           <div className="cta">
-            <span className="eyebrow">Newsletter diária</span>
+            <span className="eyebrow">Newsletter</span>
             <h2>Receba a Monixing Daily</h2>
             <p className="lead" style={{ marginBottom: 24 }}>
               Juros, bolsa, FIIs, cripto e um conceito do dia, em poucos minutos de leitura.{" "}
-              <Link href="/newsletter">Ler a edição de hoje →</Link>
+              <Link href="/newsletter">Ler a edição de hoje <Seta /></Link>
             </p>
             <NewsletterForm />
           </div>
@@ -209,7 +209,7 @@ export default async function Home() {
         <div className="container center">
           <img className="hero-logo" src="/logo-full.jpg" alt="Monixing - Fix your pocket!" width={1452} height={720} loading="lazy" />
           <span className="eyebrow">Consultoria</span>
-          <h2>Quer um plano feito para você?</h2>
+          <h2>Prefere falar com uma pessoa?</h2>
           <p className="lead" style={{ marginBottom: 24 }}>
             O site e o FinAgent ajudam a aprender. Para uma análise da sua situação, fale com um consultor da Monixing.
           </p>

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Markdown } from "@/components/Markdown";
 import { NewsletterForm } from "@/components/NewsletterForm";
+import { Seta } from "@/components/brand/Icons";
 import { fmtDateTime } from "@/lib/format";
 import { getNews, pickHeadlines } from "@/lib/news";
 import { getDailyNewsletter, type Newsletter } from "@/lib/newsletter";
@@ -73,7 +74,7 @@ export default async function NewsletterPage() {
             ) : (
               <p className="muted">Notícias indisponíveis no momento.</p>
             )}
-            <Link href="/noticias" style={{ display: "inline-block", marginTop: 12 }}>Ver todas as notícias →</Link>
+            <Link href="/noticias" style={{ display: "inline-block", marginTop: 12 }}>Ver todas as notícias <Seta /></Link>
           </aside>
         </div>
       </section>
