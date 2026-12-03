@@ -1,9 +1,25 @@
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
-const brlCompact = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", notation: "compact", maximumFractionDigits: 1 });
+const oneDec = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
 const dec = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export const fmtBRL = (v: number | null | undefined) => (v === null || v === undefined ? "—" : brl.format(v));
-export const fmtBRLCompact = (v: number | null | undefined) => (v === null || v === undefined ? "—" : brlCompact.format(v));
+/**
+ * "R$ 1,2 mi", "R$ 50 mil". Feito à mão porque a notação compacta do Intl
+ * sai diferente no Node e nos navegadores (ex.: "50,0 mil" x "50 mil"), o que quebra a hidratação.
+ */
+export const fmtCompact = (v: number | null | undefined) => {
+  if (v === null || v === undefined) return "—";
+  const abs = Math.abs(v);
+  const sign = v < 0 ? "-" : "";
+  const units: Array<[number, string]> = [[1e12, "tri"], [1e9, "bi"], [1e6, "mi"], [1e3, "mil"]];
+  for (const [n, label] of units) if (abs >= n) return `${sign}${oneDec.format(abs / n)}\u00a0${label}`;
+  return `${sign}${oneDec.format(abs)}`;
+};
+export const fmtBRLCompact = (v: number | null | undefined) => {
+  if (v === null || v === undefined) return "—";
+  const c = fmtCompact(Math.abs(v));
+  return `${v < 0 ? "-" : ""}R$\u00a0${c}`;
+};
 export const fmtNum = (v: number | null | undefined) => (v === null || v === undefined ? "—" : dec.format(v));
 export const fmtPct = (v: number | null | undefined, signed = false) =>
   v === null || v === undefined ? "—" : `${signed && v > 0 ? "+" : ""}${dec.format(v)}%`;

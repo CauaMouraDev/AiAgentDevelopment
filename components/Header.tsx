@@ -21,7 +21,7 @@ export function Header() {
       <div className="container header-inner">
         <Link href="/" className="brand" onClick={() => setOpen(false)}>
           <img src="/logo-mark.png" alt="" width={38} height={38} />
-          MONIXING
+          <span className="wordmark">MONIXING</span>
         </Link>
         <button className="nav-toggle" aria-label="Abrir menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
           ☰

@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import type { AssetClass, ListedAsset } from "@/lib/market";
-import { fmtBRL, fmtBRLCompact, fmtPct, trendClass } from "@/lib/format";
+import { fmtBRL, fmtBRLCompact, fmtCompact, fmtPct, trendClass } from "@/lib/format";
 
 const CLASSES: Array<{ id: AssetClass; hint: string }> = [
   { id: "Ações", hint: "Empresas listadas na B3" },
@@ -110,7 +110,7 @@ export function VariableIncomeExplorer({ assets, updatedAt }: { assets: ListedAs
                 {sectors.length > 0 && <td className="muted">{a.sector ?? "—"}</td>}
                 <td className="num">{fmtBRL(a.price)}</td>
                 <td className={`num ${trendClass(a.changePercent)}`}>{fmtPct(a.changePercent, true)}</td>
-                <td className="num">{a.volume === null ? "—" : cls === "Cripto" ? fmtBRLCompact(a.volume) : new Intl.NumberFormat("pt-BR", { notation: "compact" }).format(a.volume)}</td>
+                <td className="num">{a.volume === null ? "—" : cls === "Cripto" ? fmtBRLCompact(a.volume) : fmtCompact(a.volume)}</td>
                 {showCap && <td className="num">{fmtBRLCompact(a.marketCap)}</td>}
               </tr>
             ))}

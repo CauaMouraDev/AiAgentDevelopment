@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { NEWS_TOPICS, type NewsItem, type NewsSource, type NewsTopic } from "@/lib/news-types";
 
 const SOURCES: NewsSource[] = ["InfoMoney", "Bloomberg Línea", "Google News"];
@@ -16,6 +16,19 @@ export function timeAgo(iso: string) {
   return `há ${d} ${d === 1 ? "dia" : "dias"}`;
 }
 
+const clock = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
+
+/** Hora fixa no HTML do servidor; "há X min" só depois de montar no navegador, para não divergir na hidratação. */
+function TimeAgo({ iso }: { iso: string }) {
+  const [rel, setRel] = useState<string | null>(null);
+  useEffect(() => {
+    setRel(timeAgo(iso));
+    const t = setInterval(() => setRel(timeAgo(iso)), 60_000);
+    return () => clearInterval(t);
+  }, [iso]);
+  return <time dateTime={iso}>{rel ?? clock.format(new Date(iso))}</time>;
+}
+
 export function NewsCard({ n, featured = false }: { n: NewsItem; featured?: boolean }) {
   return (
     <a href={n.link} target="_blank" rel="noopener noreferrer" className={`news-card card ${featured ? "news-featured" : ""}`}>
@@ -23,7 +36,7 @@ export function NewsCard({ n, featured = false }: { n: NewsItem; featured?: bool
         <span className={`news-source src-${n.source === "InfoMoney" ? "im" : n.source === "Bloomberg Línea" ? "bl" : "gn"}`}>
           {n.source === "Google News" ? n.publisher : n.source}
         </span>
-        <span className="dim">{n.topic} · <time dateTime={n.publishedAt} suppressHydrationWarning>{timeAgo(n.publishedAt)}</time></span>
+        <span className="dim">{n.topic} · <TimeAgo iso={n.publishedAt} /></span>
       </div>
       <h3 className="news-title">{n.title}</h3>
       {n.summary && <p className="muted news-summary">{n.summary}</p>}

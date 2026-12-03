@@ -8,7 +8,7 @@ export function Footer() {
           <div>
             <div className="brand" style={{ marginBottom: 10 }}>
               <img src="/logo-mark.png" alt="" width={34} height={34} />
-              MONIXING
+              <span className="wordmark">MONIXING</span>
             </div>
             <p>Fix your pocket! Consultoria financeira para quem quer investir com método, entender o que compra e cuidar do próprio dinheiro.</p>
           </div>

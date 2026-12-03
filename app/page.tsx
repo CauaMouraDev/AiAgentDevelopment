@@ -4,6 +4,8 @@ import { NewsCard } from "@/components/NewsBrowser";
 import { getNews, pickHeadlines } from "@/lib/news";
 import { NewsletterForm } from "@/components/NewsletterForm";
 import { SITE } from "@/content/site";
+import { PocketCard } from "@/components/brand/PocketCard";
+import { Candles, Flare, Gear } from "@/components/brand/Decor";
 
 export const revalidate = 900;
 
@@ -46,19 +48,36 @@ export default async function Home() {
   return (
     <>
       <section className="hero">
-        <div className="container">
-          <img className="hero-logo" src="/logo-full.jpg" alt="Monixing - Fix your pocket!" width={1452} height={720} />
-          <h1>Investir com método, não com palpite.</h1>
-          <p className="lead">
-            A Monixing é uma consultoria financeira que ajuda você a montar sua carteira, entender os indicadores e
-            enxergar as oportunidades em renda fixa, ações, FIIs e criptos. Com um agente de IA disponível 24h para tirar
-            suas dúvidas.
-          </p>
-          <div className="btn-row">
-            <Link href="/carteira" className="btn btn-primary">Montar minha carteira</Link>
-            <Link href="/agente" className="btn btn-ghost">Conversar com o FinAgent AI</Link>
-          </div>
+        <div className="hero-bg" aria-hidden>
+          <Gear className="hero-gear" />
+          <span className="hero-outline">MONIXING</span>
         </div>
+        <div className="container hero-grid">
+          <div className="hero-copy">
+            <span className="hero-kicker">
+              <Candles className="kicker-candles" />
+              Consultoria financeira · Fix your pocket!
+            </span>
+            <h1>
+              Investir com <em>método</em>,<br />não com palpite.
+            </h1>
+            <p className="lead">
+              A Monixing ajuda você a montar sua carteira, entender os indicadores e enxergar as oportunidades em renda
+              fixa, ações, FIIs e criptos. Sempre com o valor bruto, o líquido e o real lado a lado.
+            </p>
+            <div className="btn-row">
+              <Link href="/carteira" className="btn btn-primary">Montar minha carteira</Link>
+              <Link href="/agente" className="btn btn-ghost">Conversar com o FinAgent AI</Link>
+            </div>
+            <ul className="hero-proof">
+              <li><strong>Dados oficiais</strong> Banco Central e Tesouro</li>
+              <li><strong>Sem promessa</strong> de rentabilidade</li>
+              <li><strong>IA 24h</strong> para tirar dúvidas</li>
+            </ul>
+          </div>
+          <PocketCard />
+        </div>
+        <Flare />
       </section>
 
       <section className="section-tight">
@@ -87,7 +106,7 @@ export default async function Home() {
 
       <section className="section">
         <div className="container">
-          <span className="eyebrow">O que fazemos</span>
+          <span className="eyebrow" data-n="01">O que fazemos</span>
           <h2>Tudo o que você precisa para organizar seus investimentos</h2>
           <div className="grid grid-4" style={{ marginTop: 28 }}>
             {SERVICES.map((s) => (
@@ -105,7 +124,7 @@ export default async function Home() {
 
       <section className="section">
         <div className="container">
-          <span className="eyebrow">Como funciona</span>
+          <span className="eyebrow" data-n="02">Como funciona</span>
           <h2>Do zero à carteira em quatro passos</h2>
           <div className="grid grid-4 steps" style={{ marginTop: 28 }}>
             <div className="card"><h3>Diagnóstico</h3><p className="muted">Organize orçamento, dívidas e reserva de emergência antes de investir.</p></div>
@@ -120,7 +139,7 @@ export default async function Home() {
         <div className="container">
           <div className="grid grid-2" style={{ alignItems: "center" }}>
             <div>
-              <span className="eyebrow">Agente de IA</span>
+              <span className="eyebrow" data-n="03">Agente de IA</span>
               <h2>Conheça o FinAgent AI</h2>
               <p className="muted">
                 Nosso agente consulta dados oficiais do Banco Central e cotações de mercado, faz contas de juros compostos
@@ -166,6 +185,7 @@ export default async function Home() {
 
       <section className="section" id="contato">
         <div className="container center">
+          <img className="hero-logo" src="/logo-full.jpg" alt="Monixing - Fix your pocket!" width={1452} height={720} loading="lazy" />
           <span className="eyebrow">Consultoria</span>
           <h2>Quer um plano feito para você?</h2>
           <p className="lead" style={{ marginBottom: 24 }}>

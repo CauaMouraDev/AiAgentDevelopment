@@ -3,6 +3,9 @@ import "./globals.css";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { ChatWidget } from "@/components/ChatWidget";
+import { Suspense } from "react";
+import { TickerTape } from "@/components/brand/TickerTape";
+import { Motion } from "@/components/brand/Motion";
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
@@ -20,14 +23,18 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
         <link
           rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Exo+2:wght@500;600;700&family=Inter:wght@400;500;600&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Exo+2:wght@300;500;600;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
         />
       </head>
       <body>
         <Header />
+        <Suspense fallback={<div className="tape tape-empty" aria-hidden />}>
+          <TickerTape />
+        </Suspense>
         <main>{children}</main>
         <Footer />
         <ChatWidget />
+        <Motion />
       </body>
     </html>
   );
