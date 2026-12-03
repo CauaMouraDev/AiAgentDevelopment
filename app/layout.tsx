@@ -1,4 +1,14 @@
 import type { Metadata } from "next";
+// Fontes hospedadas no próprio site (sem chamadas ao Google Fonts, que enviariam o IP do visitante a terceiros)
+import "@fontsource/exo-2/latin-500.css";
+import "@fontsource/exo-2/latin-600.css";
+import "@fontsource/exo-2/latin-700.css";
+import "@fontsource/exo-2/latin-800.css";
+import "@fontsource/inter/latin-400.css";
+import "@fontsource/inter/latin-500.css";
+import "@fontsource/inter/latin-600.css";
+import "@fontsource/jetbrains-mono/latin-400.css";
+import "@fontsource/jetbrains-mono/latin-500.css";
 import "./globals.css";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
@@ -7,6 +17,7 @@ import { Suspense } from "react";
 import { TickerTape } from "@/components/brand/TickerTape";
 import { Motion } from "@/components/brand/Motion";
 import { LiveRefresh } from "@/components/brand/LiveRefresh";
+import { CookieNotice } from "@/components/CookieNotice";
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
@@ -18,25 +29,21 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="pt-BR">
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
-        <link
-          rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Exo+2:wght@300;500;600;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
-        />
-      </head>
+    <html lang="pt-BR" suppressHydrationWarning>
       <body>
+        {/* Aplica a preferência "pausar animações" antes da primeira pintura (sem rastreamento: só lê o localStorage) */}
+        <script dangerouslySetInnerHTML={{ __html: `try{if(localStorage.getItem("mx-motion")==="off")document.documentElement.dataset.motion="off"}catch(e){}` }} />
+        <a href="#conteudo" className="skip-link">Pular para o conteúdo</a>
         <Header />
         <Suspense fallback={<div className="tape tape-empty" aria-hidden />}>
           <TickerTape />
         </Suspense>
-        <main>{children}</main>
+        <main id="conteudo" tabIndex={-1}>{children}</main>
         <Footer />
         <ChatWidget />
         <Motion />
         <LiveRefresh />
+        <CookieNotice />
       </body>
     </html>
   );

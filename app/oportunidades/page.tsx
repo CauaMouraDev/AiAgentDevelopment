@@ -7,7 +7,7 @@ import { getCryptoQuotes, getMacroIndicators, getQuotes, type Quote } from "@/li
 export const revalidate = 60;
 
 export const metadata: Metadata = {
-  title: "Radar de oportunidades",
+  title: "Radar Monixing",
   description: "Renda fixa comparada com o CDI do dia, ações, FIIs e criptos acompanhados pela Monixing, com cotações ao vivo.",
 };
 
@@ -17,7 +17,7 @@ function Unavailable({ msg }: { msg: string }) {
 
 function QuoteTable({ rows, meta, metaLabel }: { rows: Quote[]; meta: Record<string, string>; metaLabel: string }) {
   return (
-    <div className="table-wrap">
+    <div className="table-wrap" tabIndex={0} role="region" aria-label={`Cotações por ${metaLabel.toLowerCase()}`}>
       <table>
         <thead>
           <tr>
@@ -70,7 +70,7 @@ export default async function OportunidadesPage() {
       <section className="page-head">
         <div className="container">
           <span className="eyebrow">Radar Monixing</span>
-          <h1>Oportunidades em renda fixa, ações, FIIs e cripto</h1>
+          <h1>Ativos que acompanhamos em renda fixa, ações, FIIs e cripto</h1>
           <p className="lead">
             Dados ao vivo dos ativos e estruturas que acompanhamos. Use como ponto de partida para estudo - estar no radar
             não é recomendação de compra, e variação de preço não é sinal de oportunidade por si só.
@@ -93,7 +93,7 @@ export default async function OportunidadesPage() {
               {fixed.map((f) => (
                 <div key={f.days}>
                   <h3>Prazo de {f.label}</h3>
-                  <div className="table-wrap">
+                  <div className="table-wrap" tabIndex={0} role="region" aria-label={`Renda fixa, prazo de ${f.label}`}>
                     <table>
                       <thead><tr><th>Aplicação</th><th className="num">Bruto</th><th className="num">IR</th><th className="num">Líquido</th><th className="num">Líq. a.a.</th><th className="num">Real a.a.</th></tr></thead>
                       <tbody>

@@ -32,8 +32,8 @@ export default async function NewsletterPage() {
           <span className="eyebrow">Newsletter diária</span>
           <h1>Monixing Daily</h1>
           <p className="lead" style={{ marginBottom: 24 }}>
-            Todo dia útil: juros, bolsa, FIIs, cripto e um conceito financeiro explicado. Escrita pelo FinAgent AI com dados
-            oficiais e as maiores notícias do InfoMoney, da Bloomberg Línea e do Google News, sempre com link para a fonte.
+            Todo dia útil: juros, bolsa, FIIs, cripto e um conceito financeiro explicado. Gerada por inteligência artificial (FinAgent AI) com
+            dados de fontes públicas e as maiores notícias do InfoMoney, da Bloomberg Línea e do Google News, sempre com link para a fonte.
           </p>
           <NewsletterForm />
         </div>
@@ -47,7 +47,7 @@ export default async function NewsletterPage() {
                 <Markdown>{edition.markdown}</Markdown>
                 {edition.sources.length > 0 && (
                   <>
-                    <h3 style={{ marginTop: 24 }}>Notícias citadas</h3>
+                    <h2 className="h3" style={{ marginTop: 24 }}>Notícias citadas</h2>
                     <ul className="dim" style={{ paddingLeft: "1.2em" }}>
                       {edition.sources.map((s) => <li key={s.url}><a href={s.url} target="_blank" rel="noopener noreferrer">{s.title}</a></li>)}
                     </ul>
@@ -60,7 +60,7 @@ export default async function NewsletterPage() {
           </div>
           <aside className="card">
             <span className="eyebrow">Ao vivo</span>
-            <h3>Manchetes de hoje</h3>
+            <h2 className="h3">Manchetes de hoje</h2>
             {headlines.length > 0 ? (
               <ul className="headline-list">
                 {headlines.map((n) => (

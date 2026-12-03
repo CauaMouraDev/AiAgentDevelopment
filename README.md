@@ -94,3 +94,17 @@ próprio; em hospedagem serverless, troque por um banco de dados ou pela lista d
   consultoria e para comunicação com investidores).
 - O limite de perguntas por IP (`lib/rate-limit.ts`) é em memória; com várias instâncias, use Redis/Upstash.
 - Configure limites de gasto na sua conta da Anthropic.
+- **Preencha `LEGAL` em `content/site.ts`** (razão social, CNPJ, endereço, e-mail, encarregado de dados/DPO, foro e,
+  se houver, registro na CVM). Enquanto estiver vazio, Privacidade, Termos, Reembolso e rodapé mostram "(a informar)".
+- **Newsletter na Vercel:** o disco é somente leitura, então as inscrições não são gravadas (o formulário responde
+  com erro). Ligue um provedor de e-mail ou banco de dados em `lib/subscribers.ts` antes de divulgar o formulário.
+- Revise Privacidade (`app/privacidade`), Termos (`app/termos`) e Reembolso (`app/reembolso`) com um advogado.
+
+## Privacidade e acessibilidade
+
+- Sem cookies e sem scripts de rastreamento; fontes hospedadas no próprio site (pacotes `@fontsource`).
+- Armazenamento local só para preferências essenciais: `mx-cookie-ok` (aviso visto) e `mx-motion` (animações pausadas).
+- Newsletter com consentimento explícito (caixa desmarcada), registro da data e da versão da política, e
+  cancelamento em `/newsletter/cancelar`.
+- Botão na faixa de cotações pausa animações e atualização automática (WCAG 2.2.2); atalho "Pular para o conteúdo";
+  auditoria axe-core sem violações nas páginas principais.

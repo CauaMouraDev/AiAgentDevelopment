@@ -417,3 +417,59 @@ export async function getCryptoMarkets(): Promise<Result<ListedAsset[]>> {
     return { ok: false, error: `Falha ao consultar a CoinGecko: ${errorMessage(err)}`, source };
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Painel: dólar PTAX e criptos com histórico de 7 dias                */
+/* ------------------------------------------------------------------ */
+
+export type SeriesPoint = { date: string; value: number };
+
+/** Dólar comercial (venda), SGS série 1 - últimos 20 pregões publicados (o BCB aceita no máximo 20 por consulta). */
+export async function getDollarSeries(): Promise<Result<SeriesPoint[]>> {
+  const source = "Banco Central do Brasil - SGS série 1 (dólar comercial, venda)";
+  try {
+    const base = "https://api.bcb.gov.br/dados/serie/bcdata.sgs.1/dados";
+    let json: SgsPoint[] = [];
+    try {
+      json = (await getJson(`${base}/ultimos/20?formato=json`, 30 * 60)) as SgsPoint[];
+    } catch {
+      const end = new Date();
+      const start = new Date(end.getTime() - 60 * 24 * 3600 * 1000);
+      json = (await getJson(`${base}?formato=json&dataInicial=${fmtBrDate(start)}&dataFinal=${fmtBrDate(end)}`, 30 * 60)) as SgsPoint[];
+    }
+    const data = json
+      .map((p) => ({ date: p.data, value: Number(p.valor.replace(",", ".")) }))
+      .filter((p) => Number.isFinite(p.value))
+      .slice(-20);
+    if (data.length < 2) return { ok: false, error: "Série sem valores suficientes", source };
+    return { ok: true, data, source, fetchedAt: new Date().toISOString() };
+  } catch (err) {
+    return { ok: false, error: `Falha ao consultar o BCB: ${errorMessage(err)}`, source };
+  }
+}
+
+export type CryptoSpark = { id: string; symbol: string; name: string; price: number; change24h: number | null; spark: number[] };
+
+/** Preço, variação de 24h e histórico de 7 dias (CoinGecko). */
+export async function getCryptoSparks(ids: string[]): Promise<Result<CryptoSpark[]>> {
+  const source = "CoinGecko";
+  const clean = ids.filter((i) => CRYPTO_ID_RE.test(i));
+  try {
+    const json = (await getJson(
+      `https://api.coingecko.com/api/v3/coins/markets?vs_currency=brl&ids=${clean.join(",")}&sparkline=true&price_change_percentage=24h`,
+      2 * 60,
+    )) as Array<Record<string, unknown>>;
+    const data = json.flatMap((c): CryptoSpark[] => {
+      const price = num(c.current_price);
+      const spark = ((c.sparkline_in_7d as { price?: unknown[] } | undefined)?.price ?? []).filter(
+        (v): v is number => typeof v === "number" && Number.isFinite(v),
+      );
+      if (price === null) return [];
+      return [{ id: String(c.id), symbol: (str(c.symbol) ?? "").toUpperCase(), name: str(c.name) ?? String(c.id), price, change24h: num(c.price_change_percentage_24h), spark }];
+    });
+    if (!data.length) return { ok: false, error: "Sem dados de cripto", source };
+    return { ok: true, data, source, fetchedAt: new Date().toISOString() };
+  } catch (err) {
+    return { ok: false, error: `Falha ao consultar a CoinGecko: ${errorMessage(err)}`, source };
+  }
+}

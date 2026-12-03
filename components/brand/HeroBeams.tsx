@@ -66,7 +66,7 @@ export function HeroBeams({ density = 18, speed = 0.6, aberration = 3, opacity =
     };
 
     const loop = () => {
-      if (visible) {
+      if (visible && document.documentElement.dataset.motion !== "off") {
         time += 0.01 * speed;
         paint();
       }

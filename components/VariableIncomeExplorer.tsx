@@ -91,7 +91,7 @@ export function VariableIncomeExplorer({ assets, updatedAt }: { assets: ListedAs
         </div>
       </div>
 
-      <div className="table-wrap" style={{ marginTop: 14 }}>
+      <div className="table-wrap" tabIndex={0} role="region" aria-label="Tabela de renda variável" style={{ marginTop: 14 }}>
         <table>
           <thead>
             <tr>

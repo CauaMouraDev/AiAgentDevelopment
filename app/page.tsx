@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { MacroTiles } from "@/components/MacroTiles";
+import { MarketDashboard } from "@/components/MarketDashboard";
 import { NewsCard } from "@/components/NewsBrowser";
 import { getNews, pickHeadlines } from "@/lib/news";
 import { NewsletterForm } from "@/components/NewsletterForm";
@@ -33,7 +33,7 @@ const SERVICES = [
   {
     icon: "✉",
     title: "Monixing Daily",
-    text: "Newsletter diária com juros, bolsa, FIIs, cripto e um conceito do dia, escrita com dados oficiais.",
+    text: "Newsletter diária com juros, bolsa, FIIs, cripto e um conceito do dia, gerada por IA com dados de fontes públicas.",
     href: "/newsletter",
   },
 ];
@@ -65,7 +65,7 @@ export default async function Home() {
               Investir com <em>método</em>,<br />não com palpite.
             </h1>
             <p className="lead">
-              A Monixing ajuda você a montar sua carteira, entender os indicadores e enxergar as oportunidades em renda
+              A Monixing ajuda você a montar sua carteira, entender os indicadores e comparar alternativas em renda
               fixa, ações, FIIs e criptos. Sempre com o valor bruto, o líquido e o real lado a lado.
             </p>
             <div className="btn-row">
@@ -73,9 +73,9 @@ export default async function Home() {
               <Link href="/agente" className="btn btn-ghost">Conversar com o FinAgent AI</Link>
             </div>
             <ul className="hero-proof">
-              <li><strong>Dados oficiais</strong> Banco Central e Tesouro</li>
+              <li><strong>Fontes públicas</strong> Banco Central, Tesouro e B3</li>
               <li><strong>Sem promessa</strong> de rentabilidade</li>
-              <li><strong>IA 24h</strong> para tirar dúvidas</li>
+              <li><strong>FinAgent AI</strong> educação financeira 24h</li>
             </ul>
           </div>
           <PocketCard />
@@ -85,8 +85,14 @@ export default async function Home() {
 
       <section className="section-tight">
         <div className="container">
-          <span className="eyebrow">Hoje no mercado</span>
-          <MacroTiles />
+          <div className="section-row">
+            <div>
+              <span className="eyebrow">Painel Monixing</span>
+              <h2>O mercado de hoje em um só lugar</h2>
+            </div>
+            <span className="dim">Atualiza sozinho a cada minuto</span>
+          </div>
+          <MarketDashboard />
         </div>
       </section>
 

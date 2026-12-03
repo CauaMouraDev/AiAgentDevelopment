@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 const LINKS = [
   { href: "/carteira", label: "Carteira" },
@@ -16,6 +16,12 @@ const LINKS = [
 export function Header() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open]);
   return (
     <header className="header">
       <div className="container header-inner">
@@ -23,12 +29,12 @@ export function Header() {
           <img src="/logo-mark.png" alt="" width={38} height={38} />
           <span className="wordmark">MONIXING</span>
         </Link>
-        <button className="nav-toggle" aria-label="Abrir menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <button className="nav-toggle" aria-label={open ? "Fechar menu" : "Abrir menu"} aria-expanded={open} aria-controls="nav-principal" onClick={() => setOpen((o) => !o)}>
           ☰
         </button>
-        <nav className={`nav ${open ? "open" : ""}`} aria-label="Principal">
+        <nav id="nav-principal" className={`nav ${open ? "open" : ""}`} aria-label="Principal">
           {LINKS.map((l) => (
-            <Link key={l.href} href={l.href} className={pathname.startsWith(l.href) ? "active" : ""} onClick={() => setOpen(false)}>
+            <Link key={l.href} href={l.href} className={pathname.startsWith(l.href) ? "active" : ""} aria-current={pathname.startsWith(l.href) ? "page" : undefined} onClick={() => setOpen(false)}>
               {l.label}
             </Link>
           ))}

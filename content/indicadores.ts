@@ -14,7 +14,7 @@ export const INDICATOR_GROUPS: IndicatorGroup[] = [
   {
     id: "juros",
     title: "Juros e inflação",
-    intro: "A base de tudo: quanto o dinheiro rende sem risco e quanto ele perde de poder de compra.",
+    intro: "A base de tudo: quanto o dinheiro rende com risco baixo (títulos públicos) e quanto ele perde de poder de compra.",
     items: [
       {
         id: "selic",
@@ -173,7 +173,7 @@ export const INDICATOR_GROUPS: IndicatorGroup[] = [
         id: "dy-fii",
         name: "Dividend Yield do FII",
         what: "Rendimentos distribuídos em 12 meses sobre a cotação.",
-        read: "Compare com o CDI e com títulos IPCA+ (que são o 'concorrente' sem risco). FIIs de papel atrelados ao CDI tendem a pagar mais quando os juros sobem.",
+        read: "Compare com o CDI e com títulos IPCA+ (que são o 'concorrente' de menor risco). FIIs de papel atrelados ao CDI tendem a pagar mais quando os juros sobem.",
       },
       {
         id: "vacancia",

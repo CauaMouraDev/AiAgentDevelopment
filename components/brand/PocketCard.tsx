@@ -36,30 +36,30 @@ export async function PocketCard() {
       <p className="pocket-intro">
         {fmtBRL(PRINCIPAL)} a 100% do CDI ({fmtPct(m.cdi.data.value)} a.a.) por 1 ano:
       </p>
-      <dl className="pocket-rows">
-        <div>
-          <dt>Rendimento bruto</dt>
-          <dd>+ {fmtBRL(r.grossProfit)}</dd>
+      <ul className="pocket-rows">
+        <li>
+          <span className="pr-k">Rendimento bruto</span>
+          <span className="pr-v">+ {fmtBRL(r.grossProfit)}</span>
           <span className="pocket-bar" style={{ width: "100%" }} />
-        </div>
-        <div>
-          <dt>Imposto de Renda ({(irRate(365) * 100).toLocaleString("pt-BR")}%)</dt>
-          <dd className="down">− {fmtBRL(r.tax)}</dd>
+        </li>
+        <li>
+          <span className="pr-k">Imposto de Renda ({(irRate(365) * 100).toLocaleString("pt-BR")}%)</span>
+          <span className="pr-v down">− {fmtBRL(r.tax)}</span>
           <span className="pocket-bar bar-tax" style={{ width: pct(r.tax) }} />
-        </div>
-        <div>
-          <dt>Rendimento líquido</dt>
-          <dd>+ {fmtBRL(r.netProfit)}</dd>
+        </li>
+        <li>
+          <span className="pr-k">Rendimento líquido</span>
+          <span className="pr-v">+ {fmtBRL(r.netProfit)}</span>
           <span className="pocket-bar" style={{ width: pct(r.netProfit) }} />
-        </div>
+        </li>
         {realGain != null && (
-          <div>
-            <dt>Ganho real (descontado o IPCA)</dt>
-            <dd className={realGain >= 0 ? "up" : "down"}>{realGain >= 0 ? "+ " : "− "}{fmtBRL(Math.abs(realGain))}</dd>
+          <li>
+            <span className="pr-k">Ganho real (descontado o IPCA)</span>
+            <span className={`pr-v ${realGain >= 0 ? "up" : "down"}`}>{realGain >= 0 ? "+ " : "− "}{fmtBRL(Math.abs(realGain))}</span>
             <span className="pocket-bar bar-real" style={{ width: pct(Math.max(realGain, 0)) }} />
-          </div>
+          </li>
         )}
-      </dl>
+      </ul>
       <p className="pocket-foot">
         CDI {m.cdi.data.referenceDate}{m.ipca12m.ok ? ` e IPCA 12m ${m.ipca12m.data.referenceDate}` : ""} · Banco Central.
         Simulação com a taxa de hoje constante; não é promessa de rentabilidade.

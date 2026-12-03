@@ -1,43 +1,63 @@
 import Link from "next/link";
+import { LEGAL, legalValue } from "@/content/site";
 
 export function Footer() {
   return (
     <footer className="footer">
       <div className="container">
-        <div className="footer-grid">
+        <div className="footer-grid footer-grid-4">
           <div>
             <div className="brand" style={{ marginBottom: 10 }}>
               <img src="/logo-mark.png" alt="" width={34} height={34} />
               <span className="wordmark">MONIXING</span>
             </div>
-            <p>Fix your pocket! Consultoria financeira para quem quer investir com método, entender o que compra e cuidar do próprio dinheiro.</p>
+            <p>Fix your pocket! Educação financeira para quem quer investir com método, entender o que compra e cuidar do próprio dinheiro.</p>
           </div>
-          <div>
-            <h4>Aprenda</h4>
+          <nav aria-label="Aprenda">
+            <h2 className="footer-h">Aprenda</h2>
             <ul>
               <li><Link href="/indicadores">Indicadores financeiros</Link></li>
               <li><Link href="/carteira">Simulador de carteira</Link></li>
               <li><Link href="/newsletter">Monixing Daily</Link></li>
+              <li><Link href="/noticias">Notícias</Link></li>
             </ul>
-          </div>
-          <div>
-            <h4>Monixing</h4>
+          </nav>
+          <nav aria-label="Monixing">
+            <h2 className="footer-h">Monixing</h2>
             <ul>
               <li><Link href="/investimentos">Produtos de investimento</Link></li>
-              <li><Link href="/oportunidades">Radar de oportunidades</Link></li>
-              <li><Link href="/noticias">Notícias</Link></li>
+              <li><Link href="/oportunidades">Radar Monixing</Link></li>
               <li><Link href="/agente">FinAgent AI</Link></li>
               <li><Link href="/#contato">Fale com um consultor</Link></li>
             </ul>
-          </div>
+          </nav>
+          <nav aria-label="Legal">
+            <h2 className="footer-h">Legal</h2>
+            <ul>
+              <li><Link href="/privacidade">Política de Privacidade</Link></li>
+              <li><Link href="/privacidade#cookies">Cookies</Link></li>
+              <li><Link href="/termos">Termos de Uso</Link></li>
+              <li><Link href="/reembolso">Cancelamento e reembolso</Link></li>
+              <li><Link href="/termos#licencas">Licenças e créditos</Link></li>
+              <li><Link href="/newsletter/cancelar">Cancelar newsletter</Link></li>
+            </ul>
+          </nav>
         </div>
-        <p className="disclaimer">
-          Conteúdo educacional e informativo. As informações deste site e as respostas do FinAgent AI não constituem
-          recomendação de compra ou venda de ativos nem substituem uma avaliação financeira profissional. Rentabilidade
-          passada não garante rentabilidade futura. Cotações e indicadores vêm de fontes públicas (Banco Central do Brasil,
-          Tesouro Transparente, brapi.dev, CoinGecko) e as notícias pertencem aos seus veículos (InfoMoney, Bloomberg Línea e
-          outros via Google News) e podem ter atraso. © {new Date().getFullYear()} Monixing.
-        </p>
+        <div className="disclaimer">
+          <p>
+            Conteúdo educacional e informativo. As informações do site, as respostas do FinAgent AI e a newsletter (gerados por
+            inteligência artificial) não constituem recomendação de compra ou venda de ativos nem consultoria ou análise de
+            valores mobiliários (Resoluções CVM 19/2021 e 20/2021), e não substituem uma avaliação profissional. Investimentos
+            envolvem riscos; rentabilidade passada não garante rentabilidade futura. Cotações e indicadores vêm de fontes
+            públicas e de terceiros (Banco Central do Brasil, Tesouro Transparente, brapi.dev, CoinGecko) e podem ter atraso.
+            As notícias pertencem aos seus veículos (InfoMoney, Bloomberg Línea e outros via Google News).
+          </p>
+          <p className="legal-data">
+            © {new Date().getFullYear()} {LEGAL.razaoSocial || "Monixing"} · CNPJ {legalValue(LEGAL.cnpj)} · {legalValue(LEGAL.endereco)}
+            {LEGAL.registroCvm ? ` · ${LEGAL.registroCvm}` : ""}
+            {LEGAL.emailContato ? <> · <a href={`mailto:${LEGAL.emailContato}`}>{LEGAL.emailContato}</a></> : null}
+          </p>
+        </div>
       </div>
     </footer>
   );

@@ -1,5 +1,6 @@
 import { RADAR } from "@/content/radar";
 import { getCryptoQuotes, getMacroIndicators, getQuotes } from "@/lib/market";
+import { MotionToggle } from "./MotionToggle";
 import { fmtBRL, fmtBRLCompact, fmtNum, fmtPct } from "@/lib/format";
 
 type Item = { label: string; value: string; change?: number | null };
@@ -52,6 +53,7 @@ export async function TickerTape() {
       <span className="tape-live" title="Os dados são atualizados a cada 1 a 2 minutos. Cotações da B3 podem ter atraso.">
         <i /> {at}
       </span>
+      <MotionToggle />
       <div className="tape-track">
         {row(false)}
         {row(true)}

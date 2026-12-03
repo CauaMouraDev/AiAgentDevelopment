@@ -19,10 +19,10 @@ export function LiveRefresh() {
       router.refresh();
     };
     const t = setInterval(() => {
-      if (document.visibilityState === "visible") refresh();
+      if (document.visibilityState === "visible" && document.documentElement.dataset.motion !== "off") refresh();
     }, INTERVAL_MS);
     const onVisible = () => {
-      if (document.visibilityState === "visible" && Date.now() - last > INTERVAL_MS) refresh();
+      if (document.visibilityState === "visible" && document.documentElement.dataset.motion !== "off" && Date.now() - last > INTERVAL_MS) refresh();
     };
     document.addEventListener("visibilitychange", onVisible);
     return () => {

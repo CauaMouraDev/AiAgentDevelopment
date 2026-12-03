@@ -138,7 +138,7 @@ export function Chat({ compact = false }: { compact?: boolean }) {
         />
         <button className="btn btn-primary" disabled={busy || !input.trim()} type="submit">Enviar</button>
       </form>
-      <div className="chat-disclaimer">Conteúdo educacional. Não é recomendação de investimento.</div>
+      <div className="chat-disclaimer">Respostas geradas por IA, educacionais, sem recomendação de investimento. Não envie CPF, senhas ou dados bancários. <a href="/privacidade">Privacidade</a></div>
     </div>
   );
 }

@@ -60,7 +60,7 @@ export function CompoundSimulator({ defaultRate, defaultInflation, rateSource }:
   return (
     <div className="split">
       <div className="card">
-        <h3>Parâmetros</h3>
+        <h2 className="h3">Parâmetros</h2>
         <div className="grid grid-2" style={{ gap: 12 }}>
           <div className="field"><label htmlFor="cs-i">Aporte inicial (R$)</label>
             <input id="cs-i" type="number" min={0} step={100} value={initial} onChange={(e) => setInitial(Math.max(0, +e.target.value || 0))} /></div>
@@ -88,7 +88,7 @@ export function CompoundSimulator({ defaultRate, defaultInflation, rateSource }:
           <div className="stat"><div className="stat-label">Total aportado</div><div className="stat-value" style={{ fontSize: "1.4rem" }}>{fmtBRL(r.invested)}</div><div className="stat-foot">valor bruto {fmtBRL(r.grossValue)}</div></div>
         </div>
 
-        <h3 style={{ fontSize: "1rem" }}>Evolução do patrimônio (bruto, antes do IR)</h3>
+        <h2 className="h3" style={{ fontSize: "1rem" }}>Evolução do patrimônio (bruto, antes do IR)</h2>
         <div className="legend" style={{ marginBottom: 8 }}>
           {SERIES.map((s) => <span key={s.key} className="legend-item"><span className="swatch" style={{ background: s.color }} />{s.label}</span>)}
         </div>
@@ -129,7 +129,7 @@ export function CompoundSimulator({ defaultRate, defaultInflation, rateSource }:
 
         <details style={{ marginTop: 16 }}>
           <summary className="muted" style={{ cursor: "pointer" }}>Ver tabela e premissas do cálculo</summary>
-          <div className="table-wrap" style={{ marginTop: 12 }}>
+          <div className="table-wrap" tabIndex={0} role="region" aria-label="Evolução ano a ano" style={{ marginTop: 12 }}>
             <table>
               <thead><tr><th>Ano</th><th className="num">Total aportado</th><th className="num">Patrimônio bruto</th></tr></thead>
               <tbody>{points.map((p) => (

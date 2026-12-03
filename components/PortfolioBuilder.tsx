@@ -63,7 +63,7 @@ export function PortfolioBuilder() {
   return (
     <div className="split">
       <div className="card">
-        <h3>Seu perfil</h3>
+        <h2 className="h3">Seu perfil</h2>
         {QUESTIONS.map((q) => (
           <div className="field" key={q.id}>
             <label>{q.q}</label>
@@ -94,13 +94,13 @@ export function PortfolioBuilder() {
       <div className="card">
         {!profile || !weights ? (
           <>
-            <h3>Carteira de referência</h3>
+            <h2 className="h3">Carteira de referência</h2>
             <p className="muted">Responda às perguntas ao lado para ver uma alocação de referência para o seu perfil.</p>
           </>
         ) : (
           <>
             <span className="tag" style={{ textTransform: "capitalize" }}>Perfil {profile}</span>
-            <h3 style={{ marginTop: 10 }}>Alocação de referência</h3>
+            <h2 className="h3" style={{ marginTop: 10 }}>Alocação de referência</h2>
             {hasReserve === false && (
               <p className="notice" style={{ margin: "10px 0" }}>
                 Antes de investir em renda variável, a prioridade é montar a reserva de emergência em um investimento
@@ -119,7 +119,7 @@ export function PortfolioBuilder() {
                 <span key={c.key} className="legend-item"><span className="swatch" style={{ background: c.color }} />{c.label}</span>
               ))}
             </div>
-            <div className="table-wrap">
+            <div className="table-wrap" tabIndex={0} role="region" aria-label="Carteira de referência">
               <table>
                 <thead>
                   <tr><th>Classe</th><th className="num">%</th><th className="num">Valor</th></tr>

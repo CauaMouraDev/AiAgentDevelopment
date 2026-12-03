@@ -102,7 +102,7 @@ export function FixedIncomeExplorer({ catalog }: { catalog: FixedIncomeCatalog }
       )}
 
       {rows.length > 0 ? (
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0} role="region" aria-label="Tabela de renda fixa">
           <table>
             <thead>
               <tr>
