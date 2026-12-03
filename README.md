@@ -33,11 +33,15 @@ pela Monixing (`lib/agent/system-prompt.ts`) e estas ferramentas (`lib/agent/too
 
 | Dado | Fonte | Atualização no site |
 |---|---|---|
-| Selic, CDI, IPCA, poupança | Banco Central (SGS) | 1 h |
-| Taxas e preços do Tesouro Direto | Tesouro Transparente (arquivo oficial) | 3 h |
-| Ações, FIIs, ETFs, BDRs | brapi.dev | 1 h (lista) / 5 min (radar) |
-| Criptos | CoinGecko | 15 min |
-| Notícias | RSS do InfoMoney, Bloomberg Línea e Google News | 15 min |
+| Selic, CDI, IPCA, poupança | Banco Central (SGS) | 1 h (o BCB publica uma vez por dia) |
+| Taxas e preços do Tesouro Direto | Tesouro Transparente (arquivo oficial) | 1 h |
+| Ações, FIIs, ETFs, BDRs | brapi.dev | 5 min (lista e mapa do mercado) / 2 min (faixa e radar) |
+| Criptos | CoinGecko | 1 min (faixa) / 2 min (lista) |
+| Notícias | RSS do InfoMoney, Bloomberg Línea e Google News | 5 min |
+
+As páginas abertas se atualizam sozinhas a cada minuto (com a aba visível), sem recarregar e sem perder filtros.
+A brapi limita a 20 consultas por minuto; os intervalos acima ficam dentro disso. Cotações da B3 podem ter atraso
+conforme o plano da brapi.
 
 As notícias mostram só título, resumo curto e link para a matéria original.
 

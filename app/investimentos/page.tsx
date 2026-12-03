@@ -6,7 +6,7 @@ import { MarketMap } from "@/components/MarketMap";
 import { getFixedIncomeCatalog } from "@/lib/fixed-income-catalog";
 import { getCryptoMarkets, getListedAssets } from "@/lib/market";
 
-export const revalidate = 1800;
+export const revalidate = 120;
 export const maxDuration = 60;
 
 export const metadata: Metadata = {

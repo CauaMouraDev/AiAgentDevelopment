@@ -46,8 +46,12 @@ export async function TickerTape() {
     </ul>
   );
 
+  const at = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" }).format(new Date());
   return (
-    <div className="tape" role="region" aria-label="Cotações e indicadores com atraso">
+    <div className="tape" role="region" aria-label={`Cotações e indicadores, atualizados às ${at}`}>
+      <span className="tape-live" title="Os dados são atualizados a cada 1 a 2 minutos. Cotações da B3 podem ter atraso.">
+        <i /> {at}
+      </span>
       <div className="tape-track">
         {row(false)}
         {row(true)}

@@ -101,4 +101,4 @@ async function fetchTesouro(): Promise<Result<{ referenceDate: string; bonds: Te
 }
 
 /** Títulos do Tesouro Direto do último dia publicado, em cache por 3 horas. */
-export const getTesouroBonds = unstable_cache(fetchTesouro, ["tesouro-direto"], { revalidate: 3 * 60 * 60 });
+export const getTesouroBonds = unstable_cache(fetchTesouro, ["tesouro-direto"], { revalidate: 60 * 60 });

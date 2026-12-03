@@ -71,7 +71,7 @@ async function fetchFeed(feed: Feed): Promise<NewsItem[]> {
   const res = await fetch(feed.url, {
     headers: { "User-Agent": "Mozilla/5.0 (compatible; MonixingNews/1.0)", Accept: "application/rss+xml, application/xml" },
     signal: AbortSignal.timeout(10_000),
-    next: { revalidate: 15 * 60 },
+    next: { revalidate: 5 * 60 },
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const xml = parser.parse(await res.text());

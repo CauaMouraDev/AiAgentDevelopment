@@ -9,7 +9,7 @@ import { Candles, Flare, Gear } from "@/components/brand/Decor";
 import { HeroBeams } from "@/components/brand/HeroBeams";
 import { MarketMap } from "@/components/MarketMap";
 
-export const revalidate = 900;
+export const revalidate = 60;
 
 const SERVICES = [
   {

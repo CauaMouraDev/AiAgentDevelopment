@@ -3,7 +3,7 @@ import { NewsBrowser, NewsCard } from "@/components/NewsBrowser";
 import { fmtDateTime } from "@/lib/format";
 import { getNews, pickHeadlines } from "@/lib/news";
 
-export const revalidate = 900;
+export const revalidate = 120;
 
 export const metadata: Metadata = {
   title: "Notícias do mercado",

@@ -150,7 +150,7 @@ export async function getQuotes(tickers: string[]): Promise<Result<{ quotes: Quo
         // Token no cabeçalho (e não na URL) para não aparecer em logs.
         const json = (await getJson(
           `https://brapi.dev/api/quote/${encodeURIComponent(ticker)}?fundamental=true`,
-          5 * 60,
+          2 * 60,
           token ? { Authorization: `Bearer ${token}` } : undefined,
         )) as { results?: Array<Record<string, unknown>> };
         const r = json.results?.[0];
@@ -219,7 +219,7 @@ export async function getCryptoQuotes(ids: string[]): Promise<Result<{ quotes: C
   try {
     const json = (await getJson(
       `https://api.coingecko.com/api/v3/simple/price?${params}`,
-      5 * 60,
+      60,
     )) as Record<string, Record<string, number>>;
     const quotes: CryptoQuote[] = [];
     const missing: string[] = [];
@@ -345,7 +345,7 @@ export async function getListedAssets(): Promise<Result<ListedAsset[]>> {
     queries.map((q) =>
       getJson(
         `https://brapi.dev/api/quote/list?type=${q.type}&sortBy=volume&sortOrder=desc&limit=${q.limit}`,
-        60 * 60,
+        5 * 60,
         headers,
       ),
     ),
@@ -392,7 +392,7 @@ export async function getCryptoMarkets(): Promise<Result<ListedAsset[]>> {
   try {
     const json = (await getJson(
       "https://api.coingecko.com/api/v3/coins/markets?vs_currency=brl&order=market_cap_desc&per_page=30&page=1",
-      15 * 60,
+      2 * 60,
     )) as Array<Record<string, unknown>>;
     const STABLE = new Set(["usdt", "usdc", "dai", "fdusd", "usde", "tusd", "pyusd", "usds", "usd1"]);
     const data = json.flatMap((c): ListedAsset[] => {

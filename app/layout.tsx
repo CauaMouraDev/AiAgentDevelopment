@@ -6,6 +6,7 @@ import { ChatWidget } from "@/components/ChatWidget";
 import { Suspense } from "react";
 import { TickerTape } from "@/components/brand/TickerTape";
 import { Motion } from "@/components/brand/Motion";
+import { LiveRefresh } from "@/components/brand/LiveRefresh";
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
@@ -35,6 +36,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Footer />
         <ChatWidget />
         <Motion />
+        <LiveRefresh />
       </body>
     </html>
   );

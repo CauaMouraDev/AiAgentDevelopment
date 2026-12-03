@@ -4,7 +4,7 @@ import { compareFixedIncome } from "@/lib/finance";
 import { fmtBRL, fmtBRLCompact, fmtDateTime, fmtNum, fmtPct, trendClass } from "@/lib/format";
 import { getCryptoQuotes, getMacroIndicators, getQuotes, type Quote } from "@/lib/market";
 
-export const revalidate = 300;
+export const revalidate = 60;
 
 export const metadata: Metadata = {
   title: "Radar de oportunidades",

@@ -3,7 +3,7 @@ import { CompoundSimulator } from "@/components/CompoundSimulator";
 import { PortfolioBuilder } from "@/components/PortfolioBuilder";
 import { getMacroIndicators } from "@/lib/market";
 
-export const revalidate = 3600;
+export const revalidate = 600;
 
 export const metadata: Metadata = {
   title: "Monte sua carteira",
