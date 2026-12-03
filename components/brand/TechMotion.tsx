@@ -1,0 +1,105 @@
+"use client";
+
+import { usePathname } from "next/navigation";
+import { useEffect } from "react";
+
+const BOOT = ".wg, .heatmap, .pocket, .method, .stat";
+const DECODE = ".w-big, .gauge-value, .stat-value, .hero-decode";
+const TICK = ".tape-v, .w-big, .gauge-value, .movers li span, .crypto-list .num span, .tesouro-list strong, .pocket-rows .pr-v";
+const GLYPHS = "0123456789";
+
+function scramble(ch: string, p: number) {
+  if (ch >= "0" && ch <= "9") return GLYPHS.charAt((Math.random() * 10) | 0);
+  if (p < 0.6 && /[a-z]/.test(ch)) return String.fromCharCode(97 + ((Math.random() * 26) | 0));
+  if (p < 0.6 && /[A-Z]/.test(ch)) return String.fromCharCode(65 + ((Math.random() * 26) | 0));
+  return ch;
+}
+
+const motionOff = () =>
+  document.documentElement.dataset.motion === "off" || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** Embaralha os dígitos de um texto por alguns quadros até fixar o valor real, como um painel de cotação. */
+function decode(el: HTMLElement) {
+  const nodes: Array<{ n: Text; final: string; last: string; done?: boolean }> = [];
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const n = walker.currentNode as Text;
+    if (/[0-9A-Za-z]/.test(n.data)) nodes.push({ n, final: n.data, last: n.data });
+  }
+  if (!nodes.length) return;
+  el.dataset.decoding = "1";
+  const start = performance.now();
+  const dur = 650;
+  const frame = (now: number) => {
+    const p = Math.max(0, Math.min(1, (now - start) / dur));
+    for (const item of nodes) {
+      const { n, final } = item;
+      // Se o React trocou o texto no meio (dado novo), para de mexer nesse nó.
+      if (item.done || !n.isConnected || n.data !== item.last) { item.done = true; continue; }
+      const fixed = Math.floor(final.length * p);
+      let out = final.slice(0, fixed);
+      for (let k = fixed; k < final.length; k++) out += scramble(final.charAt(k), p);
+      n.data = item.last = p === 1 ? final : out;
+    }
+    if (p < 1) requestAnimationFrame(frame);
+    else window.setTimeout(() => delete el.dataset.decoding, 80);
+  };
+  requestAnimationFrame(frame);
+}
+
+/**
+ * Movimento técnico da Monixing:
+ * - painéis "ligam" com uma linha de varredura quando entram na tela;
+ * - números são decodificados ao aparecer;
+ * - quando a atualização automática traz um valor novo, ele pisca em verde ou vermelho.
+ * Tudo desligado com "reduzir movimento" ou com o botão de pausa da faixa.
+ */
+export function TechMotion() {
+  const pathname = usePathname();
+
+  useEffect(() => {
+    if (motionOff()) return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          if (!e.isIntersecting) continue;
+          const el = e.target as HTMLElement;
+          el.classList.add("boot");
+          el.querySelectorAll<HTMLElement>(DECODE).forEach(decode);
+          if (el.matches(DECODE)) decode(el);
+          io.unobserve(el);
+        }
+      },
+      { rootMargin: "0px 0px -6% 0px" },
+    );
+    document.querySelectorAll<HTMLElement>(`main :is(${BOOT}), main .hero-decode`).forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, [pathname]);
+
+  useEffect(() => {
+    const toNum = (s: string) => Number(s.replace(/[^\d,-]/g, "").replace(",", "."));
+    const mo = new MutationObserver((muts) => {
+      if (motionOff()) return;
+      for (const m of muts) {
+        if (m.type !== "characterData") continue;
+        const el = m.target.parentElement?.closest<HTMLElement>(TICK);
+        if (!el || m.target.parentElement?.closest("[data-decoding]")) continue;
+        const before = toNum(m.oldValue ?? "");
+        const after = toNum((m.target as Text).data);
+        if (!Number.isFinite(before) || !Number.isFinite(after) || before === after) continue;
+        el.classList.remove("tick-up", "tick-down");
+        void el.offsetWidth;
+        el.classList.add(after > before ? "tick-up" : "tick-down");
+        window.setTimeout(() => el.classList.remove("tick-up", "tick-down"), 1400);
+      }
+    });
+    // Só observa depois da primeira decodificação, para não confundir animação com dado novo.
+    const t = window.setTimeout(() => mo.observe(document.body, { subtree: true, characterData: true, characterDataOldValue: true }), 1500);
+    return () => {
+      window.clearTimeout(t);
+      mo.disconnect();
+    };
+  }, []);
+
+  return null;
+}

@@ -7,6 +7,7 @@ import { SITE } from "@/content/site";
 import { PocketCard } from "@/components/brand/PocketCard";
 import { Candles, Flare, Gear } from "@/components/brand/Decor";
 import { IconCarteira, IconDaily, IconFerramenta, IconIndicadores, IconProdutos, Seta } from "@/components/brand/Icons";
+import { HeroPlot } from "@/components/brand/HeroPlot";
 import { MarketMap } from "@/components/MarketMap";
 
 export const revalidate = 60;
@@ -52,6 +53,7 @@ export default async function Home() {
       <section className="hero">
         <div className="hero-bg" aria-hidden>
           <div className="hero-grid-paper" />
+          <HeroPlot />
           <Gear className="hero-gear" />
           <span className="hero-outline">MONIXING</span>
         </div>
@@ -62,7 +64,7 @@ export default async function Home() {
               Consultoria financeira · Fix your pocket!
             </span>
             <h1>
-              Arrume o bolso.<br />Depois, faça ele <em>render</em>.
+              Arrume o bolso.<br />Depois, faça ele <em className="hero-decode">render</em>.
             </h1>
             <p className="lead">
               Monte a carteira, entenda os indicadores e compare renda fixa, ações, FIIs e cripto. Cada número

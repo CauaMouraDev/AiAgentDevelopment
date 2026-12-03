@@ -25,7 +25,7 @@ function Sparkline({ values, up, id, h = 56 }: { values: number[]; up: boolean; 
         </linearGradient>
       </defs>
       <path d={`${line} L${w} ${h} L0 ${h} Z`} fill={`url(#sg-${id})`} />
-      <path d={line} fill="none" stroke={color} strokeWidth="1.8" vectorEffect="non-scaling-stroke" />
+      <path className="draw" pathLength={1} d={line} fill="none" stroke={color} strokeWidth="1.8" vectorEffect="non-scaling-stroke" />
     </svg>
   );
 }
@@ -47,8 +47,8 @@ function Gauge({ value }: { value: number }) {
         </linearGradient>
       </defs>
       <path d={`M${cx - r} ${cy} A${r} ${r} 0 0 1 ${cx + r} ${cy}`} fill="none" stroke="rgba(159,176,201,0.16)" strokeWidth="12" strokeLinecap="round" />
-      <path d={`M${cx - r} ${cy} A${r} ${r} 0 0 1 ${x.toFixed(1)} ${y.toFixed(1)}`} fill="none" stroke="url(#gauge-g)" strokeWidth="12" strokeLinecap="round" />
-      <circle cx={x} cy={y} r="7" fill="#e8f4ff" stroke="#2b8cf0" strokeWidth="3" />
+      <path className="draw" pathLength={1} d={`M${cx - r} ${cy} A${r} ${r} 0 0 1 ${x.toFixed(1)} ${y.toFixed(1)}`} fill="none" stroke="url(#gauge-g)" strokeWidth="12" strokeLinecap="round" />
+      <circle className="gauge-knob" cx={x} cy={y} r="7" fill="#e8f4ff" stroke="#2b8cf0" strokeWidth="3" />
       {[0, 3, 6, 9, 12].map((v) => {
         const aa = Math.PI * (1 - v / max);
         return <text key={v} x={cx + (r - 22) * Math.cos(aa)} y={cy - (r - 22) * Math.sin(aa) + 4} textAnchor="middle" className="gauge-tick">{v}%</text>;

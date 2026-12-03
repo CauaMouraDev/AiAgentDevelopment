@@ -528,3 +528,67 @@ body { background-image: none; font-size: 16.5px; letter-spacing: 0.005em; }
 .msg { border-radius: 4px; }
 .widget-panel { border-radius: 4px; }
 .cookie { border-radius: 4px; }
+
+/* =====================================================================
+   Movimento técnico: varredura de painel, traços desenhados, ticks de cotação
+   ===================================================================== */
+/* Curva de juros compostos no hero */
+.hero-plot { position: absolute; inset: auto 0 0 0; width: 100%; height: 78%; -webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0,0,0,0.25) 30%, #000 60%); mask-image: linear-gradient(90deg, transparent 0%, rgba(0,0,0,0.25) 30%, #000 60%); }
+.hp-line { fill: none; stroke: rgba(105, 193, 255, 0.5); stroke-width: 1.5; stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 2.6s var(--ease-out) 0.3s forwards; vector-effect: non-scaling-stroke; }
+.hp-echo { stroke: rgba(105, 193, 255, 0.16); animation-delay: 0.5s; }
+.hp-candle { opacity: 0; animation: fade-in 0.5s ease-out forwards; }
+.hp-candle line { stroke: rgba(159, 176, 201, 0.18); stroke-width: 1; }
+.hp-candle rect { fill: rgba(105, 193, 255, 0.08); stroke: rgba(105, 193, 255, 0.22); stroke-width: 1; }
+.hp-dot { fill: var(--accent-2); opacity: 0; animation: fade-in 0.3s 2.8s forwards, beacon 2.4s 3.1s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+.hp-scan { stroke: rgba(105, 193, 255, 0.35); stroke-width: 1; stroke-dasharray: 2 6; animation: scan-x 9s linear 3s infinite; opacity: 0; }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+@keyframes fade-in { to { opacity: 1; } }
+@keyframes beacon { 0% { filter: drop-shadow(0 0 0 rgba(105, 193, 255, 0.9)); } 60% { filter: drop-shadow(0 0 10px rgba(105, 193, 255, 0)); } 100% { filter: none; } }
+@keyframes scan-x { 0% { transform: translateX(0); opacity: 0; } 5% { opacity: 1; } 95% { opacity: 1; } 100% { transform: translateX(1440px); opacity: 0; } }
+
+/* Painéis ligando: linha de varredura de cima para baixo, uma vez */
+.wg, .heatmap, .pocket, .stat { position: relative; }
+.wg::after, .heatmap::after, .stat::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 40px; pointer-events: none; opacity: 0;
+  background: linear-gradient(180deg, transparent, rgba(105, 193, 255, 0.10) 85%, rgba(160, 215, 255, 0.55) 100%); }
+.boot.wg::after, .boot.heatmap::after, .boot.stat::after { animation: sweep 0.9s var(--ease-out) forwards; }
+@keyframes sweep { 0% { opacity: 1; top: -40px; } 85% { opacity: 1; } 100% { opacity: 0; top: calc(100% - 40px); } }
+.boot .wg-head h3::before { animation: led 0.9s steps(2, jump-none) 2; }
+@keyframes led { 50% { background: transparent; box-shadow: none; } }
+
+/* Traços que se desenham: sparklines e medidor */
+.boot .draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 1.2s var(--ease-out) 0.25s forwards; }
+.boot .gauge-knob { opacity: 0; animation: fade-in 0.3s 1.2s forwards; }
+.boot .breadth-bar i { transform-origin: left; animation: grow 0.9s var(--ease-out) 0.2s both; }
+.boot .movers li { animation: row-in 0.4s ease-out both; }
+.boot .movers li:nth-child(2) { animation-delay: 0.05s; } .boot .movers li:nth-child(3) { animation-delay: 0.1s; }
+.boot .movers li:nth-child(4) { animation-delay: 0.15s; } .boot .movers li:nth-child(5) { animation-delay: 0.2s; }
+.boot .movers li:nth-child(6) { animation-delay: 0.25s; } .boot .movers li:nth-child(7) { animation-delay: 0.3s; }
+.boot .movers li:nth-child(8) { animation-delay: 0.35s; }
+@keyframes row-in { from { opacity: 0; transform: translateX(-6px); } }
+
+/* Método: a régua se preenche */
+.method { position: relative; border-top-color: var(--border); }
+.method::before { content: ""; position: absolute; left: 0; top: -1px; height: 1px; width: 100%; background: var(--accent-2); transform: scaleX(0); transform-origin: left; }
+.method.boot::before { animation: grow-x 1.6s var(--ease-out) forwards; }
+@keyframes grow-x { to { transform: scaleX(1); } }
+
+/* Tick de cotação: valor novo pisca na cor da direção */
+.tick-up, .tick-down { animation: tick 1.4s ease-out; border-radius: 2px; }
+.tick-up { --tick: rgba(60, 207, 122, 0.35); }
+.tick-down { --tick: rgba(255, 107, 107, 0.35); }
+@keyframes tick { 0% { background: var(--tick); } 100% { background: transparent; } }
+
+/* Hover técnico nos cartões de ferramenta: cantos se fecham em mira */
+.card::after { content: ""; position: absolute; right: -1px; bottom: -1px; width: 12px; height: 12px; border-right: 2px solid var(--accent-2); border-bottom: 2px solid var(--accent-2); opacity: 0; transition: opacity 0.2s; pointer-events: none; }
+.card-link:hover .card::after, .card-link:focus-visible .card::after { opacity: 1; }
+.card::before { transition: width 0.25s var(--ease-out), height 0.25s var(--ease-out); }
+.card-link:hover .card::before, .card-link:focus-visible .card::before { width: 22px; height: 22px; }
+.wg.card::after { right: 0; bottom: auto; width: auto; height: 40px; border: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .hp-line, .hp-candle, .hp-dot { animation: none; stroke-dashoffset: 0; opacity: 1; }
+  .hp-scan { display: none; }
+  .wg::after, .heatmap::after, .stat::after { display: none; }
+}
+html[data-motion="off"] .hp-line, html[data-motion="off"] .hp-candle, html[data-motion="off"] .hp-dot { animation: none !important; stroke-dashoffset: 0; opacity: 1; }
+html[data-motion="off"] .hp-scan, html[data-motion="off"] .wg::after, html[data-motion="off"] .heatmap::after, html[data-motion="off"] .stat::after { display: none; }

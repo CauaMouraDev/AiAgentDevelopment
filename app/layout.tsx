@@ -15,6 +15,7 @@ import { Footer } from "@/components/Footer";
 import { ChatWidget } from "@/components/ChatWidget";
 import { Suspense } from "react";
 import { TickerTape } from "@/components/brand/TickerTape";
+import { TechMotion } from "@/components/brand/TechMotion";
 import { LiveRefresh } from "@/components/brand/LiveRefresh";
 import { CookieNotice } from "@/components/CookieNotice";
 
@@ -41,6 +42,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Footer />
         <ChatWidget />
         <LiveRefresh />
+        <TechMotion />
         <CookieNotice />
       </body>
     </html>
