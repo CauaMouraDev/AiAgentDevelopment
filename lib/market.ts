@@ -359,6 +359,8 @@ export async function getListedAssets(): Promise<Result<ListedAsset[]>> {
       const assetClass = classOf(s.type, s.subType);
       const symbol = str(s.stock);
       if (!assetClass || !symbol || num(s.close) === null) continue;
+      // Ignora tickers do mercado fracionário (BPAC3F etc.): mesmo ativo do lote padrão
+      if (/\dF$/.test(symbol)) continue;
       // Ignora ativos praticamente sem negociação
       if ((num(s.volume) ?? 0) < 100) continue;
       // Ignora direitos e recibos de subscrição (ações: finais 1, 2, 9, 10; fundos: finais 12 a 15)

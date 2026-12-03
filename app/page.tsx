@@ -6,6 +6,8 @@ import { NewsletterForm } from "@/components/NewsletterForm";
 import { SITE } from "@/content/site";
 import { PocketCard } from "@/components/brand/PocketCard";
 import { Candles, Flare, Gear } from "@/components/brand/Decor";
+import { HeroBeams } from "@/components/brand/HeroBeams";
+import { MarketMap } from "@/components/MarketMap";
 
 export const revalidate = 900;
 
@@ -49,6 +51,7 @@ export default async function Home() {
     <>
       <section className="hero">
         <div className="hero-bg" aria-hidden>
+          <HeroBeams />
           <Gear className="hero-gear" />
           <span className="hero-outline">MONIXING</span>
         </div>
@@ -84,6 +87,19 @@ export default async function Home() {
         <div className="container">
           <span className="eyebrow">Hoje no mercado</span>
           <MacroTiles />
+        </div>
+      </section>
+
+      <section className="section-tight">
+        <div className="container">
+          <div className="section-row">
+            <div>
+              <span className="eyebrow">Mapa do mercado</span>
+              <h2>Quem puxa a bolsa hoje</h2>
+            </div>
+            <Link href="/investimentos#renda-variavel">Explorar ações, FIIs e ETFs →</Link>
+          </div>
+          <MarketMap />
         </div>
       </section>
 

@@ -368,3 +368,30 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
   .btn-primary::after { display: none; }
   .rv { opacity: 1; transform: none; }
 }
+
+/* ---------- Feixes de luz do hero (adaptado de "Beams Background", 21st.dev) ---------- */
+.beams { position: absolute; inset: 0; overflow: hidden; opacity: 0.75; -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 35%, #000 85%, transparent 100%); mask-image: linear-gradient(180deg, transparent 0%, #000 35%, #000 85%, transparent 100%); }
+.beams canvas { display: block; width: 100%; height: 100%; filter: blur(4px); }
+.beams-scan { position: absolute; inset: 0; pointer-events: none; opacity: 0.16; background-image: linear-gradient(rgba(0, 0, 0, 0) 50%, rgba(5, 13, 30, 1) 50%); background-size: 100% 4px; }
+.beams-vignette { position: absolute; inset: 0; background: radial-gradient(ellipse 70% 80% at 50% 60%, transparent 0%, rgba(5, 13, 30, 0.55) 60%, var(--bg) 100%); }
+
+/* ---------- Mapa do mercado (adaptado de "Market Heatmap", ssych ui / 21st.dev) ---------- */
+.section-row { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+.heatmap { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; outline: 1px solid rgba(120, 170, 255, 0.1); outline-offset: 5px; }
+.heatmap-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; font-family: var(--font-display); color: var(--silver); font-weight: 600; }
+.heatmap-head .dim { font-family: var(--font-body); font-weight: 400; }
+.heatmap-box { position: relative; border-radius: 8px; outline: none; }
+.heatmap-box:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+.heatmap-box svg { display: block; width: 100%; height: auto; overflow: visible; }
+.heat-tile { cursor: pointer; transition: opacity 0.3s var(--ease-out); animation: tile-in 0.45s var(--ease-out) both; }
+@keyframes tile-in { from { opacity: 0; } }
+.heat-sym { font-family: var(--font-mono); font-size: 13px; font-weight: 500; fill: var(--text); }
+.heat-chg { font-family: var(--font-mono); font-size: 11px; fill: rgba(232, 238, 248, 0.85); }
+.heat-small { font-family: var(--font-mono); font-size: 9.5px; fill: rgba(232, 238, 248, 0.7); }
+.heat-tip { position: absolute; z-index: 5; pointer-events: none; background: var(--bg-2); border: 1px solid var(--border-strong); border-radius: 8px; padding: 8px 10px; font-size: 0.8rem; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); }
+.heat-tip .dim { font-size: 0.74rem; }
+.heat-tip-row { display: flex; justify-content: space-between; gap: 8px; font-family: var(--font-mono); }
+.heatmap-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 12px; }
+.heat-scale { display: inline-flex; align-items: center; gap: 8px; font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-dim); }
+.heat-scale i { display: block; width: 120px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, color-mix(in srgb, var(--bad) 57%, var(--surface)), var(--surface), color-mix(in srgb, var(--good) 57%, var(--surface))); border: 1px solid var(--border); }
+@media (prefers-reduced-motion: reduce) { .heat-tile { animation: none; } }

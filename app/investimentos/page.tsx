@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { FixedIncomeExplorer } from "@/components/FixedIncomeExplorer";
 import { VariableIncomeExplorer } from "@/components/VariableIncomeExplorer";
+import { MarketMap } from "@/components/MarketMap";
 import { getFixedIncomeCatalog } from "@/lib/fixed-income-catalog";
 import { getCryptoMarkets, getListedAssets } from "@/lib/market";
 
@@ -48,6 +49,7 @@ export default async function InvestimentosPage() {
         <div className="container">
           <h2>Renda variável</h2>
           {unavailable.length > 0 && <p className="notice" style={{ marginBottom: 14 }}>Dados indisponíveis no momento: {unavailable.join(" · ")}</p>}
+          <div style={{ marginBottom: 28 }}><MarketMap count={40} /></div>
           {assets.length > 0 && <VariableIncomeExplorer assets={assets} updatedAt={(listed.ok ? listed.fetchedAt : crypto.ok ? crypto.fetchedAt : new Date().toISOString())} />}
         </div>
       </section>
