@@ -64,7 +64,8 @@ export default async function Home() {
               Consultoria financeira · Fix your pocket!
             </span>
             <h1>
-              Arrume o bolso.<br />Depois, faça ele <em className="hero-decode">render</em>.
+              <span className="hl"><span>Arrume o bolso.</span></span>
+              <span className="hl"><span>Depois, faça ele <em className="hero-decode">render</em>.</span></span>
             </h1>
             <p className="lead">
               Monte a carteira, entenda os indicadores e compare renda fixa, ações, FIIs e cripto. Cada número

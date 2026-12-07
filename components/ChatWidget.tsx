@@ -26,15 +26,14 @@ export function ChatWidget() {
   if (pathname.startsWith("/agente")) return null;
   return (
     <>
-      {open && (
-        <div id="finagent-panel" className="widget-panel" role="dialog" aria-label="FinAgent AI">
+      {/* Fica montado para animar a saída e manter a conversa ao fechar e reabrir */}
+      <div id="finagent-panel" className="widget-panel" role="dialog" aria-label="FinAgent AI" data-open={open || undefined} inert={!open}>
           <div className="widget-head">
             <strong>FinAgent AI</strong>
             <button onClick={() => { setOpen(false); btnRef.current?.focus(); }} aria-label="Fechar FinAgent AI">×</button>
           </div>
           <Chat compact />
-        </div>
-      )}
+      </div>
       <button ref={btnRef} className="widget-button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls="finagent-panel"
         aria-label={open ? "Fechar FinAgent AI" : "Abrir FinAgent AI, assistente de educação financeira"}>
         <img src="/logo-mark.png" alt="" width={50} height={50} />

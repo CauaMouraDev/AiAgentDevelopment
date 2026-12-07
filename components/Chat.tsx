@@ -22,9 +22,16 @@ export function Chat({ compact = false }: { compact?: boolean }) {
   const listRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
 
+  // Rolagem suave só quando entra uma mensagem nova; enquanto a resposta chega, acompanha sem animar
+  const count = messages.length;
+  const lastCount = useRef(0);
   useEffect(() => {
-    listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
-  }, [messages]);
+    const el = listRef.current;
+    if (!el) return;
+    const smooth = count !== lastCount.current && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    lastCount.current = count;
+    el.scrollTo({ top: el.scrollHeight, behavior: smooth ? "smooth" : "auto" });
+  }, [messages, count]);
 
   useEffect(() => () => abortRef.current?.abort(), []);
 

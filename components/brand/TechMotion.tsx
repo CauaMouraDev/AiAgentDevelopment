@@ -4,7 +4,8 @@ import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 
 const BOOT = ".wg, .heatmap, .pocket, .method, .stat";
-const DECODE = ".w-big, .gauge-value, .stat-value, .hero-decode";
+// Só o título decodifica: dado que a pessoa lê não se mexe por estilo.
+const DECODE = ".hero-decode";
 const TICK = ".tape-v, .w-big, .gauge-value, .movers li span, .crypto-list .num span, .tesouro-list strong, .pocket-rows .pr-v";
 const GLYPHS = "0123456789";
 
@@ -49,9 +50,10 @@ function decode(el: HTMLElement) {
 
 /**
  * Movimento técnico da Monixing:
- * - painéis "ligam" com uma linha de varredura quando entram na tela;
- * - números são decodificados ao aparecer;
- * - quando a atualização automática traz um valor novo, ele pisca em verde ou vermelho.
+ * - painéis desenham gráficos e barras uma vez, ao entrar na tela;
+ * - o título do hero é decodificado uma vez (dados nunca se mexem por estilo);
+ * - quando a atualização automática traz um valor novo, ele pisca em verde ou vermelho
+ *   (só cor: continua valendo com movimento reduzido) e o LED do painel pisca.
  * Tudo desligado com "reduzir movimento" ou com o botão de pausa da faixa.
  */
 export function TechMotion() {
@@ -79,7 +81,7 @@ export function TechMotion() {
   useEffect(() => {
     const toNum = (s: string) => Number(s.replace(/[^\d,-]/g, "").replace(",", "."));
     const mo = new MutationObserver((muts) => {
-      if (motionOff()) return;
+      if (document.documentElement.dataset.motion === "off") return;
       for (const m of muts) {
         if (m.type !== "characterData") continue;
         const el = m.target.parentElement?.closest<HTMLElement>(TICK);
@@ -90,7 +92,14 @@ export function TechMotion() {
         el.classList.remove("tick-up", "tick-down");
         void el.offsetWidth;
         el.classList.add(after > before ? "tick-up" : "tick-down");
-        window.setTimeout(() => el.classList.remove("tick-up", "tick-down"), 1400);
+        const panel = el.closest<HTMLElement>(".wg");
+        panel?.classList.remove("live-ping");
+        void panel?.offsetWidth;
+        panel?.classList.add("live-ping");
+        window.setTimeout(() => {
+          el.classList.remove("tick-up", "tick-down");
+          panel?.classList.remove("live-ping");
+        }, 1200);
       }
     });
     // Só observa depois da primeira decodificação, para não confundir animação com dado novo.
