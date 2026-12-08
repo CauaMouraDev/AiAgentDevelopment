@@ -651,3 +651,65 @@ html[data-motion="off"] .hp-scan { display: none; }
 }
 @keyframes fade { from { opacity: 0; } }
 .tape-live time { font-variant-numeric: tabular-nums; min-width: 8ch; }
+
+/* =====================================================================
+   FinAgent: moeda holográfica e abertura do agente
+   ===================================================================== */
+.widget-body { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.widget-title { display: inline-flex; align-items: center; gap: 8px; }
+
+/* Botão flutuante: a própria moeda */
+.widget-button { padding: 0; border: none; background: none; box-shadow: none; width: 62px; height: 62px; border-radius: 50%; filter: drop-shadow(0 0 14px rgba(58, 160, 255, 0.55)); }
+.widget-button:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 4px; }
+
+.holo-coin { display: inline-block; perspective: 300px; line-height: 0; flex: none; }
+.holo-coin-spin { display: block; transform-style: preserve-3d; will-change: transform; }
+.holo-coin svg { display: block; overflow: visible; }
+/* Borda de velas gira devagar, como a engrenagem; brilho holográfico cruza a face */
+.holo-coin.is-idle .holo-coin-rim { transform-origin: 0 0; animation: coin-rim 24s linear infinite; }
+.holo-coin.is-idle .holo-coin-sheen { animation: coin-sheen 4.2s var(--ease-in-out) infinite; }
+.holo-coin.is-idle .holo-coin-tick { animation: coin-tick 1.8s ease-in-out infinite; }
+@keyframes coin-rim { to { transform: rotate(360deg); } }
+@keyframes coin-sheen { 0%, 55% { transform: rotate(20deg) translateX(0); } 100% { transform: rotate(20deg) translateX(190px); } }
+@keyframes coin-tick { 50% { opacity: 0.35; } }
+@media (hover: hover) and (pointer: fine) {
+  .widget-button .holo-coin-spin { transition: transform 300ms var(--ease-out); }
+  .widget-button:hover .holo-coin-spin { transform: rotateY(-18deg) rotateX(8deg); }
+}
+.widget-button:active { transform: scale(0.94); }
+
+/* Abertura do agente: cortina sobre o chat, com a moeda, o nome e as fontes de dados */
+.agent-intro { position: absolute; inset: 0; z-index: 5; display: grid; place-content: center; justify-items: center; gap: 14px; cursor: pointer;
+  background: radial-gradient(60% 50% at 50% 42%, #0f2b5c 0%, #071430 55%, #050d1e 100%); overflow: hidden;
+  animation: intro-in 260ms var(--ease-out) both; }
+.agent-intro::before { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background-image: linear-gradient(rgba(105, 193, 255, 0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(105, 193, 255, 0.07) 1px, transparent 1px);
+  background-size: 28px 28px; mask-image: radial-gradient(circle at 50% 45%, #000 20%, transparent 70%); }
+.agent-intro::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 3px); }
+.agent-intro .holo-coin { filter: drop-shadow(0 0 28px rgba(58, 160, 255, 0.6)); animation: intro-coin 520ms var(--ease-out) both; }
+.agent-intro-title { font-family: var(--font-display); font-weight: 800; font-size: 1.5rem; letter-spacing: 0.08em; text-transform: uppercase;
+  background: linear-gradient(100deg, #d9e2ee, #69c1ff 40%, #3aa0ff 60%, #d9e2ee); -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: rise 420ms var(--ease-out) 200ms both; }
+.agent-intro-title span { font-weight: 600; }
+.agent-intro-steps { list-style: none; padding: 0; margin: 0; display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; font-family: var(--font-mono); font-size: 0.78rem; }
+.agent-intro-steps li { border: 1px solid rgba(105, 193, 255, 0.3); border-radius: 999px; padding: 4px 10px 4px 22px; color: var(--text-muted); position: relative; animation: step-on 300ms var(--ease-out) both; }
+.agent-intro-steps li::before { content: ""; position: absolute; left: 9px; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: var(--good); box-shadow: 0 0 8px var(--good); }
+.agent-intro-scan { position: absolute; left: 0; right: 0; top: 0; height: 2px; background: linear-gradient(90deg, transparent, #69c1ff, transparent); box-shadow: 0 0 18px #3aa0ff; animation: intro-scan 1.2s var(--ease-in-out) both; }
+.agent-intro.is-short .agent-intro-scan { animation-duration: 600ms; }
+.agent-intro[data-phase="out"] { animation: intro-out 320ms var(--ease-in-out) forwards; }
+@keyframes intro-in { from { opacity: 0; } }
+@keyframes intro-coin { from { opacity: 0; transform: scale(0.6); } }
+@keyframes step-on { from { opacity: 0; transform: translateY(6px); border-color: transparent; } }
+@keyframes intro-scan { from { transform: translateY(0); opacity: 1; } to { transform: translateY(640px); opacity: 0; } }
+@keyframes intro-out { to { clip-path: inset(0 0 100% 0); opacity: 0.6; } }
+
+/* Página do agente: a moeda no título e a abertura sobre o chat */
+.agent-head { display: flex; align-items: center; gap: 14px; margin-bottom: 0.6em; }
+.agent-head h1 { margin: 0; }
+.chat-page { position: relative; }
+
+@media (prefers-reduced-motion: reduce) {
+  .holo-coin.is-idle .holo-coin-rim, .holo-coin.is-idle .holo-coin-sheen, .holo-coin.is-idle .holo-coin-tick { animation: none; }
+  .widget-button:hover .holo-coin-spin, .widget-button:active { transform: none; }
+}
+html[data-motion="off"] .holo-coin .holo-coin-rim, html[data-motion="off"] .holo-coin .holo-coin-sheen { animation: none; }
