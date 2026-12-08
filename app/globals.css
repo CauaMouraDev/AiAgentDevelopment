@@ -650,3 +650,4 @@ html[data-motion="off"] .hp-scan { display: none; }
   .btn:active, .choice:active, .tab:active, .nav-toggle:active, .tape-toggle:active, .widget-head button:active, .widget-button:active { transform: none; }
 }
 @keyframes fade { from { opacity: 0; } }
+.tape-live time { font-variant-numeric: tabular-nums; min-width: 8ch; }

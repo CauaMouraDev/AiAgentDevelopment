@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-const fmt = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
+const fmt = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: "America/Sao_Paulo" });
 
 /**
  * Hora atual de Brasília, calculada no navegador de quem visita.
@@ -17,7 +17,7 @@ export function LiveClock() {
     const tick = () => {
       const d = new Date();
       setNow(d);
-      t = setTimeout(tick, 60_000 - (d.getSeconds() * 1000 + d.getMilliseconds()) + 50); // vira junto com o minuto
+      t = setTimeout(tick, 1000 - d.getMilliseconds() + 20); // vira junto com o segundo
     };
     tick();
     const onVisible = () => document.visibilityState === "visible" && setNow(new Date());
@@ -28,9 +28,9 @@ export function LiveClock() {
     };
   }, []);
 
-  const text = now ? fmt.format(now) : "--:--";
+  const text = now ? fmt.format(now) : "--:--:--";
   return (
-    <time dateTime={now?.toISOString()} aria-label={now ? `${text}, horário de Brasília` : "Carregando horário de Brasília"}>
+    <time dateTime={now?.toISOString()} aria-label="Horário de Brasília" suppressHydrationWarning>
       {text}
     </time>
   );
