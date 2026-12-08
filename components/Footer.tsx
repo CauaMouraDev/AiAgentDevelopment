@@ -53,7 +53,7 @@ export function Footer() {
             As notícias pertencem aos seus veículos (InfoMoney, Bloomberg Línea e outros via Google News).
           </p>
           <p className="legal-data">
-            © {new Date().getFullYear()} {LEGAL.razaoSocial || "Monixing"} · CNPJ {legalValue(LEGAL.cnpj)} · {legalValue(LEGAL.endereco)}
+            © {new Intl.DateTimeFormat("pt-BR", { year: "numeric", timeZone: "America/Sao_Paulo" }).format(new Date())} {LEGAL.razaoSocial || "Monixing"} · CNPJ {legalValue(LEGAL.cnpj)} · {legalValue(LEGAL.endereco)}
             {LEGAL.registroCvm ? ` · ${LEGAL.registroCvm}` : ""}
             {LEGAL.emailContato ? <> · <a href={`mailto:${LEGAL.emailContato}`}>{LEGAL.emailContato}</a></> : null}
           </p>
