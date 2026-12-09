@@ -10,6 +10,7 @@ import { IconCarteira, IconDaily, IconFerramenta, IconIndicadores, IconProdutos,
 import { HeroPlot } from "@/components/brand/HeroPlot";
 import { MarketMap } from "@/components/MarketMap";
 import { MarketPulse } from "@/components/pulse/MarketPulse";
+import { LogoShowcase } from "@/components/brand/LogoShowcase";
 
 export const revalidate = 60;
 
@@ -224,7 +225,7 @@ export default async function Home() {
 
       <section className="section" id="contato">
         <div className="container center">
-          <img className="hero-logo" src="/logo-full.jpg" alt="Monixing - Fix your pocket!" width={1452} height={720} loading="lazy" />
+          <LogoShowcase />
           <span className="eyebrow">Consultoria</span>
           <h2>Prefere falar com uma pessoa?</h2>
           <p className="lead" style={{ marginBottom: 24 }}>

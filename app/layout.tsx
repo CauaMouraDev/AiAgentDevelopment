@@ -24,7 +24,7 @@ export const metadata: Metadata = {
   title: { default: "Monixing | Fix your pocket!", template: "%s | Monixing" },
   description:
     "Consultoria financeira Monixing: monte sua carteira de investimentos, aprenda indicadores, acompanhe renda fixa, ações, FIIs e criptos e tire dúvidas com o FinAgent AI.",
-  openGraph: { images: ["/logo-full.jpg"] },
+  openGraph: { images: [{ url: "/og.png", width: 1200, height: 630, alt: "Monixing - Fix your pocket!" }] },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

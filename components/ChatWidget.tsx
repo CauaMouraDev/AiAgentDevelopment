@@ -3,7 +3,7 @@
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Chat } from "./Chat";
-import { HoloCoin, type HoloCoinHandle } from "./brand/HoloCoin";
+import { MonixingLogo, type MonixingLogoHandle } from "./brand/MonixingLogo";
 import { AgentIntro } from "./brand/AgentIntro";
 
 export function ChatWidget() {
@@ -11,7 +11,7 @@ export function ChatWidget() {
   const [intro, setIntro] = useState<{ key: number; short: boolean } | null>(null);
   const pathname = usePathname();
   const btnRef = useRef<HTMLButtonElement>(null);
-  const coinRef = useRef<HoloCoinHandle>(null);
+  const coinRef = useRef<MonixingLogoHandle>(null);
 
   // Ao abrir, foco no campo de pergunta; Esc fecha e devolve o foco ao botão
   useEffect(() => {
@@ -47,7 +47,7 @@ export function ChatWidget() {
       {/* Fica montado para animar a saída e manter a conversa ao fechar e reabrir */}
       <div id="finagent-panel" className="widget-panel" role="dialog" aria-label="FinAgent AI" data-open={open || undefined} inert={!open}>
           <div className="widget-head">
-            <strong className="widget-title"><HoloCoin size={22} idle={false} /> FinAgent AI</strong>
+            <strong className="widget-title"><MonixingLogo size={24} /> FinAgent AI</strong>
             <button onClick={() => { setOpen(false); setIntro(null); btnRef.current?.focus(); }} aria-label="Fechar FinAgent AI">×</button>
           </div>
           <div className="widget-body">
@@ -57,7 +57,7 @@ export function ChatWidget() {
       </div>
       <button ref={btnRef} className="widget-button" onClick={toggle} aria-expanded={open} aria-controls="finagent-panel"
         aria-label={open ? "Fechar FinAgent AI" : "Abrir FinAgent AI, assistente de educação financeira"}>
-        <HoloCoin ref={coinRef} size={62} />
+        <MonixingLogo ref={coinRef} size={64} spinDuration={1.4} />
       </button>
     </>
   );

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { LEGAL, legalValue } from "@/content/site";
+import { MonixingLogo } from "./brand/MonixingLogo";
 
 export function Footer() {
   return (
@@ -8,7 +9,7 @@ export function Footer() {
         <div className="footer-grid footer-grid-4">
           <div>
             <div className="brand" style={{ marginBottom: 10 }}>
-              <img src="/logo-mark.png" alt="" width={34} height={34} />
+              <MonixingLogo size={40} hoverSpin clickToSpin spinDuration={1.6} />
               <span className="wordmark">MONIXING</span>
             </div>
             <p>Fix your pocket! Educação financeira para quem quer investir com método, entender o que compra e cuidar do próprio dinheiro.</p>

@@ -42,13 +42,13 @@ function Gauge({ value }: { value: number }) {
     <svg className="gauge" viewBox="0 0 180 100" aria-hidden>
       <defs>
         <linearGradient id="gauge-g" x1="0" x2="1">
-          <stop offset="0" stopColor="#2b8cf0" />
-          <stop offset="1" stopColor="#69c1ff" />
+          <stop offset="0" stopColor="#0ea5e9" />
+          <stop offset="1" stopColor="#7dd3fc" />
         </linearGradient>
       </defs>
       <path d={`M${cx - r} ${cy} A${r} ${r} 0 0 1 ${cx + r} ${cy}`} fill="none" stroke="rgba(159,176,201,0.16)" strokeWidth="12" strokeLinecap="round" />
       <path className="draw" pathLength={1} d={`M${cx - r} ${cy} A${r} ${r} 0 0 1 ${x.toFixed(1)} ${y.toFixed(1)}`} fill="none" stroke="url(#gauge-g)" strokeWidth="12" strokeLinecap="round" />
-      <circle className="gauge-knob" cx={x} cy={y} r="7" fill="#e8f4ff" stroke="#2b8cf0" strokeWidth="3" />
+      <circle className="gauge-knob" cx={x} cy={y} r="7" fill="#e6fbff" stroke="#0ea5e9" strokeWidth="3" />
       {[0, 3, 6, 9, 12].map((v) => {
         const aa = Math.PI * (1 - v / max);
         return <text key={v} x={cx + (r - 22) * Math.cos(aa)} y={cy - (r - 22) * Math.sin(aa) + 4} textAnchor="middle" className="gauge-tick">{v}%</text>;

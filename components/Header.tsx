@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { IconMenu } from "./brand/Icons";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { MonixingLogo, type MonixingLogoHandle } from "./brand/MonixingLogo";
 
 const LINKS = [
   { href: "/carteira", label: "Carteira" },
@@ -17,6 +18,13 @@ const LINKS = [
 export function Header() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const logo = useRef<MonixingLogoHandle>(null);
+  // Primeira visita da sessão: o logo se materializa em cubinhos e gira uma vez
+  useEffect(() => {
+    let seen = false;
+    try { seen = sessionStorage.getItem("mx-logo-intro") === "1"; sessionStorage.setItem("mx-logo-intro", "1"); } catch {}
+    if (!seen) logo.current?.assemble(true);
+  }, []);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
@@ -26,8 +34,8 @@ export function Header() {
   return (
     <header className="header">
       <div className="container header-inner">
-        <Link href="/" className="brand" onClick={() => setOpen(false)}>
-          <img src="/logo-mark.png" alt="" width={38} height={38} />
+        <Link href="/" className="brand" onClick={() => setOpen(false)} onMouseEnter={() => logo.current?.spin()}>
+          <MonixingLogo ref={logo} size={44} spinDuration={1.6} />
           <span className="wordmark">MONIXING</span>
         </Link>
         <button className="nav-toggle" aria-label={open ? "Fechar menu" : "Abrir menu"} aria-expanded={open} aria-controls="nav-principal" onClick={() => setOpen((o) => !o)}>

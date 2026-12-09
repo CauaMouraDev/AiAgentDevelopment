@@ -1,17 +1,25 @@
-/** Elementos gráficos da assinatura Monixing, desenhados a partir do logo: engrenagem, velas e brilho horizontal. */
+/** Elementos gráficos da assinatura Monixing, desenhados a partir do logo: engrenagem de 10 dentes, velas e brilho horizontal. */
+
+/** Contorno da engrenagem de 10 dentes do logo (mesmas proporções do desenho em canvas). */
+export function gearPath(cx: number, cy: number, R: number) {
+  const n = 10, outer = R * 0.98, root = R * 0.82, step = (Math.PI * 2) / n;
+  const pt = (a: number, r: number) => `${(cx + Math.cos(a) * r).toFixed(2)} ${(cy + Math.sin(a) * r).toFixed(2)}`;
+  let d = "";
+  for (let i = 0; i < n; i++) {
+    const b = i * step - Math.PI / 2;
+    d += `${i ? "L" : "M"}${pt(b - step * 0.3, root)} L${pt(b - step * 0.19, outer)} L${pt(b + step * 0.19, outer)} L${pt(b + step * 0.3, root)} A${root.toFixed(2)} ${root.toFixed(2)} 0 0 1 ${pt(b + step * 0.7, root)} `;
+  }
+  return d + "Z";
+}
 
 export function Gear({ className }: { className?: string }) {
-  const teeth = Array.from({ length: 12 }, (_, i) => i * 30);
   return (
     <svg className={className} viewBox="0 0 200 200" aria-hidden focusable="false">
       <g fill="none" stroke="currentColor" strokeWidth="1.2">
-        {teeth.map((a) => (
-          <rect key={a} x="92" y="6" width="16" height="22" rx="2" transform={`rotate(${a} 100 100)`} />
-        ))}
-        <circle cx="100" cy="100" r="74" />
-        <circle cx="100" cy="100" r="68" />
-        <circle cx="100" cy="100" r="30" />
-        <circle cx="100" cy="100" r="25" />
+        <path d={gearPath(100, 100, 96)} />
+        <circle cx="100" cy="100" r={96 * 0.82 * 0.905} />
+        <circle cx="100" cy="100" r={96 * 0.62} />
+        <circle cx="100" cy="100" r={96 * 0.565 * 0.965} strokeDasharray="2 4" />
       </g>
     </svg>
   );
