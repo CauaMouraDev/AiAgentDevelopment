@@ -145,7 +145,7 @@ function NeuralField({ total, phase }: { total: number; phase: "in" | "out" | "d
       if (collapse > 0) {
         const r = 30 + collapse * Math.max(W, H);
         const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
-        g.addColorStop(0, `rgba(16,235,148,${0.35 * (1 - collapse)})`); g.addColorStop(1, "rgba(16,235,148,0)");
+        g.addColorStop(0, `rgba(167,139,250,${0.35 * (1 - collapse)})`); g.addColorStop(1, "rgba(103,232,249,0)");
         ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
       }
       raf = requestAnimationFrame(frame);

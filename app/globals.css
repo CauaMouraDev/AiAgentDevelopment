@@ -946,8 +946,15 @@ html[data-motion="off"] .race-pos, html[data-motion="off"] .race-foot { opacity:
 .fa-status { border-color: rgba(99, 102, 241, 0.35); color: #c7d2fe; text-align: center; }
 .fa-status.is-assembling .logo-show-dot { background: #818cf8; box-shadow: 0 0 12px #818cf8; }
 .fa-status.is-assembling { border-color: rgba(129, 140, 248, 0.45); }
-.fa-status.is-processing { border-color: rgba(16, 185, 129, 0.6); }
-.fa-status.is-processing .logo-show-dot { background: #10b981; box-shadow: 0 0 14px #10b981; }
+.fa-status.is-reading { border-color: rgba(34, 211, 238, 0.55); }
+.fa-status.is-reading .logo-show-dot { background: #22d3ee; box-shadow: 0 0 14px #22d3ee; }
+.fa-status.is-thinking { border-color: rgba(192, 132, 252, 0.6); }
+.fa-status.is-thinking .logo-show-dot { background: #c084fc; box-shadow: 0 0 14px #c084fc; animation: fa-think 0.9s ease-in-out infinite; }
+.fa-status.is-answering { border-color: rgba(103, 232, 249, 0.6); }
+.fa-status.is-answering .logo-show-dot { background: #67e8f9; box-shadow: 0 0 14px #67e8f9; }
+@keyframes fa-think { 50% { transform: scale(0.55); opacity: 0.6; } }
+@media (prefers-reduced-motion: reduce) { .fa-status.is-thinking .logo-show-dot { animation: none; } }
+html[data-motion="off"] .fa-status.is-thinking .logo-show-dot { animation: none; }
 
 /* Abertura do FinAgent com tema de IA: rede neural, nome decodificado, log em tokens e saída em íris */
 @property --iris { syntax: "<length>"; inherits: false; initial-value: 0px; }
@@ -961,7 +968,7 @@ html[data-motion="off"] .race-pos, html[data-motion="off"] .race-foot { opacity:
 .ai-intro.is-short .ai-log { min-height: 1.5em; }
 .ai-log li { white-space: nowrap; }
 .ai-log li.is-done { color: #c7d2fe; }
-.ai-log li.is-done:last-child { color: var(--good); }
+.ai-log li.is-done:last-child { color: #67e8f9; }
 .ai-log-p { color: #67e8f9; }
 .ai-caret { display: inline-block; width: 7px; height: 1em; margin-left: 2px; vertical-align: -2px; background: #67e8f9; animation: caret 0.7s steps(1) infinite; }
 @keyframes caret { 50% { opacity: 0; } }

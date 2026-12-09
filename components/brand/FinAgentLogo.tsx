@@ -5,8 +5,10 @@ import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 /**
  * Logo interativo do FinAgent AI: escudo hexagonal duplo com arcos de radar, núcleo hexagonal
  * holográfico com visor, equalizador de voz, centelha de IA e a sigla "AI".
- * Ao "consultar", o núcleo gira em 3D (duas voltas), o escudo balança, tudo fica verde-esmeralda,
- * as ondas de voz se agitam e um gráfico de alta sobe por trás do visor.
+ * Ao "consultar", o agente faz um ciclo de inferência em três fases, sem girar o núcleo:
+ *  1. Contexto: sinais financeiros (R$, %, CDI, IPCA, Selic...) espiralam até o núcleo, com feixes de atenção.
+ *  2. Raciocínio: o visor se recolhe, surgem os três pontos de "pensando" e uma varredura percorre o mostrador.
+ *  3. Resposta: o equalizador fala, a centelha acende e uma onda ciano sai do núcleo.
  * Na primeira vez que aparece, o núcleo nasce de uma rede neural: os neurônios chegam, as sinapses se ligam,
  * um sinal atravessa as camadas e a rede se condensa no hexágono.
  *
@@ -17,7 +19,7 @@ import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
  */
 
 export type FinAgentLogoHandle = { analyze: () => void; assemble: (thenAnalyze?: boolean) => void };
-export type FinAgentStatus = "assembling" | "processing" | "idle";
+export type FinAgentStatus = "assembling" | "reading" | "thinking" | "answering" | "idle";
 
 type Props = {
   size: number;
@@ -45,24 +47,21 @@ const easeOutBack = (t: number) => 1 + 2.70158 * Math.pow(t - 1, 3) + 1.70158 * 
 const mix = (a: RGB, b: RGB, t: number): RGB => [Math.round(lerp(a[0], b[0], t)), Math.round(lerp(a[1], b[1], t)), Math.round(lerp(a[2], b[2], t))];
 const rgba = (c: RGB, a: number) => `rgba(${c[0]},${c[1]},${c[2]},${clamp(a, 0, 1).toFixed(3)})`;
 
-/** Índigo/ciano cognitivo → esmeralda "insight". */
-function palette(g: number) {
+/** Índigo/ciano em repouso → violeta/ciano-claro quando o agente está pensando. */
+function palette(k: number) {
   return {
-    primary: mix([129, 140, 248], [16, 235, 148], g),
-    bright: mix([34, 211, 238], [185, 255, 224], g),
-    deep: mix([30, 27, 75], [6, 78, 59], g),
-    accent: mix([167, 139, 250], [52, 211, 153], g),
+    primary: mix([129, 140, 248], [196, 181, 253], k),
+    bright: mix([34, 211, 238], [165, 243, 252], k),
+    deep: mix([30, 27, 75], [49, 20, 110], k),
+    accent: mix([167, 139, 250], [232, 121, 249], k),
   };
 }
 type Pal = ReturnType<typeof palette>;
 
-// Série fixa e decorativa do gráfico de alta (não é cotação real)
-const SERIES: Array<[number, number]> = [
-  [0.62, 0.14], [0.59, 0.12], [0.61, 0.18], [0.54, 0.24], [0.56, 0.15], [0.49, 0.28], [0.43, 0.34], [0.46, 0.2], [0.48, 0.16], [0.4, 0.31],
-  [0.34, 0.38], [0.37, 0.22], [0.32, 0.26], [0.25, 0.42], [0.28, 0.25], [0.3, 0.19], [0.21, 0.36], [0.13, 0.48], [0.17, 0.29], [0.14, 0.22],
-  [0.05, 0.45], [-0.02, 0.52], [0.02, 0.3], [-0.01, 0.24], [-0.12, 0.56], [-0.19, 0.62], [-0.15, 0.33], [-0.18, 0.28], [-0.3, 0.68], [-0.37, 0.74],
-  [-0.32, 0.41], [-0.35, 0.35], [-0.48, 0.79], [-0.56, 0.85], [-0.52, 0.46], [-0.6, 0.88], [-0.68, 0.96],
-];
+// Sinais financeiros que o agente "lê" na fase de contexto
+const TOKENS = ["R$", "%", "CDI", "IPCA", "Selic", "B3", "BTC", "IR"];
+/** Janela suave: 0 fora de [a, b], 1 no meio, rampas de largura f. */
+const win = (t: number, a: number, b: number, f = 0.06) => clamp((t - a) / f, 0, 1) * clamp((b - t) / f, 0, 1);
 
 /** Rede neural que forma o núcleo: camadas de neurônios, sinapses e uma passagem de sinal (forward pass). */
 type Neuron = { x: number; y: number; layer: number; sx: number; sy: number; delay: number };
@@ -132,9 +131,9 @@ export const FinAgentLogo = forwardRef<FinAgentLogoHandle, Props>(function FinAg
     const st = {
       assembling: false, assemblyStart: 0,
       processing: false, processStart: 0,
-      flip: 0, frame: 0, greenMix: 0, chartProgress: 0, chartAlpha: 0, voice: 0.25,
+      t: -1, think: 0, radarA: 0, lastNow: 0, voice: 0.25, answered: false,
       pendingAnalyze: false,
-      ripples: [] as Array<{ start: number; dur: number; max: number; green: boolean }>,
+      ripples: [] as Array<{ start: number; dur: number; max: number; kind: "answer" | "boot" }>,
     };
 
     /* ---------- desenho ---------- */
@@ -150,10 +149,10 @@ export const FinAgentLogo = forwardRef<FinAgentLogoHandle, Props>(function FinAg
     }
 
     function background(now: number) {
-      const p = palette(st.greenMix);
-      const auraR = shieldR * (1.7 + st.greenMix * 0.2);
+      const p = palette(st.think);
+      const auraR = shieldR * (1.7 + st.think * 0.2);
       const g = c.createRadialGradient(cx, cy, shieldR * 0.12, cx, cy, auraR);
-      g.addColorStop(0, rgba(p.primary, 0.22 + st.greenMix * 0.15));
+      g.addColorStop(0, rgba(p.primary, 0.22 + st.think * 0.15));
       g.addColorStop(0.5, rgba(p.accent, 0.1));
       g.addColorStop(1, "rgba(2,4,10,0)");
       c.fillStyle = g;
@@ -161,8 +160,8 @@ export const FinAgentLogo = forwardRef<FinAgentLogoHandle, Props>(function FinAg
 
       c.save();
       c.translate(cx, cy);
-      c.rotate(now * 0.03 * (1 + st.greenMix * 2));
-      c.strokeStyle = rgba(p.primary, 0.13 + st.greenMix * 0.06);
+      c.rotate(now * 0.03);
+      c.strokeStyle = rgba(p.primary, 0.13 + st.think * 0.06);
       c.lineWidth = 1;
       hexPath(0, 0, shieldR * 1.32); c.stroke();
       c.setLineDash([6, 10]);
@@ -182,14 +181,13 @@ export const FinAgentLogo = forwardRef<FinAgentLogoHandle, Props>(function FinAg
     }
 
     function shield(now: number) {
-      const R = shieldR, p = palette(st.greenMix);
+      const R = shieldR, p = palette(st.think);
       c.save();
       c.translate(cx, cy);
-      c.rotate(st.frame);
 
       // Três arcos de radar com nós sensores
       c.save();
-      c.rotate(-st.frame * 1.5 + now * 0.35);
+      c.rotate(st.radarA);
       const rr = R * 1.0;
       c.strokeStyle = rgba(p.bright, 0.6);
       c.lineWidth = Math.max(1.2, R * 0.022);
@@ -205,7 +203,7 @@ export const FinAgentLogo = forwardRef<FinAgentLogoHandle, Props>(function FinAg
 
       // Corpo do escudo hexagonal chanfrado com cavidade
       c.save();
-      c.shadowColor = rgba(p.primary, 0.5 + st.greenMix * 0.25);
+      c.shadowColor = rgba(p.primary, 0.5 + st.think * 0.25);
       c.shadowBlur = full ? R * 0.26 : R * 0.12;
       c.shadowOffsetY = R * 0.03;
       hexPath(0, 0, R * 0.9);
@@ -216,11 +214,10 @@ export const FinAgentLogo = forwardRef<FinAgentLogoHandle, Props>(function FinAg
       }
       c.closePath();
       const fg = c.createLinearGradient(-R, -R, R, R);
-      const green = st.greenMix >= 0.5;
-      fg.addColorStop(0, green ? "#047857" : "#3730a3");
-      fg.addColorStop(0.35, green ? "#064e3b" : "#1e1b4b");
-      fg.addColorStop(0.65, green ? "#065f46" : "#312e81");
-      fg.addColorStop(1, green ? "#022c22" : "#172554");
+      fg.addColorStop(0, "#3730a3");
+      fg.addColorStop(0.35, "#1e1b4b");
+      fg.addColorStop(0.65, "#312e81");
+      fg.addColorStop(1, "#172554");
       c.fillStyle = fg;
       c.fill("evenodd");
       c.restore();
@@ -246,6 +243,17 @@ export const FinAgentLogo = forwardRef<FinAgentLogoHandle, Props>(function FinAg
           if (i === 0 || i === 3) {
             c.fillStyle = "#ffffff";
             c.beginPath(); c.arc(Math.cos(a) * R * 0.76, Math.sin(a) * R * 0.76, Math.max(1.4, R * 0.024), 0, Math.PI * 2); c.fill();
+          }
+          // Na leitura de contexto, pulsos de dados correm pelos conectores em direção ao núcleo
+          const rd = st.t >= 0 ? win(st.t, 0, 0.4) : 0;
+          if (rd > 0) {
+            const f = (now * 1.6 + i / 6) % 1;
+            const rr2 = lerp(R * 0.9, R * 0.62, f);
+            c.save();
+            c.fillStyle = rgba(p.bright, rd * (1 - f * 0.4));
+            c.shadowColor = rgba(p.bright, 0.9); c.shadowBlur = R * 0.08;
+            c.beginPath(); c.arc(Math.cos(a) * rr2, Math.sin(a) * rr2, Math.max(1.2, R * 0.02), 0, Math.PI * 2); c.fill();
+            c.restore();
           }
         }
       }
@@ -328,78 +336,9 @@ export const FinAgentLogo = forwardRef<FinAgentLogoHandle, Props>(function FinAg
       }
     }
 
-    function chart(R: number) {
-      if (st.chartAlpha <= 0.01 || st.chartProgress <= 0.01) return;
-      const clipR = R * 0.88;
-      const pts = SERIES.map(([y, vol], i) => ({ x: lerp(-0.72, 0.7, i / (SERIES.length - 1)), y, vol }));
-      c.save();
-      c.globalAlpha = clamp(st.chartAlpha, 0, 1);
-      hexPath(0, 0, clipR); c.clip();
-
-      if (full) {
-        c.strokeStyle = "rgba(16,235,148,0.14)"; c.lineWidth = 0.85; c.setLineDash([2, 3]);
-        for (let g = -2; g <= 2; g++) {
-          c.beginPath(); c.moveTo(-clipR, g * clipR * 0.32); c.lineTo(clipR, g * clipR * 0.32); c.stroke();
-          c.beginPath(); c.moveTo(g * clipR * 0.34, -clipR); c.lineTo(g * clipR * 0.34, clipR); c.stroke();
-        }
-        c.setLineDash([]);
-      }
-
-      const segs = pts.length - 1;
-      const exact = st.chartProgress * segs;
-      const maxIdx = Math.min(segs - 1, Math.floor(exact));
-      const frac = exact - maxIdx;
-      const act = pts.slice(0, maxIdx + 1).map((q) => ({ x: q.x * clipR, y: q.y * clipR, vol: q.vol }));
-      const a = pts[maxIdx], b = pts[Math.min(segs, maxIdx + 1)];
-      const tipX = lerp(a.x, b.x, frac) * clipR, tipY = lerp(a.y, b.y, frac) * clipR;
-      act.push({ x: tipX, y: tipY, vol: lerp(a.vol, b.vol, frac) });
-
-      const base = clipR * 0.78;
-      if (full) {
-        const bw = Math.max(1.8, ((clipR * 1.4) / pts.length) * 0.58);
-        act.forEach((q, i) => {
-          const up = q.y <= (i > 0 ? act[i - 1].y : q.y + 1);
-          const bh = q.vol * clipR * 0.24;
-          c.fillStyle = up ? "rgba(16,245,145,0.32)" : "rgba(248,113,113,0.24)";
-          c.fillRect(q.x - bw / 2, base - bh, bw, bh);
-        });
-      }
-      const ag = c.createLinearGradient(0, -clipR * 0.68, 0, base);
-      ag.addColorStop(0, "rgba(16,245,145,0.36)");
-      ag.addColorStop(0.65, "rgba(16,185,129,0.10)");
-      ag.addColorStop(1, "rgba(6,95,65,0)");
-      c.beginPath(); c.moveTo(act[0].x, base);
-      act.forEach((q) => c.lineTo(q.x, q.y));
-      c.lineTo(tipX, base); c.closePath(); c.fillStyle = ag; c.fill();
-
-      if (full) {
-        c.strokeStyle = "rgba(56,248,226,0.55)"; c.lineWidth = Math.max(1.1, R * 0.013);
-        c.beginPath();
-        let ema = act[0].y;
-        c.moveTo(act[0].x, ema);
-        for (let i = 1; i < act.length; i++) { ema = lerp(ema, act[i].y, 0.34); c.lineTo(act[i].x, ema); }
-        c.stroke();
-      }
-
-      c.save();
-      c.shadowColor = "#10ff96"; c.shadowBlur = R * 0.13;
-      c.strokeStyle = "#7dffca"; c.lineWidth = Math.max(1.2, R * 0.025); c.lineJoin = "miter"; c.miterLimit = 2;
-      c.beginPath(); c.moveTo(act[0].x, act[0].y);
-      for (let i = 1; i < act.length; i++) c.lineTo(act[i].x, act[i].y);
-      c.stroke();
-      c.restore();
-
-      if (full) {
-        c.strokeStyle = "rgba(125,255,202,0.42)"; c.lineWidth = 0.9; c.setLineDash([2, 2]);
-        c.beginPath(); c.moveTo(-clipR, tipY); c.lineTo(clipR, tipY); c.moveTo(tipX, -clipR); c.lineTo(tipX, clipR); c.stroke();
-        c.setLineDash([]);
-      }
-      c.fillStyle = "#ffffff"; c.shadowColor = "#10ff96"; c.shadowBlur = 12;
-      c.beginPath(); c.arc(tipX, tipY, Math.max(1.6, R * 0.034), 0, Math.PI * 2); c.fill();
-      c.restore();
-    }
-
     function avatar(R: number, p: Pal, now: number) {
+      const thinkW = st.t >= 0 ? win(st.t, 0.32, 0.68) : 0;
+      const answerW = st.t >= 0 ? win(st.t, 0.64, 1.02) : 0;
       // Anel de telemetria com 24 traços
       if (detailed) {
         const dialR = R * 0.72;
@@ -424,8 +363,8 @@ export const FinAgentLogo = forwardRef<FinAgentLogoHandle, Props>(function FinAg
       for (let i = 0; i < n; i++) {
         const d = Math.abs(i - (n - 1) / 2);
         const env = 1 - (d / ((n - 1) / 2 + 0.6)) * 0.55;
-        const wave = Math.abs(Math.sin(now * (4.2 + st.greenMix * 4.5) + i * 1.15));
-        const bh = R * 0.09 + wave * R * (0.28 + st.voice * 0.24) * env;
+        const wave = Math.abs(Math.sin(now * (4.2 + st.voice * 5) + i * 1.15));
+        const bh = (R * 0.09 + wave * R * (0.28 + st.voice * 0.24) * env) * (1 - thinkW * 0.82);
         const bx = x0 + i * gap - bw / 2, by = -bh / 2;
         const g = c.createLinearGradient(0, by, 0, by + bh);
         g.addColorStop(0, "#ffffff"); g.addColorStop(0.5, rgba(p.bright, 0.95)); g.addColorStop(1, rgba(p.primary, 0.85));
@@ -436,6 +375,31 @@ export const FinAgentLogo = forwardRef<FinAgentLogoHandle, Props>(function FinAg
       }
       c.restore();
 
+      // "Pensando": três pontos que acendem em sequência sobre o equalizador recolhido
+      if (thinkW > 0.02) {
+        const dr = Math.max(1.2, R * 0.05), sp = R * 0.17;
+        c.save();
+        c.shadowColor = rgba(p.bright, 0.9); c.shadowBlur = R * 0.1;
+        for (let i = 0; i < 3; i++) {
+          const ph = (Math.sin(now * 7 - i * 1.1) + 1) / 2;
+          c.fillStyle = rgba(i === 1 ? p.accent : p.bright, thinkW * (0.35 + ph * 0.65));
+          c.beginPath(); c.arc((i - 1) * sp, -ph * R * 0.05 * thinkW, dr * (0.8 + ph * 0.35), 0, Math.PI * 2); c.fill();
+        }
+        c.restore();
+        // Varredura de raciocínio entre o visor e o mostrador
+        if (!tiny) {
+          const sa = now * 5.2, sr = R * 0.61;
+          c.save();
+          c.lineCap = "round";
+          c.lineWidth = Math.max(1.2, R * 0.03);
+          for (let k = 0; k < 6; k++) {
+            c.strokeStyle = rgba(p.accent, thinkW * (0.9 - k * 0.14));
+            c.beginPath(); c.arc(0, 0, sr, sa - (k + 1) * 0.16, sa - k * 0.16); c.stroke();
+          }
+          c.restore();
+        }
+      }
+
       // Visor (lente) superior e inferior
       const vr = R * 0.48;
       c.strokeStyle = rgba(p.bright, 0.88); c.lineWidth = Math.max(1, R * 0.024);
@@ -445,7 +409,7 @@ export const FinAgentLogo = forwardRef<FinAgentLogoHandle, Props>(function FinAg
       if (!detailed) return;
       // Centelha de IA
       // Simétrica ao selo "AI": entre o arco superior do visor e os traços do mostrador
-      const ss = R * 0.07 * (1 + Math.sin(now * 4) * 0.08);
+      const ss = R * 0.07 * (1 + Math.sin(now * 4) * 0.08 + answerW * 0.7);
       c.save();
       c.translate(0, -R * 0.585);
       c.fillStyle = "#ffffff"; c.shadowColor = rgba(p.bright, 0.9); c.shadowBlur = 10;
@@ -464,31 +428,18 @@ export const FinAgentLogo = forwardRef<FinAgentLogoHandle, Props>(function FinAg
     }
 
     function core(now: number) {
-      const R = coreR, p = palette(st.greenMix);
-      const cosA = Math.cos(st.flip);
-      const sx = Math.max(0.06, Math.abs(cosA));
-      const thick = R * 0.1 * Math.sin(Math.abs(st.flip) % Math.PI);
+      const R = coreR, p = palette(st.think);
       c.save();
       c.translate(cx, cy);
 
+      // Halo cognitivo: fica mais forte e violeta enquanto o agente pensa
       const halo = c.createRadialGradient(0, 0, R * 0.18, 0, 0, R * 1.25);
-      halo.addColorStop(0, rgba(p.primary, 0.36 + st.greenMix * 0.2));
-      halo.addColorStop(0.7, rgba(p.accent, 0.14));
+      halo.addColorStop(0, rgba(p.primary, 0.36 + st.think * 0.24));
+      halo.addColorStop(0.7, rgba(p.accent, 0.14 + st.think * 0.12));
       halo.addColorStop(1, "rgba(0,0,0,0)");
       c.fillStyle = halo;
       c.beginPath(); c.arc(0, 0, R * 1.25, 0, Math.PI * 2); c.fill();
 
-      if (thick > 0.5) {
-        c.save();
-        c.translate((cosA >= 0 ? -1 : 1) * thick * 0.5, 0);
-        c.scale(sx, 1);
-        hexPath(0, 0, R * 0.96);
-        c.fillStyle = rgba(p.deep, 0.94); c.fill();
-        c.strokeStyle = rgba(p.bright, 0.8); c.lineWidth = Math.max(1, R * 0.02); c.stroke();
-        c.restore();
-      }
-
-      c.scale(sx, 1);
       const cg = c.createRadialGradient(-R * 0.25, -R * 0.25, R * 0.05, 0, 0, R);
       cg.addColorStop(0, rgba(p.bright, 0.38));
       cg.addColorStop(0.45, rgba(p.primary, 0.26));
@@ -506,7 +457,6 @@ export const FinAgentLogo = forwardRef<FinAgentLogoHandle, Props>(function FinAg
         c.strokeStyle = rgba(p.primary, 0.45); c.lineWidth = Math.max(0.8, R * 0.012); c.stroke();
       }
 
-      chart(R);
       avatar(R, p, now);
 
       if (!tiny) {
@@ -515,7 +465,7 @@ export const FinAgentLogo = forwardRef<FinAgentLogoHandle, Props>(function FinAg
         c.fillStyle = rgba(p.bright, 0.05);
         const ls = Math.max(4, R * 0.055);
         for (let y = -R; y < R; y += ls) c.fillRect(-R, y, R * 2, 1.2);
-        const off = Math.sin(now * 1.4 + st.flip) * R * 0.45;
+        const off = Math.sin(now * 1.4) * R * 0.45;
         const sg = c.createLinearGradient(-R + off, -R, R * 0.6 + off, R);
         sg.addColorStop(0, "rgba(255,255,255,0)"); sg.addColorStop(0.5, rgba(p.bright, 0.22)); sg.addColorStop(1, "rgba(255,255,255,0)");
         c.fillStyle = sg; c.fillRect(-R, -R, R * 2, R * 2);
@@ -524,13 +474,58 @@ export const FinAgentLogo = forwardRef<FinAgentLogoHandle, Props>(function FinAg
       c.restore();
     }
 
+    /** Fase de contexto: sinais financeiros espiralam da órbita até o núcleo, com feixes de atenção. */
+    const chips = full || shieldR >= 45;
+    function tokens(now: number) {
+      if (st.t < 0 || st.t > 0.42) return;
+      const p = palette(st.think);
+      const orbit = shieldR * (full ? 1.22 : 1.0);
+      const fs = Math.max(9, shieldR * 0.1);
+      if (chips) { c.font = `700 ${fs.toFixed(1)}px "Share Tech Mono", ui-monospace, monospace`; c.textAlign = "center"; c.textBaseline = "middle"; }
+      TOKENS.forEach((label, i) => {
+        const lt = clamp((st.t - i * 0.03) / 0.16, 0, 1);
+        if (lt <= 0 || lt >= 1) return;
+        const e = easeInOutCubic(lt);
+        const ang = (i / TOKENS.length) * Math.PI * 2 - Math.PI / 2 + (1 - e) * 1.1 + now * 0.2;
+        const r = lerp(orbit, coreR * 0.35, e);
+        const x = cx + Math.cos(ang) * r, y = cy + Math.sin(ang) * r;
+        // Some ao entrar no núcleo
+        const alpha = Math.min(1, lt * 5) * clamp((r - coreR * 0.35) / (coreR * 0.6), 0, 1);
+        if (alpha <= 0) return;
+        c.save();
+        c.strokeStyle = rgba(p.bright, 0.22 * alpha);
+        c.lineWidth = 1;
+        c.setLineDash([2, 3]);
+        c.beginPath(); c.moveTo(x, y); c.lineTo(cx, cy); c.stroke();
+        c.setLineDash([]);
+        if (chips) {
+          const w = c.measureText(label).width + fs * 0.9, h = fs * 1.5;
+          c.globalAlpha = alpha;
+          c.fillStyle = "rgba(15,12,45,0.88)";
+          c.strokeStyle = rgba(p.bright, 0.85);
+          c.shadowColor = rgba(p.bright, 0.6); c.shadowBlur = 8;
+          c.beginPath();
+          if (c.roundRect) c.roundRect(x - w / 2, y - h / 2, w, h, h / 2); else c.rect(x - w / 2, y - h / 2, w, h);
+          c.fill(); c.stroke();
+          c.shadowBlur = 0;
+          c.fillStyle = "#e0f2fe";
+          c.fillText(label, x, y + fs * 0.05);
+        } else {
+          c.fillStyle = rgba(i % 2 ? p.accent : p.bright, alpha);
+          c.shadowColor = rgba(p.bright, 0.9); c.shadowBlur = 6;
+          c.beginPath(); c.arc(x, y, Math.max(1.2, shieldR * 0.035), 0, Math.PI * 2); c.fill();
+        }
+        c.restore();
+      });
+    }
+
     function ripples(now: number) {
       for (let i = st.ripples.length - 1; i >= 0; i--) {
         const r = st.ripples[i];
         const t = (now - r.start) / r.dur;
         if (t >= 1) { st.ripples.splice(i, 1); continue; }
         c.save();
-        c.strokeStyle = rgba(r.green ? [16, 235, 148] : [129, 140, 248], (1 - t) * 0.58);
+        c.strokeStyle = rgba(r.kind === "answer" ? [103, 232, 249] : [129, 140, 248], (1 - t) * 0.58);
         c.lineWidth = Math.max(1, (1 - t) * (full ? 3.2 : 1.6));
         hexPath(cx, cy, lerp(coreR * 0.7, r.max, easeOutCubic(t))); c.stroke();
         c.restore();
@@ -554,20 +549,24 @@ export const FinAgentLogo = forwardRef<FinAgentLogoHandle, Props>(function FinAg
         prog = clamp((now - st.assemblyStart) / assemblyDuration, 0, 1);
         if (prog >= 1) { st.assembling = false; if (st.pendingAnalyze) { st.pendingAnalyze = false; startAnalyze(now); } }
       }
+      const dt = clamp(now - st.lastNow, 0, 0.1);
+      st.lastNow = now;
       if (st.processing) {
         const t = clamp((now - st.processStart) / analyzeDuration, 0, 1);
-        st.flip = easeInOutCubic(t) * Math.PI * 4;
-        st.frame = Math.sin(t * Math.PI * 2) * (Math.PI / 3);
-        st.voice = 0.25 + Math.sin(t * Math.PI) * 0.75;
-        st.greenMix = t < 0.22 ? easeOutCubic(t / 0.22) : t < 0.76 ? 1 : 1 - easeInOutCubic((t - 0.76) / 0.24);
-        st.chartProgress = easeOutCubic(clamp((t - 0.12) / 0.62, 0, 1));
-        st.chartAlpha = t < 0.16 ? t / 0.16 : t < 0.78 ? 1 : 1 - (t - 0.78) / 0.22;
-        if (t >= 1) Object.assign(st, { processing: false, flip: 0, frame: 0, greenMix: 0, chartProgress: 0, chartAlpha: 0, voice: 0.25 });
+        st.t = t;
+        st.think = t < 0.12 ? easeOutCubic(t / 0.12) : t < 0.86 ? 1 : 1 - easeInOutCubic((t - 0.86) / 0.14);
+        // Fala na fase de resposta; quase em silêncio enquanto pensa
+        st.voice = t > 0.64 ? 0.55 + Math.sin((t - 0.64) / 0.36 * Math.PI) * 0.45 : 0.25;
+        if (t > 0.66 && !st.answered) {
+          st.answered = true;
+          st.ripples.push({ start: now, dur: 1.1, max: full ? shieldR * 1.6 : shieldR * 1.05, kind: "answer" });
+        }
+        if (t >= 1) Object.assign(st, { processing: false, t: -1, think: 0, voice: 0.25 });
       } else {
-        st.flip = Math.sin(now * 1.3) * 0.045;
         st.voice = 0.22 + Math.sin(now * 2.2) * 0.08;
       }
-      const key: FinAgentStatus = st.assembling ? "assembling" : st.processing ? "processing" : "idle";
+      st.radarA += dt * (0.35 + st.think * 1.1);
+      const key: FinAgentStatus = st.assembling ? "assembling" : !st.processing ? "idle" : st.t < 0.34 ? "reading" : st.t < 0.66 ? "thinking" : "answering";
       if (key !== lastStatus) { lastStatus = key; statusCb.current?.(key); }
       paint(now, prog);
       schedule();
@@ -580,7 +579,7 @@ export const FinAgentLogo = forwardRef<FinAgentLogoHandle, Props>(function FinAg
       ripples(now);
       shield(now);
       if (st.assembling) assembly(prog);
-      else core(now);
+      else { core(now); tokens(now); }
     }
 
     function schedule() {
@@ -591,17 +590,17 @@ export const FinAgentLogo = forwardRef<FinAgentLogoHandle, Props>(function FinAg
       st.assembling = false;
       st.processing = true;
       st.processStart = now;
-      st.ripples.push({ start: now, dur: 1.45, max: full ? shieldR * 1.65 : shieldR * 1.05, green: true });
+      st.answered = false;
       schedule();
     }
 
     function startAssembly(now = sec()) {
-      Object.assign(st, { assembling: true, assemblyStart: now, processing: false, flip: 0, frame: 0, greenMix: 0, chartProgress: 0, chartAlpha: 0 });
-      st.ripples.push({ start: now, dur: 1.1, max: full ? shieldR * 1.35 : shieldR, green: false });
+      Object.assign(st, { assembling: true, assemblyStart: now, processing: false, t: -1, think: 0 });
+      st.ripples.push({ start: now, dur: 1.1, max: full ? shieldR * 1.35 : shieldR, kind: "boot" });
       schedule();
     }
 
-    const still = () => { st.flip = 0; st.voice = 0.4; paint(0.35); };
+    const still = () => { st.t = -1; st.think = 0; st.voice = 0.4; paint(0.35); };
 
     api.current = {
       analyze: () => { if (!calm()) startAnalyze(); },

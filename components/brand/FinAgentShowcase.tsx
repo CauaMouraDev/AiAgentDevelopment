@@ -5,13 +5,15 @@ import { FinAgentLogo, type FinAgentLogoHandle, type FinAgentStatus } from "./Fi
 
 const STATUS: Record<FinAgentStatus, string> = {
   assembling: "Treinando rede neural • conectando sinapses...",
-  processing: "FinAgent AI • Processando estratégia financeira",
+  reading: "Lendo contexto • Selic, CDI, IPCA, B3...",
+  thinking: "FinAgent AI • Raciocinando sobre sua estratégia...",
+  answering: "Respondendo • recomendação pronta",
   idle: "FinAgent pronto • Passe o mouse ou toque para consultar",
 };
 
 /**
  * Vitrine do logo do FinAgent AI: forma o núcleo a partir de uma rede neural ao aparecer e faz uma consulta sozinho
- * (núcleo gira, tudo fica esmeralda, o gráfico sobe). Depois, a cada passada do mouse (ou toque),
+ * (lê sinais financeiros, raciocina e responde). Depois, a cada passada do mouse (ou toque),
  * alterna entre consultar e treinar a rede de novo.
  */
 export function FinAgentShowcase({ size = 340 }: { size?: number }) {
@@ -40,7 +42,7 @@ export function FinAgentShowcase({ size = 340 }: { size?: number }) {
       </div>
       <div className="logo-show-hit" onPointerEnter={(e) => e.pointerType === "mouse" && play()} onClick={play}>
         <FinAgentLogo ref={logo} size={size} variant="full" intro autoAnalyze onStatus={onStatus} className="logo-show-canvas"
-          label="Logo do FinAgent AI: escudo hexagonal com núcleo holográfico, visor e ondas de voz, animado ao passar o mouse." />
+          label="Logo do FinAgent AI: escudo hexagonal com núcleo holográfico, visor e ondas de voz; ao passar o mouse, o agente lê dados financeiros, pensa e responde." />
       </div>
     </div>
   );
