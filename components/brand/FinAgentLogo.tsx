@@ -5,8 +5,10 @@ import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 /**
  * Logo holográfico do FinAgent AI (paleta azul-safira → azul-elétrico / ciano).
  * Escudo hexagonal com abertura circular, trilhas de circuito e arcos de radar; no centro, uma esfera 3D
- * em que o visor cognitivo (íris, espectro de voz de 11 bandas, centelha de IA e "FIN·AI") é o núcleo de um átomo
- * e neurônios azuis reluzentes orbitam ao redor dele como elétrons, em três órbitas inclinadas.
+ * com o visor cognitivo (íris, espectro de voz de 11 bandas, centelha de IA e "FIN·AI") e uma rede de neurônios
+ * azuis reluzentes. Os neurônios se comportam como elétrons: cada um circula ao redor do visor no próprio caminho
+ * (raio, inclinação, velocidade e sentido diferentes), passando por trás e pela frente dele, e as sinapses se
+ * ligam e desligam conforme eles se aproximam. Nenhum caminho é desenhado e o conjunto não gira como um bloco.
  * - Síntese: o núcleo circular se monta a partir de cubinhos 3D.
  * - Nada gira: só os neurônios percorrem as órbitas. Na consulta, eles aceleram e brilham, pulsos elétricos atravessam a rede neural
  *   em cascata (ida, volta e ida) e o espectro de voz "fala".
@@ -105,17 +107,19 @@ function buildNetwork() {
   return { nodes, edges };
 }
 
-/**
- * Modelo atômico: o visor é o núcleo e os neurônios orbitam em elipses inclinadas e fixas,
- * como elétrons ao redor de um átomo. Nada gira: só os neurônios percorrem as órbitas.
- */
-type Electron = { orbit: number; phase: number; speed: number };
-function buildAtom(simple: boolean) {
-  const tilts = [Math.PI / 6, Math.PI / 2, (5 * Math.PI) / 6];
-  const per = simple ? 1 : 2;
-  const electrons: Electron[] = [];
-  tilts.forEach((_, o) => { for (let i = 0; i < per; i++) electrons.push({ orbit: o, phase: (i / per) * Math.PI * 2 + o * 2.1, speed: 1.05 + o * 0.18 }); });
-  return { tilts, electrons };
+/** Neurônios com movimento de elétron: cada um tem a própria órbita invisível em volta do visor. */
+type Neuron = { a: number; b: number; tilt: number; speed: number; phase: number; size: number };
+function buildNeurons(simple: boolean): Neuron[] {
+  const n = simple ? 10 : 22;
+  return Array.from({ length: n }, (_, i) => {
+    const h1 = hash(i * 12.9 + 1.3), h2 = hash(i * 78.2 + 4.1), h3 = hash(i * 37.7 + 9.9), h4 = hash(i * 5.3 + 2.2);
+    const a = 0.62 + h1 * 0.3;
+    return {
+      a, b: a * (0.38 + h2 * 0.55), tilt: h3 * Math.PI,
+      speed: (0.45 + h4 * 0.7) * (i % 3 === 0 ? -1 : 1),
+      phase: (i / n) * Math.PI * 2 + h2 * 2, size: 0.8 + h1 * 0.4,
+    };
+  });
 }
 
 const calm = () =>
@@ -152,7 +156,7 @@ export const FinAgentLogo = forwardRef<FinAgentLogoHandle, Props>(function FinAg
     const small = coreR < 40; // núcleo pequeno: menos neurônios e sem anéis finos
     const voxels = buildVoxels(full ? 12 : tiny ? 6 : 8);
     const net = full ? buildNetwork() : null;
-    const atom = tiny ? null : buildAtom(small);
+    const neurons = tiny ? null : buildNeurons(small);
     const streams = full
       ? Array.from({ length: 36 }, (_, i) => ({ angle: (i / 36) * Math.PI * 2, dist: 1.08 + (i % 5) * 0.13, len: (10 + (i % 4) * 9) * k, speed: (i % 2 ? -1 : 1) * (0.14 + (i % 4) * 0.05), phase: i * 0.9 }))
       : [];
@@ -386,44 +390,46 @@ export const FinAgentLogo = forwardRef<FinAgentLogoHandle, Props>(function FinAg
       }
     }
 
-    /** Órbitas e elétrons; "back" desenha a metade de trás (atrás do visor), "front" a da frente. */
-    function electrons(R: number, p: Pal, now: number, layer: "back" | "front") {
-      if (!atom) return;
+    /** Rede de neurônios-elétrons; "back" desenha sinapses e neurônios atrás do visor, "front" os que passam na frente. */
+    function neuralCloud(R: number, p: Pal, now: number, layer: "back" | "front") {
+      if (!neurons) return;
       const e = st.energy;
-      const A = R * 0.9, B = R * 0.32;
-      const pos = (tilt: number, th: number) => {
-        const x = Math.cos(th) * A, y = Math.sin(th) * B;
-        return { x: x * Math.cos(tilt) - y * Math.sin(tilt), y: x * Math.sin(tilt) + y * Math.cos(tilt), z: Math.sin(th) };
-      };
+      const pts = neurons.map((n) => {
+        const th = n.phase + now * n.speed * (1 + e * 2.2);
+        const x = Math.cos(th) * n.a * R, y = Math.sin(th) * n.b * R;
+        return { x: x * Math.cos(n.tilt) - y * Math.sin(n.tilt), y: x * Math.sin(n.tilt) + y * Math.cos(n.tilt), z: Math.sin(th), size: n.size, ph: n.phase };
+      });
       if (layer === "back") {
-        // Trajetórias fixas das órbitas
+        // Sinapses entre vizinhos próximos: surgem e somem conforme os neurônios se movem
+        const maxD = R * (small ? 0.62 : 0.46);
         c.save();
-        c.strokeStyle = rgba(p.accent, 0.22 + e * 0.3);
-        c.lineWidth = Math.max(0.7, (small ? 0.8 : 1.1) * Math.min(1, R / 60));
-        for (const t of atom.tilts) { c.beginPath(); c.ellipse(0, 0, A, B, t, 0, Math.PI * 2); c.stroke(); }
+        c.lineWidth = Math.max(0.6, (0.9 + e * 0.85) * Math.min(1, R / 60));
+        for (let i = 0; i < pts.length; i++)
+          for (let j = i + 1; j < pts.length; j++) {
+            const d = Math.hypot(pts[i].x - pts[j].x, pts[i].y - pts[j].y);
+            if (d >= maxD) continue;
+            const k2 = 1 - d / maxD;
+            c.strokeStyle = rgba(p.accent, k2 * (0.45 + e * 0.35));
+            c.beginPath(); c.moveTo(pts[i].x, pts[i].y); c.lineTo(pts[j].x, pts[j].y); c.stroke();
+            if (!small && (e > 0.25 || k2 > 0.6)) {
+              const f = (now * (0.9 + e * 1.4) + pts[i].ph + pts[j].ph) % 1;
+              c.fillStyle = rgba([255, 255, 255], k2);
+              c.beginPath(); c.arc(lerp(pts[i].x, pts[j].x, f), lerp(pts[i].y, pts[j].y, f), Math.max(0.6, R * 0.014) * (1 + e * 0.5), 0, Math.PI * 2); c.fill();
+            }
+          }
         c.restore();
       }
-      for (const el of atom.electrons) {
-        const tilt = atom.tilts[el.orbit];
-        const th = el.phase + now * el.speed * (1 + e * 2.2);
-        const head = pos(tilt, th);
-        if ((head.z < 0) !== (layer === "back")) continue;
-        const depth = 0.75 + 0.25 * (head.z + 1) / 2; // um pouco menor quando passa por trás
-        const sz = Math.max(1.1, R * 0.058) * (1 + e * 0.35) * depth;
-        // Rastro luminoso ao longo da órbita
-        const trail = small ? 4 : 7;
-        for (let i = trail; i >= 1; i--) {
-          const q = pos(tilt, th - i * (0.09 + e * 0.05));
-          c.fillStyle = rgba(p.bright, (1 - i / (trail + 1)) * (0.6 + e * 0.3));
-          c.beginPath(); c.arc(q.x, q.y, Math.max(0.5, sz * 0.7 * (1 - i / (trail + 2))), 0, Math.PI * 2); c.fill();
-        }
-        const gr = sz * (2.6 + e * 1.4 + Math.sin(now * 4.5 + el.phase) * 0.4);
-        const h = c.createRadialGradient(head.x, head.y, 0, head.x, head.y, gr);
+      for (const n of pts) {
+        if ((n.z < 0) !== (layer === "back")) continue;
+        const depth = 0.75 + 0.25 * (n.z + 1) / 2; // menor quando passa por trás do visor
+        const sz = Math.max(1, R * 0.05) * n.size * (1 + e * 0.35) * depth;
+        const gr = sz * (2.6 + e * 1.4 + Math.sin(now * 4.5 + n.ph) * 0.4);
+        const h = c.createRadialGradient(n.x, n.y, 0, n.x, n.y, gr);
         h.addColorStop(0, rgba(p.bright, 0.95)); h.addColorStop(0.4, rgba(p.accent, 0.58)); h.addColorStop(1, rgba(p.primary, 0));
         c.fillStyle = h;
-        c.beginPath(); c.arc(head.x, head.y, gr, 0, Math.PI * 2); c.fill();
+        c.beginPath(); c.arc(n.x, n.y, gr, 0, Math.PI * 2); c.fill();
         c.fillStyle = "#ffffff";
-        c.beginPath(); c.arc(head.x, head.y, Math.max(0.7, sz * 0.62), 0, Math.PI * 2); c.fill();
+        c.beginPath(); c.arc(n.x, n.y, Math.max(0.7, sz * 0.62), 0, Math.PI * 2); c.fill();
       }
     }
 
@@ -562,9 +568,9 @@ export const FinAgentLogo = forwardRef<FinAgentLogoHandle, Props>(function FinAg
       c.beginPath(); c.arc(0, 0, sr, 0, Math.PI * 2);
       c.strokeStyle = rgba(p.bright, 0.58 + e * 0.22); c.lineWidth = Math.max(1, R * 0.018); c.stroke();
 
-      electrons(R, p, now, "back");
+      neuralCloud(R, p, now, "back");
       visor(R, p, now);
-      electrons(R, p, now, "front");
+      neuralCloud(R, p, now, "front");
       c.restore();
     }
 
