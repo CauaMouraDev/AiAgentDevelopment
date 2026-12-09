@@ -3,30 +3,29 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 
 /**
- * Logo interativo do FinAgent AI: escudo hexagonal duplo com arcos de radar, núcleo hexagonal
- * holográfico com visor, equalizador de voz, centelha de IA e a sigla "AI".
- * Ao "consultar", o agente faz um ciclo de inferência em três fases, sem girar o núcleo:
- *  1. Contexto: sinais financeiros (R$, %, CDI, IPCA, Selic...) espiralam até o núcleo, com feixes de atenção.
- *  2. Raciocínio: o visor se recolhe, surgem os três pontos de "pensando" e uma varredura percorre o mostrador.
- *  3. Resposta: o equalizador fala, a centelha acende e uma onda ciano sai do núcleo.
- * Na primeira vez que aparece, o núcleo nasce de uma rede neural: os neurônios chegam, as sinapses se ligam,
- * um sinal atravessa as camadas e a rede se condensa no hexágono.
+ * Logo holográfico do FinAgent AI (paleta azul-safira → azul-elétrico / ciano).
+ * Escudo hexagonal com abertura circular, trilhas de circuito e arcos de radar; no centro, uma esfera 3D
+ * com uma constelação de neurônios azuis reluzentes e o visor cognitivo (íris, espectro de voz de 11 bandas,
+ * centelha de IA e a assinatura "FIN·AI").
+ * - Síntese: o núcleo circular se monta a partir de cubinhos 3D.
+ * - Consulta: sem girar nada; os neurônios aceleram e brilham, pulsos elétricos atravessam a rede neural
+ *   em cascata (ida, volta e ida) e o espectro de voz "fala".
  *
- * - variant "full": com aura, grade hexagonal de telemetria e feixes de dados (vitrines grandes).
- * - variant "mark": versão enxuta para botões, títulos e cabeçalhos.
+ * - variant "full": com aura, partículas, rede neural de 4 camadas, grade hexagonal e astrolábio (vitrines).
+ * - variant "mark": só escudo e núcleo, para botões, títulos e cabeçalhos.
  * Com movimento reduzido (sistema ou botão de pausa do site), desenha só a forma final.
  * Fora da tela ou com a aba oculta, a animação para.
  */
 
 export type FinAgentLogoHandle = { analyze: () => void; assemble: (thenAnalyze?: boolean) => void };
-export type FinAgentStatus = "assembling" | "reading" | "thinking" | "answering" | "idle";
+export type FinAgentStatus = "assembling" | "processing" | "idle";
 
 type Props = {
   size: number;
   variant?: "full" | "mark";
-  /** Sintetiza em cubinhos ao aparecer pela primeira vez. */
+  /** Sintetiza o núcleo em cubinhos ao aparecer pela primeira vez. */
   intro?: boolean;
-  /** Faz uma consulta sozinho logo depois da síntese. */
+  /** Ativa as sinapses sozinho logo depois da síntese. */
   autoAnalyze?: boolean;
   clickToAnalyze?: boolean;
   hoverAnalyze?: boolean;
@@ -47,48 +46,81 @@ const easeOutBack = (t: number) => 1 + 2.70158 * Math.pow(t - 1, 3) + 1.70158 * 
 const mix = (a: RGB, b: RGB, t: number): RGB => [Math.round(lerp(a[0], b[0], t)), Math.round(lerp(a[1], b[1], t)), Math.round(lerp(a[2], b[2], t))];
 const rgba = (c: RGB, a: number) => `rgba(${c[0]},${c[1]},${c[2]},${clamp(a, 0, 1).toFixed(3)})`;
 
-/** Índigo/ciano em repouso → violeta/ciano-claro quando o agente está pensando. */
-function palette(k: number) {
+/** Azul safira → azul elétrico / ciano reluzente, conforme a energia da consulta. */
+function palette(e: number) {
   return {
-    primary: mix([129, 140, 248], [196, 181, 253], k),
-    bright: mix([34, 211, 238], [165, 243, 252], k),
-    deep: mix([30, 27, 75], [49, 20, 110], k),
-    accent: mix([167, 139, 250], [232, 121, 249], k),
+    primary: mix([59, 130, 246], [56, 189, 248], e),
+    accent: mix([34, 211, 238], [125, 249, 255], e),
+    bright: mix([186, 230, 253], [224, 242, 254], e),
+    deep: mix([15, 23, 66], [12, 42, 98], e),
   };
 }
 type Pal = ReturnType<typeof palette>;
 
-// Sinais financeiros que o agente "lê" na fase de contexto
-const TOKENS = ["R$", "%", "CDI", "IPCA", "Selic", "B3", "BTC", "IR"];
-/** Janela suave: 0 fora de [a, b], 1 no meio, rampas de largura f. */
-const win = (t: number, a: number, b: number, f = 0.06) => clamp((t - a) / f, 0, 1) * clamp((b - t) / f, 0, 1);
+const hash = (n: number) => Math.abs((Math.sin(n) * 9182.3) % 1);
 
-/** Rede neural que forma o núcleo: camadas de neurônios, sinapses e uma passagem de sinal (forward pass). */
-type Neuron = { x: number; y: number; layer: number; sx: number; sy: number; delay: number };
-type Synapse = { a: number; b: number; layer: number; jitter: number };
-
-function buildNetwork(layers: number[]): { nodes: Neuron[]; edges: Synapse[] } {
-  const nodes: Neuron[] = [];
-  const idx: number[][] = [];
-  const L = layers.length;
-  layers.forEach((n, l) => {
-    idx.push([]);
-    const x = lerp(-0.62, 0.62, l / (L - 1));
-    // Margens calculadas para que todos os neurônios (e o halo) fiquem dentro do hexágono do núcleo
-    const span = Math.min(0.6, 0.17 * (n - 1));
-    for (let j = 0; j < n; j++) {
-      const y = n === 1 ? 0 : lerp(-span, span, j / (n - 1));
-      const h = Math.abs((Math.sin(l * 37.7 + j * 11.3) * 43758.5453) % 1);
-      const ang = Math.atan2(y, x || 0.001) + (h - 0.5) * 1.6;
-      const d = 1.7 + h * 1.1;
-      idx[l].push(nodes.length);
-      nodes.push({ x, y, layer: l, sx: Math.cos(ang) * d, sy: Math.sin(ang) * d, delay: l * 0.07 + j * 0.018 });
+type Voxel = { nx: number; ny: number; sf: number; delay: number; ox: number; oy: number; s0: number; shade: number };
+function buildVoxels(steps: number): Voxel[] {
+  const out: Voxel[] = [];
+  const step = 2 / steps;
+  for (let gy = -steps / 2; gy <= steps / 2; gy++)
+    for (let gx = -steps / 2; gx <= steps / 2; gx++) {
+      const nx = gx * step, ny = gy * step, d = Math.hypot(nx, ny);
+      if (d > 0.94) continue;
+      const j = hash(gx * 15.7 + gy * 41.3);
+      const ang = Math.atan2(ny, nx) + (j - 0.5) * 1.1, dist = 1.65 + j * 1.95;
+      out.push({ nx, ny, sf: step * 0.47, delay: clamp(d * 0.46 + j * 0.22, 0, 0.64), ox: Math.cos(ang) * dist, oy: Math.sin(ang) * dist, s0: 0.14 + j * 0.3, shade: 0.72 + j * 0.35 });
     }
-  });
-  const edges: Synapse[] = [];
-  for (let l = 0; l < L - 1; l++)
-    for (const a of idx[l]) for (const b of idx[l + 1]) edges.push({ a, b, layer: l, jitter: Math.abs((Math.sin(a * 12.9 + b * 78.2) * 43758.5) % 1) });
+  return out.sort((a, b) => a.ny + a.nx * 0.25 - (b.ny + b.nx * 0.25));
+}
+
+/** Rede neural externa de 4 camadas (12 → 12 → 10 → 8) com sinapses e conexões recorrentes. */
+type NNode = { layer: number; angle: number; rf: number; size: number; phase: number };
+type NEdge = { from: number; to: number; span: number; w: number; phase: number };
+function buildNetwork() {
+  const nodes: NNode[] = [];
+  const ring = (n: number, layer: number, rf: number, size: number, off: number, ph: number, k: number) => {
+    for (let i = 0; i < n; i++) nodes.push({ layer, angle: (i * Math.PI * 2) / n - Math.PI / 2 + off, rf, size, phase: i * k + ph });
+  };
+  ring(12, 0, 1.24, 3.1, 0, 0, 0.45);
+  ring(12, 1, 1.07, 2.7, Math.PI / 12, 0.8, 0.6);
+  ring(10, 2, 0.87, 2.4, 0, 1.5, 0.75);
+  ring(8, 3, 0.68, 2.2, Math.PI / 8, 2.2, 0.95);
+  const edges: NEdge[] = [];
+  for (let i = 0; i < 12; i++) {
+    edges.push({ from: i, to: 12 + i, span: 0, w: 0.9, phase: i * 0.35 });
+    edges.push({ from: i, to: 12 + ((i + 11) % 12), span: 0, w: 0.6, phase: i * 0.35 + 1.1 });
+  }
+  for (let i = 0; i < 12; i++) {
+    const m = Math.floor((i / 12) * 10);
+    edges.push({ from: 12 + i, to: 24 + m, span: 1, w: 0.95, phase: i * 0.42 + 0.5 });
+    edges.push({ from: 12 + i, to: 24 + ((m + 1) % 10), span: 1, w: 0.68, phase: i * 0.42 + 1.7 });
+  }
+  for (let i = 0; i < 10; i++) {
+    const m = Math.floor((i / 10) * 8);
+    edges.push({ from: 24 + i, to: 34 + m, span: 2, w: 1, phase: i * 0.52 + 0.9 });
+    edges.push({ from: 24 + i, to: 34 + ((m + 1) % 8), span: 2, w: 0.72, phase: i * 0.52 + 2 });
+  }
+  for (let i = 0; i < 8; i++) edges.push({ from: 34 + i, to: 34 + ((i + 1) % 8), span: 3, w: 0.78, phase: i * 0.65 });
   return { nodes, edges };
+}
+
+/** Constelação de neurônios dentro do núcleo: anéis girando em sentidos alternados, ligados entre vizinhos. */
+type CNeuron = { base: number; rf: number; size: number; speed: number; phase: number };
+function buildConstellation(simple: boolean) {
+  const cfg = simple
+    ? [{ n: 8, rf: 0.82, size: 3.2, speed: 0.24 }, { n: 6, rf: 0.64, size: 2.8, speed: -0.32 }]
+    : [{ n: 14, rf: 0.84, size: 3.2, speed: 0.24 }, { n: 12, rf: 0.68, size: 2.8, speed: -0.32 }, { n: 8, rf: 0.56, size: 2.4, speed: 0.42 }];
+  const neurons: CNeuron[] = [];
+  cfg.forEach((c, r) => { for (let i = 0; i < c.n; i++) neurons.push({ base: (i / c.n) * Math.PI * 2 + r * 0.35, rf: c.rf, size: c.size, speed: c.speed, phase: i * 0.73 + r * 1.4 }); });
+  const links: Array<{ a: number; b: number; phase: number }> = [];
+  for (let i = 0; i < neurons.length; i++)
+    for (let j = i + 1; j < neurons.length; j++) {
+      const A = neurons[i], B = neurons[j];
+      const d = Math.hypot(Math.cos(A.base) * A.rf - Math.cos(B.base) * B.rf, Math.sin(A.base) * A.rf - Math.sin(B.base) * B.rf);
+      if (d < (simple ? 0.6 : 0.44)) links.push({ a: i, b: j, phase: (i + j) * 0.41 });
+    }
+  return { neurons, links };
 }
 
 const calm = () =>
@@ -96,7 +128,7 @@ const calm = () =>
   (document.documentElement.dataset.motion === "off" || window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 
 export const FinAgentLogo = forwardRef<FinAgentLogoHandle, Props>(function FinAgentLogo(
-  { size, variant = "mark", intro = false, autoAnalyze = false, clickToAnalyze = false, hoverAnalyze = false, analyzeDuration = 2.6, assemblyDuration = 1.7, className = "", label, onStatus },
+  { size, variant = "mark", intro = false, autoAnalyze = false, clickToAnalyze = false, hoverAnalyze = false, analyzeDuration = 3.1, assemblyDuration = 1.85, className = "", label, onStatus },
   ref,
 ) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -117,406 +149,423 @@ export const FinAgentLogo = forwardRef<FinAgentLogoHandle, Props>(function FinAg
     canvas.height = Math.round(size * dpr);
 
     const cx = size / 2, cy = size / 2;
-    // "mark" deixa folga para os arcos de radar, os nós e o brilho não serem cortados na borda do canvas
-    const shieldR = full ? size * 0.28 : size * 0.43;
+    // "full" reserva espaço para a rede externa, o astrolábio e os fluxos de dados; "mark" deixa folga para o brilho
+    const shieldR = full ? size * 0.3 : size * 0.45;
     const coreR = shieldR * 0.58;
-    const tiny = size < 40; // em 24-32 px, só o essencial
-    // Abaixo deste tamanho, o selo "AI", a centelha e o mostrador viram ruído e se sobrepõem ao visor
-    const detailed = shieldR * 0.58 >= 30;
-    const net = buildNetwork(full ? [3, 5, 4, 5, 3] : tiny ? [2, 3, 2] : [3, 4, 3]);
+    const k = shieldR / 186; // escala das medidas em pixels do desenho original
+    const tiny = size < 40;
+    const small = coreR < 40; // núcleo pequeno: menos neurônios e sem anéis finos
+    const voxels = buildVoxels(full ? 12 : tiny ? 6 : 8);
+    const net = full ? buildNetwork() : null;
+    const cons = tiny ? null : buildConstellation(small);
     const streams = full
-      ? Array.from({ length: 28 }, (_, i) => ({ angle: (i / 28) * Math.PI * 2, dist: 1.15 + (i % 5) * 0.11, len: shieldR * (0.05 + (i % 4) * 0.03), speed: 0.25 + (i % 6) * 0.08, phase: i * 0.95 }))
+      ? Array.from({ length: 36 }, (_, i) => ({ angle: (i / 36) * Math.PI * 2, dist: 1.08 + (i % 5) * 0.13, len: (10 + (i % 4) * 9) * k, speed: (i % 2 ? -1 : 1) * (0.14 + (i % 4) * 0.05), phase: i * 0.9 }))
+      : [];
+    const bits = full
+      ? Array.from({ length: 28 }, (_, i) => ({ nx: ((i * 73) % 100) / 50 - 1, size: (1.1 + (i % 3) * 0.7) * Math.max(0.7, k), speed: 0.12 + (i % 5) * 0.04, phase: i * 1.15 }))
       : [];
 
     const st = {
       assembling: false, assemblyStart: 0,
       processing: false, processStart: 0,
-      t: -1, think: 0, radarA: 0, lastNow: 0, voice: 0.25, answered: false,
+      energy: 0, voice: 0.3,
       pendingAnalyze: false,
-      ripples: [] as Array<{ start: number; dur: number; max: number; kind: "answer" | "boot" }>,
+      ripples: [] as Array<{ start: number; dur: number; max: number }>,
+      pulses: [] as Array<{ edge: number; start: number; dur: number; reverse: boolean; w: number }>,
     };
 
     /* ---------- desenho ---------- */
 
-    function hexPath(x: number, y: number, r: number) {
+    function hexPath(r: number) {
       c.beginPath();
       for (let i = 0; i < 6; i++) {
         const a = (i * Math.PI) / 3 - Math.PI / 2;
-        const px = x + Math.cos(a) * r, py = y + Math.sin(a) * r;
-        if (i === 0) c.moveTo(px, py); else c.lineTo(px, py);
+        if (i === 0) c.moveTo(Math.cos(a) * r, Math.sin(a) * r); else c.lineTo(Math.cos(a) * r, Math.sin(a) * r);
       }
       c.closePath();
     }
 
+    function spark(x: number, y: number, r: number, w = 0.85) {
+      c.beginPath();
+      c.moveTo(x, y - r);
+      c.quadraticCurveTo(x, y, x + r * w, y);
+      c.quadraticCurveTo(x, y, x, y + r);
+      c.quadraticCurveTo(x, y, x - r * w, y);
+      c.quadraticCurveTo(x, y, x, y - r);
+      c.fill();
+    }
+
+    function burst(now: number, reverse: boolean) {
+      if (!net) return;
+      net.edges.forEach((e, i) => {
+        const step = reverse ? 3 - e.span : e.span;
+        st.pulses.push({ edge: i, start: now + step * 0.16 + (i % 4) * 0.04, dur: 0.44 + (i % 3) * 0.08, reverse, w: e.w });
+      });
+    }
+
     function background(now: number) {
-      const p = palette(st.think);
-      const auraR = shieldR * (1.7 + st.think * 0.2);
-      const g = c.createRadialGradient(cx, cy, shieldR * 0.12, cx, cy, auraR);
-      g.addColorStop(0, rgba(p.primary, 0.22 + st.think * 0.15));
-      g.addColorStop(0.5, rgba(p.accent, 0.1));
-      g.addColorStop(1, "rgba(2,4,10,0)");
+      const e = st.energy, p = palette(e), R = shieldR;
+      const auraR = Math.min(R * (1.85 + e * 0.3), size / 2); // sem passar da borda do canvas (evita a quina quadrada)
+      const g = c.createRadialGradient(cx, cy, R * 0.1, cx, cy, auraR);
+      g.addColorStop(0, rgba(p.primary, 0.28 + e * 0.18));
+      g.addColorStop(0.48, rgba(p.accent, 0.15));
+      g.addColorStop(1, "rgba(2,4,9,0)");
       c.fillStyle = g;
       c.beginPath(); c.arc(cx, cy, auraR, 0, Math.PI * 2); c.fill();
 
+      // Partículas quânticas subindo em profundidade
+      for (const b of bits) {
+        const py = ((now * b.speed + b.phase) % 2) - 1;
+        const fade = Math.sin(((py + 1) / 2) * Math.PI);
+        c.fillStyle = rgba(p.accent, 0.28 * fade * (1 + e * 0.55));
+        c.beginPath(); c.arc(cx + b.nx * R * 1.55, cy + py * R * 1.45, b.size, 0, Math.PI * 2); c.fill();
+      }
+
+      network(now, p);
+
+      // Grade hexagonal de telemetria e astrolábio graduado
       c.save();
       c.translate(cx, cy);
-      c.rotate(now * 0.03);
-      c.strokeStyle = rgba(p.primary, 0.13 + st.think * 0.06);
+      c.strokeStyle = rgba(p.primary, 0.12 + e * 0.08);
       c.lineWidth = 1;
-      hexPath(0, 0, shieldR * 1.32); c.stroke();
-      c.setLineDash([6, 10]);
-      hexPath(0, 0, shieldR * 1.52); c.stroke();
+      for (let r = 1; r <= 3; r++) {
+        c.save(); c.rotate(now * 0.045 * (r % 2 === 0 ? -1 : 1)); hexPath(R * (0.98 + r * 0.23)); c.stroke(); c.restore();
+      }
+      c.rotate(-now * 0.06);
+      const ar = R * 1.13;
+      for (let i = 0; i < 60; i++) {
+        const a = (i * Math.PI) / 30, major = i % 5 === 0, len = (major ? 7 : 3.5) * Math.max(0.6, k);
+        c.strokeStyle = rgba(p.accent, major ? 0.34 : 0.15);
+        c.lineWidth = major ? 1.2 : 0.8;
+        c.beginPath(); c.moveTo(Math.cos(a) * ar, Math.sin(a) * ar); c.lineTo(Math.cos(a) * (ar + len), Math.sin(a) * (ar + len)); c.stroke();
+      }
       c.restore();
 
+      // Fluxos de dados orbitais
       for (const s of streams) {
-        const a = s.angle + now * s.speed * 0.25;
-        const r = shieldR * s.dist + Math.sin(now * 2.5 + s.phase) * shieldR * 0.04;
-        c.strokeStyle = rgba(p.bright, 0.18 + 0.22 * Math.sin(now * 3 + s.phase));
-        c.lineWidth = 1.4;
-        c.beginPath();
-        c.moveTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
-        c.lineTo(cx + Math.cos(a) * (r + s.len), cy + Math.sin(a) * (r + s.len));
-        c.stroke();
+        const a = s.angle + now * s.speed * (1 + e * 1.7);
+        const r1 = R * s.dist + Math.sin(now * 2.2 + s.phase) * 5 * k, r2 = r1 + s.len;
+        c.strokeStyle = rgba(p.accent, 0.16 + 0.26 * Math.sin(now * 3 + s.phase));
+        c.lineWidth = 1.3;
+        c.beginPath(); c.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); c.lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2); c.stroke();
+      }
+    }
+
+    function network(now: number, p: Pal) {
+      if (!net) return;
+      const e = st.energy, R = shieldR;
+      const act = st.processing ? 0.94 : 0.3;
+      const rot = now * (0.08 + e * 0.34);
+      const pts = net.nodes.map((n) => {
+        const dir = n.layer % 2 ? -1 : 1;
+        const breath = 1 + Math.sin(now * 2.5 + n.phase) * (0.022 + e * 0.032);
+        const a = n.angle + rot * dir * (0.55 + n.layer * 0.22);
+        return { x: cx + Math.cos(a) * R * n.rf * breath, y: cy + Math.sin(a) * R * n.rf * breath, size: Math.max(1, n.size * k * 1.2) * (1 + e * 0.28), phase: n.phase };
+      });
+      for (const ed of net.edges) {
+        const A = pts[ed.from], B = pts[ed.to];
+        const wave = 0.5 + 0.5 * Math.sin(now * 3.4 + ed.phase);
+        c.strokeStyle = rgba(p.primary, (0.08 + act * 0.25 * ed.w) * (0.65 + 0.35 * wave));
+        c.lineWidth = (0.75 + e * 0.75) * ed.w;
+        c.beginPath(); c.moveTo(A.x, A.y); c.lineTo(B.x, B.y); c.stroke();
+      }
+      // Impulsos elétricos em cascata pelas sinapses
+      for (let i = st.pulses.length - 1; i >= 0; i--) {
+        const pu = st.pulses[i];
+        const t = (now - pu.start) / pu.dur;
+        if (t < 0) continue;
+        if (t >= 1) { st.pulses.splice(i, 1); continue; }
+        const ed = net.edges[pu.edge];
+        const A = pts[pu.reverse ? ed.to : ed.from], B = pts[pu.reverse ? ed.from : ed.to];
+        const q = easeInOutCubic(t), tq = Math.max(0, q - 0.28);
+        const px = lerp(A.x, B.x, q), py = lerp(A.y, B.y, q), tx = lerp(A.x, B.x, tq), ty = lerp(A.y, B.y, tq);
+        const g = c.createLinearGradient(tx, ty, px, py);
+        g.addColorStop(0, rgba(p.primary, 0)); g.addColorStop(1, rgba(p.bright, 0.96 * pu.w));
+        c.strokeStyle = g; c.lineWidth = Math.max(1, 2.4 * pu.w * k * 1.2);
+        c.beginPath(); c.moveTo(tx, ty); c.lineTo(px, py); c.stroke();
+        c.save();
+        c.fillStyle = "#ffffff"; c.shadowColor = rgba(p.accent, 0.95); c.shadowBlur = 10;
+        c.beginPath(); c.arc(px, py, Math.max(1, 2.3 * pu.w * k * 1.2), 0, Math.PI * 2); c.fill();
+        c.restore();
+      }
+      for (const n of pts) {
+        const pl = 0.5 + 0.5 * Math.sin(now * 3.8 + n.phase);
+        c.fillStyle = rgba(p.accent, 0.35 + pl * 0.45 + e * 0.2);
+        c.beginPath(); c.arc(n.x, n.y, n.size, 0, Math.PI * 2); c.fill();
       }
     }
 
     function shield(now: number) {
-      const R = shieldR, p = palette(st.think);
+      const e = st.energy, p = palette(e), R = shieldR, inner = R * 0.72;
       c.save();
       c.translate(cx, cy);
 
-      // Três arcos de radar com nós sensores
       c.save();
-      c.rotate(st.radarA);
-      const rr = R * 1.0;
-      c.strokeStyle = rgba(p.bright, 0.6);
-      c.lineWidth = Math.max(1.2, R * 0.022);
-      for (let i = 0; i < 3; i++) {
-        const a0 = (i * Math.PI * 2) / 3 + 0.18, a1 = a0 + (Math.PI * 2) / 3 - 0.36;
-        c.beginPath(); c.arc(0, 0, rr, a0, a1); c.stroke();
-        if (!tiny) {
-          c.fillStyle = "#ffffff";
-          c.beginPath(); c.arc(Math.cos(a1) * rr, Math.sin(a1) * rr, Math.max(1.4, R * 0.024), 0, Math.PI * 2); c.fill();
-        }
-      }
-      c.restore();
-
-      // Corpo do escudo hexagonal chanfrado com cavidade
-      c.save();
-      c.shadowColor = rgba(p.primary, 0.5 + st.think * 0.25);
-      c.shadowBlur = full ? R * 0.26 : R * 0.12;
-      c.shadowOffsetY = R * 0.03;
-      hexPath(0, 0, R * 0.9);
-      for (let i = 5; i >= 0; i--) {
-        const a = (i * Math.PI) / 3 - Math.PI / 2;
-        const px = Math.cos(a) * R * 0.62, py = Math.sin(a) * R * 0.62;
-        if (i === 5) c.moveTo(px, py); else c.lineTo(px, py);
-      }
-      c.closePath();
-      const fg = c.createLinearGradient(-R, -R, R, R);
-      fg.addColorStop(0, "#3730a3");
-      fg.addColorStop(0.35, "#1e1b4b");
-      fg.addColorStop(0.65, "#312e81");
-      fg.addColorStop(1, "#172554");
-      c.fillStyle = fg;
+      c.shadowColor = rgba(p.primary, 0.42 + e * 0.28);
+      c.shadowBlur = full ? R * 0.24 : R * 0.12;
+      hexPath(R);
+      c.arc(0, 0, inner, 0, Math.PI * 2, true);
+      const g = c.createLinearGradient(-R, -R, R, R);
+      g.addColorStop(0, "#1e3a6e"); g.addColorStop(0.35, "#0d1b38"); g.addColorStop(0.7, "#162d59"); g.addColorStop(1, "#081126");
+      c.fillStyle = g;
       c.fill("evenodd");
       c.restore();
 
-      hexPath(0, 0, R * 0.9);
-      c.strokeStyle = rgba(p.bright, 0.75);
+      hexPath(R);
+      c.strokeStyle = rgba(p.bright, 0.65 + e * 0.25);
       c.lineWidth = Math.max(1, R * 0.018);
       c.stroke();
-      hexPath(0, 0, R * 0.62);
-      c.strokeStyle = rgba(p.primary, 0.7);
-      c.lineWidth = Math.max(0.8, R * 0.014);
-      c.stroke();
 
+      // Trilhas de circuito impresso com nós nos 6 vértices
       if (!tiny) {
         for (let i = 0; i < 6; i++) {
           const a = (i * Math.PI) / 3 - Math.PI / 2;
-          c.strokeStyle = rgba(p.bright, 0.45);
-          c.lineWidth = Math.max(0.8, R * 0.012);
+          c.strokeStyle = rgba(p.accent, 0.35 + e * 0.35);
+          c.lineWidth = Math.max(0.8, 1.3 * Math.min(1, k * 1.6));
           c.beginPath();
-          c.moveTo(Math.cos(a) * R * 0.62, Math.sin(a) * R * 0.62);
+          c.moveTo(Math.cos(a) * (inner + R * 0.04), Math.sin(a) * (inner + R * 0.04));
           c.lineTo(Math.cos(a) * R * 0.9, Math.sin(a) * R * 0.9);
           c.stroke();
-          if (i === 0 || i === 3) {
-            c.fillStyle = "#ffffff";
-            c.beginPath(); c.arc(Math.cos(a) * R * 0.76, Math.sin(a) * R * 0.76, Math.max(1.4, R * 0.024), 0, Math.PI * 2); c.fill();
-          }
-          // Na leitura de contexto, pulsos de dados correm pelos conectores em direção ao núcleo
-          const rd = st.t >= 0 ? win(st.t, 0, 0.4) : 0;
-          if (rd > 0) {
-            const f = (now * 1.6 + i / 6) % 1;
-            const rr2 = lerp(R * 0.9, R * 0.62, f);
-            c.save();
-            c.fillStyle = rgba(p.bright, rd * (1 - f * 0.4));
-            c.shadowColor = rgba(p.bright, 0.9); c.shadowBlur = R * 0.08;
-            c.beginPath(); c.arc(Math.cos(a) * rr2, Math.sin(a) * rr2, Math.max(1.2, R * 0.02), 0, Math.PI * 2); c.fill();
-            c.restore();
-          }
+          c.fillStyle = rgba(p.bright, 0.85);
+          c.beginPath(); c.arc(Math.cos(a) * R * 0.9, Math.sin(a) * R * 0.9, Math.max(1, R * 0.02), 0, Math.PI * 2); c.fill();
         }
+      }
+
+      // Aro óptico interno
+      c.beginPath(); c.arc(0, 0, inner, 0, Math.PI * 2);
+      c.strokeStyle = rgba(p.accent, 0.72 + e * 0.22);
+      c.lineWidth = Math.max(1, R * 0.02);
+      c.stroke();
+
+      // Arcos de radar ao redor da abertura
+      c.save();
+      c.rotate(now * (0.35 + e * 1.1));
+      c.strokeStyle = rgba(p.bright, 0.55);
+      c.lineWidth = Math.max(1, R * 0.015);
+      for (let i = 0; i < 3; i++) {
+        const a0 = (i * Math.PI * 2) / 3;
+        c.beginPath(); c.arc(0, 0, inner * 0.93, a0, a0 + Math.PI * 0.38); c.stroke();
+      }
+      c.restore();
+      c.restore();
+    }
+
+    function voxel(x: number, y: number, s: number, alpha: number, shade: number, p: Pal) {
+      const h = s * 0.56, d = s * 0.66;
+      c.save();
+      c.translate(x, y);
+      c.globalAlpha = clamp(alpha, 0, 1);
+      c.beginPath(); c.moveTo(0, -h); c.lineTo(s, 0); c.lineTo(0, h); c.lineTo(-s, 0); c.closePath();
+      c.fillStyle = rgba(p.bright, 0.76 * shade); c.fill();
+      c.beginPath(); c.moveTo(-s, 0); c.lineTo(0, h); c.lineTo(0, h + d); c.lineTo(-s, d); c.closePath();
+      c.fillStyle = rgba(p.primary, 0.62 * shade); c.fill();
+      c.beginPath(); c.moveTo(s, 0); c.lineTo(0, h); c.lineTo(0, h + d); c.lineTo(s, d); c.closePath();
+      c.fillStyle = rgba(p.deep, 0.88 * shade); c.fill();
+      if (s > 2.5) {
+        c.strokeStyle = rgba(p.accent, 0.6); c.lineWidth = 0.85;
+        c.beginPath(); c.moveTo(0, -h); c.lineTo(s, 0); c.lineTo(0, h); c.lineTo(-s, 0); c.closePath(); c.stroke();
       }
       c.restore();
     }
 
     function assembly(progress: number) {
-      const R = coreR, p = palette(0);
-      const L = net.nodes[net.nodes.length - 1].layer;
-      const fade = progress > 0.82 ? 1 - (progress - 0.82) / 0.18 : 1;
-      const pos = net.nodes.map((n) => {
-        const lt = clamp((progress - n.delay) / 0.3, 0, 1);
-        const e = easeOutBack(lt);
-        // No fim, a rede se condensa em direção ao centro do hexágono
-        const k = progress > 0.82 ? lerp(1, 0.55, easeInOutCubic((progress - 0.82) / 0.18)) : 1;
-        return { x: cx + lerp(n.sx, n.x, e) * R * k, y: cy + lerp(n.sy, n.y, e) * R * k, a: clamp(lt * 1.5, 0, 1) };
-      });
-
-      const aura = c.createRadialGradient(cx, cy, R * 0.1, cx, cy, R * 1.25);
-      aura.addColorStop(0, rgba(p.primary, 0.3 * progress));
+      const p = palette(0), R = coreR;
+      const aura = c.createRadialGradient(cx, cy, R * 0.08, cx, cy, R * 1.25);
+      aura.addColorStop(0, rgba(p.primary, 0.32 * progress));
       aura.addColorStop(1, "rgba(0,0,0,0)");
       c.fillStyle = aura;
       c.beginPath(); c.arc(cx, cy, R * 1.25, 0, Math.PI * 2); c.fill();
 
-      // Sinapses: cada camada se liga à seguinte, da esquerda para a direita
-      c.lineCap = "round";
-      for (const ed of net.edges) {
-        const t = clamp((progress - 0.22 - ed.layer * 0.07 - ed.jitter * 0.05) / 0.18, 0, 1);
-        if (t <= 0) continue;
-        const A = pos[ed.a], B = pos[ed.b];
-        c.strokeStyle = rgba(p.bright, 0.28 * Math.min(A.a, B.a) * fade);
-        c.lineWidth = full ? 1 : 0.7;
-        c.beginPath(); c.moveTo(A.x, A.y); c.lineTo(lerp(A.x, B.x, t), lerp(A.y, B.y, t)); c.stroke();
+      for (const v of voxels) {
+        const lt = clamp((progress - v.delay) / (1 - v.delay), 0, 1);
+        if (lt <= 0) continue;
+        const e = easeOutBack(lt);
+        voxel(cx + lerp(v.ox, v.nx, e) * R, cy + lerp(v.oy, v.ny, e) * R, R * v.sf * lerp(v.s0, 1, easeOutCubic(lt)) * 1.12, clamp(lt * 1.45, 0, 0.96), v.shade, p);
       }
 
-      // Passagem de sinal: pulsos atravessam as camadas e acendem os neurônios
-      const pass = (progress - 0.48) / 0.34; // 0 → 1
-      const active = new Set<number>();
-      if (pass > 0 && pass < 1.15) {
-        for (const ed of net.edges) {
-          const f = pass * L - ed.layer - ed.jitter * 0.25;
-          if (f < 0 || f > 1) { if (f > 1) active.add(ed.b); continue; }
-          const A = pos[ed.a], B = pos[ed.b];
-          const x = lerp(A.x, B.x, f), y = lerp(A.y, B.y, f);
-          c.save();
-          c.shadowColor = "#a5f3fc"; c.shadowBlur = full ? 8 : 4;
-          c.fillStyle = rgba(p.bright, 0.95 * fade);
-          c.beginPath(); c.arc(x, y, Math.max(0.8, R * (full ? 0.028 : 0.04)), 0, Math.PI * 2); c.fill();
-          c.restore();
-          active.add(ed.a);
-        }
-      }
-
-      // Neurônios
-      net.nodes.forEach((n, i) => {
-        const q = pos[i];
-        if (q.a <= 0) return;
-        const on = active.has(i);
-        const r = Math.max(1, R * (full ? 0.038 : 0.06)) * (on ? 1.35 : 1);
+      if (progress < 0.95) {
         c.save();
-        c.globalAlpha = q.a * fade;
-        c.shadowColor = on ? "#ffffff" : rgba(p.primary, 0.9); c.shadowBlur = on ? 12 : 6;
-        c.fillStyle = on ? "#ffffff" : rgba(p.accent, 0.95);
-        c.beginPath(); c.arc(q.x, q.y, r, 0, Math.PI * 2); c.fill();
-        if (full) { c.strokeStyle = rgba(p.bright, 0.7); c.lineWidth = 1; c.beginPath(); c.arc(q.x, q.y, r * 1.7, 0, Math.PI * 2); c.stroke(); }
-        c.restore();
-      });
-
-      // O hexágono do núcleo se desenha em volta da rede
-      if (progress > 0.6) {
-        const t = easeOutCubic((progress - 0.6) / 0.4);
-        hexPath(cx, cy, R * 0.96);
-        c.save();
-        c.setLineDash([R * 6 * t, R * 6]);
-        c.strokeStyle = rgba(p.bright, 0.9);
-        c.lineWidth = Math.max(1, R * 0.028);
-        c.shadowColor = rgba(p.bright, 0.8); c.shadowBlur = full ? 12 : 4;
-        c.stroke();
+        c.strokeStyle = rgba(p.accent, (1 - progress) * 0.85);
+        c.lineWidth = full ? 2 : 1;
+        c.shadowColor = "#38bdf8"; c.shadowBlur = full ? 14 : 5;
+        c.beginPath(); c.arc(cx, cy, lerp(R * 0.05, R * 1.05, easeOutCubic(progress)), 0, Math.PI * 2); c.stroke();
         c.restore();
       }
     }
 
-    function avatar(R: number, p: Pal, now: number) {
-      const thinkW = st.t >= 0 ? win(st.t, 0.32, 0.68) : 0;
-      const answerW = st.t >= 0 ? win(st.t, 0.64, 1.02) : 0;
-      // Anel de telemetria com 24 traços
-      if (detailed) {
-        const dialR = R * 0.72;
-        c.strokeStyle = rgba(p.primary, 0.35); c.lineWidth = 1;
-        c.beginPath(); c.arc(0, 0, dialR, 0, Math.PI * 2); c.stroke();
-        for (let i = 0; i < 24; i++) {
-          const a = (i * Math.PI) / 12, major = i % 3 === 0;
-          c.strokeStyle = major ? rgba(p.bright, 0.75) : rgba(p.primary, 0.38);
-          c.lineWidth = major ? 1.5 : 0.9;
-          const r2 = dialR - R * (major ? 0.06 : 0.03);
-          c.beginPath(); c.moveTo(Math.cos(a) * dialR, Math.sin(a) * dialR); c.lineTo(Math.cos(a) * r2, Math.sin(a) * r2); c.stroke();
+    function constellation(R: number, p: Pal, now: number) {
+      if (!cons) return;
+      const e = st.energy, ks = Math.max(0.45, R / 108);
+      const speed = 1 + e * 2.2;
+      const pts = cons.neurons.map((n) => {
+        const a = n.base + now * n.speed * speed;
+        const r = R * n.rf * (1 + Math.sin(now * 3.2 + n.phase) * (0.03 + e * 0.035));
+        return { x: Math.cos(a) * r, y: Math.sin(a) * r, size: n.size * ks * (1 + e * 0.35), phase: n.phase };
+      });
+      for (const l of cons.links) {
+        const A = pts[l.a], B = pts[l.b];
+        const pl = 0.5 + 0.5 * Math.sin(now * 4.2 + l.phase);
+        c.strokeStyle = rgba(p.accent, 0.22 + pl * 0.34 + e * 0.28);
+        c.lineWidth = (0.9 + e * 0.85) * Math.min(1, ks * 1.3);
+        c.beginPath(); c.moveTo(A.x, A.y); c.lineTo(B.x, B.y); c.stroke();
+        if (!small && (pl > 0.72 || e > 0.25)) {
+          const f = (now * (0.9 + e * 1.4) + l.phase) % 1;
+          c.fillStyle = "#ffffff";
+          c.beginPath(); c.arc(lerp(A.x, B.x, f), lerp(A.y, B.y, f), (1.35 + e * 0.6) * ks, 0, Math.PI * 2); c.fill();
+        }
+      }
+      for (const n of pts) {
+        const gp = 0.55 + 0.45 * Math.sin(now * 4.5 + n.phase);
+        const gr = n.size * (2.6 + gp * 1.3 + e * 1.1);
+        const h = c.createRadialGradient(n.x, n.y, 0, n.x, n.y, gr);
+        h.addColorStop(0, rgba(p.bright, 0.95)); h.addColorStop(0.4, rgba(p.accent, 0.58)); h.addColorStop(1, rgba(p.primary, 0));
+        c.fillStyle = h;
+        c.beginPath(); c.arc(n.x, n.y, gr, 0, Math.PI * 2); c.fill();
+        c.fillStyle = "#ffffff";
+        c.beginPath(); c.arc(n.x, n.y, Math.max(0.6, n.size * 0.62), 0, Math.PI * 2); c.fill();
+      }
+    }
+
+    function visor(R: number, p: Pal, now: number) {
+      const e = st.energy, vr = R * 0.51;
+
+      if (!tiny) {
+        // Anéis de varredura da íris, em sentidos opostos
+        c.save();
+        c.rotate(now * (0.7 + e * 2.2));
+        c.strokeStyle = rgba(p.accent, 0.84); c.lineWidth = Math.max(1, R * 0.02);
+        c.setLineDash([vr * 0.42, vr * 0.22]);
+        c.beginPath(); c.arc(0, 0, vr * 1.15, 0, Math.PI * 2); c.stroke();
+        c.restore();
+        if (!small) {
+          c.save();
+          c.rotate(-now * (0.45 + e * 1.5));
+          c.strokeStyle = rgba(p.bright, 0.5); c.lineWidth = Math.max(0.8, R * 0.012);
+          c.setLineDash([vr * 0.14, vr * 0.18]);
+          c.beginPath(); c.arc(0, 0, vr * 1.07, 0, Math.PI * 2); c.stroke();
+          c.restore();
         }
       }
 
-      // Equalizador de voz
-      const n = tiny ? 5 : 7;
-      const gap = R * (tiny ? 0.12 : 0.082);
-      const bw = Math.max(tiny ? 1.6 : 2.2, R * (tiny ? 0.06 : 0.034));
-      const x0 = -((n - 1) * gap) / 2;
+      // Lente escura volumétrica
+      const lg = c.createRadialGradient(-vr * 0.34, -vr * 0.34, vr * 0.04, 0, 0, vr);
+      lg.addColorStop(0, rgba(p.bright, 0.42)); lg.addColorStop(0.28, rgba(p.primary, 0.34));
+      lg.addColorStop(0.68, "rgba(6,13,34,0.94)"); lg.addColorStop(1, "rgba(2,5,14,0.99)");
       c.save();
-      c.shadowColor = rgba(p.bright, 0.85); c.shadowBlur = R * 0.12;
+      c.shadowColor = rgba(p.accent, 0.78); c.shadowBlur = R * 0.22;
+      c.beginPath(); c.arc(0, 0, vr, 0, Math.PI * 2); c.fillStyle = lg; c.fill();
+      c.restore();
+
+      c.save();
+      c.beginPath(); c.arc(0, 0, vr, 0, Math.PI * 2); c.clip();
+      if (!small) {
+        c.strokeStyle = rgba(p.accent, 0.22 + e * 0.14); c.lineWidth = 0.9;
+        c.beginPath(); c.ellipse(0, -vr * 0.42, vr * 0.9, vr * 0.18, 0, 0, Math.PI * 2); c.stroke();
+        c.beginPath(); c.ellipse(0, vr * 0.42, vr * 0.9, vr * 0.18, 0, 0, Math.PI * 2); c.stroke();
+        c.beginPath(); c.ellipse(0, 0, vr * 0.48, vr, 0, 0, Math.PI * 2); c.stroke();
+        c.strokeStyle = rgba(p.accent, 0.26);
+        c.beginPath(); c.arc(0, 0, vr * 0.84, 0, Math.PI * 2); c.stroke();
+      }
+      const sh = c.createRadialGradient(0, 0, vr * 0.58, 0, 0, vr);
+      sh.addColorStop(0, "rgba(2,6,23,0)"); sh.addColorStop(0.75, "rgba(2,6,23,0.45)"); sh.addColorStop(1, "rgba(1,3,12,0.88)");
+      c.fillStyle = sh; c.fillRect(-vr, -vr, vr * 2, vr * 2);
+
+      // Centelha dupla de IA no topo do visor
+      if (!tiny) {
+        const sy = -vr * 0.56, sr = vr * 0.14 * (1 + Math.sin(now * 4) * 0.08);
+        c.save();
+        c.fillStyle = "#ffffff"; c.shadowColor = rgba(p.accent, 0.95); c.shadowBlur = small ? 4 : 10;
+        spark(0, sy, sr);
+        if (!small) spark(sr * 1.15, sy - sr * 0.55, sr * 0.45, 1);
+        c.restore();
+      }
+
+      // Espectro de voz de 11 bandas (5 nos tamanhos pequenos)
+      const n = small ? 5 : 11;
+      const bw = Math.max(1.2, vr * (small ? 0.11 : 0.062)), gap = vr * (small ? 0.09 : 0.055);
+      const x0 = -(n * bw + (n - 1) * gap) / 2, mid = (n - 1) / 2;
       for (let i = 0; i < n; i++) {
-        const d = Math.abs(i - (n - 1) / 2);
-        const env = 1 - (d / ((n - 1) / 2 + 0.6)) * 0.55;
-        const wave = Math.abs(Math.sin(now * (4.2 + st.voice * 5) + i * 1.15));
-        const bh = (R * 0.09 + wave * R * (0.28 + st.voice * 0.24) * env) * (1 - thinkW * 0.82);
-        const bx = x0 + i * gap - bw / 2, by = -bh / 2;
-        const g = c.createLinearGradient(0, by, 0, by + bh);
-        g.addColorStop(0, "#ffffff"); g.addColorStop(0.5, rgba(p.bright, 0.95)); g.addColorStop(1, rgba(p.primary, 0.85));
-        c.fillStyle = g;
+        const env = 1 - Math.pow(Math.abs(i - mid) / mid, 1.7) * 0.62;
+        const wave = 0.35 + 0.65 * Math.abs(Math.sin(now * (4.8 + i * 0.55) + i * 0.9));
+        const bh = vr * (0.14 + 0.58 * env * wave * st.voice);
+        const bx = x0 + i * (bw + gap), by = -bh / 2 + vr * 0.05;
+        const bg = c.createLinearGradient(0, by, 0, by + bh);
+        bg.addColorStop(0, rgba(p.bright, 0.98)); bg.addColorStop(0.5, rgba(p.accent, 0.95)); bg.addColorStop(1, rgba(p.primary, 0.85));
+        c.fillStyle = bg;
         c.beginPath();
         if (c.roundRect) c.roundRect(bx, by, bw, bh, bw / 2); else c.rect(bx, by, bw, bh);
         c.fill();
       }
-      c.restore();
 
-      // "Pensando": três pontos que acendem em sequência sobre o equalizador recolhido
-      if (thinkW > 0.02) {
-        const dr = Math.max(1.2, R * 0.05), sp = R * 0.17;
-        c.save();
-        c.shadowColor = rgba(p.bright, 0.9); c.shadowBlur = R * 0.1;
-        for (let i = 0; i < 3; i++) {
-          const ph = (Math.sin(now * 7 - i * 1.1) + 1) / 2;
-          c.fillStyle = rgba(i === 1 ? p.accent : p.bright, thinkW * (0.35 + ph * 0.65));
-          c.beginPath(); c.arc((i - 1) * sp, -ph * R * 0.05 * thinkW, dr * (0.8 + ph * 0.35), 0, Math.PI * 2); c.fill();
-        }
-        c.restore();
-        // Varredura de raciocínio entre o visor e o mostrador
-        if (!tiny) {
-          const sa = now * 5.2, sr = R * 0.61;
-          c.save();
-          c.lineCap = "round";
-          c.lineWidth = Math.max(1.2, R * 0.03);
-          for (let k = 0; k < 6; k++) {
-            c.strokeStyle = rgba(p.accent, thinkW * (0.9 - k * 0.14));
-            c.beginPath(); c.arc(0, 0, sr, sa - (k + 1) * 0.16, sa - k * 0.16); c.stroke();
-          }
-          c.restore();
-        }
+      // Assinatura "FIN·AI" na base do visor, só quando fica legível sem encostar nas barras
+      if (vr >= 24) {
+        const fs = Math.max(7, vr * 0.16);
+        c.font = `700 ${fs.toFixed(1)}px "JetBrains Mono", ui-monospace, monospace`;
+        c.textAlign = "center"; c.textBaseline = "middle";
+        c.fillStyle = rgba(p.bright, 0.9);
+        c.fillText("FIN·AI", 0, vr * 0.68);
       }
 
-      // Visor (lente) superior e inferior
-      const vr = R * 0.48;
-      c.strokeStyle = rgba(p.bright, 0.88); c.lineWidth = Math.max(1, R * 0.024);
-      c.beginPath(); c.arc(0, 0, vr, -Math.PI * 0.78, -Math.PI * 0.22); c.stroke();
-      c.beginPath(); c.arc(0, 0, vr, Math.PI * 0.22, Math.PI * 0.78); c.stroke();
-
-      if (!detailed) return;
-      // Centelha de IA
-      // Simétrica ao selo "AI": entre o arco superior do visor e os traços do mostrador
-      const ss = R * 0.07 * (1 + Math.sin(now * 4) * 0.08 + answerW * 0.7);
-      c.save();
-      c.translate(0, -R * 0.585);
-      c.fillStyle = "#ffffff"; c.shadowColor = rgba(p.bright, 0.9); c.shadowBlur = 10;
-      c.beginPath();
-      c.moveTo(0, -ss); c.quadraticCurveTo(0, 0, ss, 0); c.quadraticCurveTo(0, 0, 0, ss); c.quadraticCurveTo(0, 0, -ss, 0); c.quadraticCurveTo(0, 0, 0, -ss);
-      c.closePath(); c.fill();
+      // Reflexo especular de cúpula de vidro e luz de borda
+      const dh = c.createRadialGradient(-vr * 0.36, -vr * 0.38, vr * 0.02, -vr * 0.28, -vr * 0.28, vr * 0.62);
+      dh.addColorStop(0, "rgba(255,255,255,0.44)"); dh.addColorStop(0.45, rgba(p.bright, 0.12)); dh.addColorStop(1, "rgba(255,255,255,0)");
+      c.fillStyle = dh; c.fillRect(-vr, -vr, vr * 2, vr * 2);
+      if (!tiny) {
+        c.strokeStyle = rgba(p.accent, 0.45); c.lineWidth = Math.max(0.8, R * 0.012);
+        c.beginPath(); c.arc(0, 0, vr * 0.94, Math.PI * 0.18, Math.PI * 0.82); c.stroke();
+      }
       c.restore();
 
-      // Selo "AI" entre o arco inferior do visor (0,48R) e os traços do mostrador (0,66R); só quando fica legível
-      const fs = R * 0.14;
-      if (fs < 6) return;
-      c.font = `700 ${fs.toFixed(1)}px "Share Tech Mono", ui-monospace, monospace`;
-      c.textAlign = "center"; c.textBaseline = "middle";
-      c.fillStyle = rgba(p.bright, 0.95);
-      c.fillText("AI", 0, R * 0.585);
+      // Aro chanfrado luminoso
+      const bz = c.createLinearGradient(-vr, -vr, vr, vr);
+      bz.addColorStop(0, "#ffffff"); bz.addColorStop(0.35, rgba(p.bright, 0.95)); bz.addColorStop(0.7, rgba(p.accent, 0.85)); bz.addColorStop(1, rgba(p.primary, 0.9));
+      c.beginPath(); c.arc(0, 0, vr, 0, Math.PI * 2);
+      c.strokeStyle = bz; c.lineWidth = Math.max(1, R * 0.026); c.stroke();
     }
 
     function core(now: number) {
-      const R = coreR, p = palette(st.think);
+      const e = st.energy, p = palette(e), R = coreR;
       c.save();
       c.translate(cx, cy);
 
-      // Halo cognitivo: fica mais forte e violeta enquanto o agente pensa
-      const halo = c.createRadialGradient(0, 0, R * 0.18, 0, 0, R * 1.25);
-      halo.addColorStop(0, rgba(p.primary, 0.36 + st.think * 0.24));
-      halo.addColorStop(0.7, rgba(p.accent, 0.14 + st.think * 0.12));
-      halo.addColorStop(1, "rgba(0,0,0,0)");
+      const halo = c.createRadialGradient(0, 0, R * 0.15, 0, 0, R * 1.28);
+      halo.addColorStop(0, rgba(p.primary, 0.38 + e * 0.22)); halo.addColorStop(0.65, rgba(p.accent, 0.16)); halo.addColorStop(1, "rgba(0,0,0,0)");
       c.fillStyle = halo;
-      c.beginPath(); c.arc(0, 0, R * 1.25, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.arc(0, 0, R * 1.28, 0, Math.PI * 2); c.fill();
 
-      const cg = c.createRadialGradient(-R * 0.25, -R * 0.25, R * 0.05, 0, 0, R);
-      cg.addColorStop(0, rgba(p.bright, 0.38));
-      cg.addColorStop(0.45, rgba(p.primary, 0.26));
-      cg.addColorStop(0.85, rgba(p.deep, 0.82));
-      cg.addColorStop(1, rgba(p.accent, 0.55));
+      // Esfera holográfica 3D
+      const sr = R * 0.96;
+      const sg = c.createRadialGradient(-sr * 0.32, -sr * 0.32, sr * 0.06, 0, 0, sr);
+      sg.addColorStop(0, rgba(p.bright, 0.42)); sg.addColorStop(0.35, rgba(p.primary, 0.26)); sg.addColorStop(0.78, rgba(p.deep, 0.68)); sg.addColorStop(1, "rgba(3,7,18,0.92)");
       c.save();
-      c.shadowColor = rgba(p.primary, 0.6); c.shadowBlur = R * 0.22;
-      hexPath(0, 0, R * 0.96); c.fillStyle = cg; c.fill();
+      c.shadowColor = rgba(p.accent, 0.48 + e * 0.25); c.shadowBlur = R * 0.22;
+      c.beginPath(); c.arc(0, 0, sr, 0, Math.PI * 2); c.fillStyle = sg; c.fill();
       c.restore();
 
-      hexPath(0, 0, R * 0.96);
-      c.strokeStyle = rgba(p.bright, 0.9); c.lineWidth = Math.max(1, R * 0.028); c.stroke();
+      c.save();
+      c.beginPath(); c.arc(0, 0, sr, 0, Math.PI * 2); c.clip();
       if (!tiny) {
-        hexPath(0, 0, R * 0.88);
-        c.strokeStyle = rgba(p.primary, 0.45); c.lineWidth = Math.max(0.8, R * 0.012); c.stroke();
-      }
-
-      avatar(R, p, now);
-
-      if (!tiny) {
-        c.save();
-        hexPath(0, 0, R * 0.94); c.clip();
-        c.fillStyle = rgba(p.bright, 0.05);
-        const ls = Math.max(4, R * 0.055);
-        for (let y = -R; y < R; y += ls) c.fillRect(-R, y, R * 2, 1.2);
-        const off = Math.sin(now * 1.4) * R * 0.45;
-        const sg = c.createLinearGradient(-R + off, -R, R * 0.6 + off, R);
-        sg.addColorStop(0, "rgba(255,255,255,0)"); sg.addColorStop(0.5, rgba(p.bright, 0.22)); sg.addColorStop(1, "rgba(255,255,255,0)");
-        c.fillStyle = sg; c.fillRect(-R, -R, R * 2, R * 2);
-        c.restore();
-      }
-      c.restore();
-    }
-
-    /** Fase de contexto: sinais financeiros espiralam da órbita até o núcleo, com feixes de atenção. */
-    const chips = full || shieldR >= 45;
-    function tokens(now: number) {
-      if (st.t < 0 || st.t > 0.42) return;
-      const p = palette(st.think);
-      const orbit = shieldR * (full ? 1.22 : 1.0);
-      const fs = Math.max(9, shieldR * 0.1);
-      if (chips) { c.font = `700 ${fs.toFixed(1)}px "Share Tech Mono", ui-monospace, monospace`; c.textAlign = "center"; c.textBaseline = "middle"; }
-      TOKENS.forEach((label, i) => {
-        const lt = clamp((st.t - i * 0.03) / 0.16, 0, 1);
-        if (lt <= 0 || lt >= 1) return;
-        const e = easeInOutCubic(lt);
-        const ang = (i / TOKENS.length) * Math.PI * 2 - Math.PI / 2 + (1 - e) * 1.1 + now * 0.2;
-        const r = lerp(orbit, coreR * 0.35, e);
-        const x = cx + Math.cos(ang) * r, y = cy + Math.sin(ang) * r;
-        // Some ao entrar no núcleo
-        const alpha = Math.min(1, lt * 5) * clamp((r - coreR * 0.35) / (coreR * 0.6), 0, 1);
-        if (alpha <= 0) return;
-        c.save();
-        c.strokeStyle = rgba(p.bright, 0.22 * alpha);
-        c.lineWidth = 1;
-        c.setLineDash([2, 3]);
-        c.beginPath(); c.moveTo(x, y); c.lineTo(cx, cy); c.stroke();
-        c.setLineDash([]);
-        if (chips) {
-          const w = c.measureText(label).width + fs * 0.9, h = fs * 1.5;
-          c.globalAlpha = alpha;
-          c.fillStyle = "rgba(15,12,45,0.88)";
-          c.strokeStyle = rgba(p.bright, 0.85);
-          c.shadowColor = rgba(p.bright, 0.6); c.shadowBlur = 8;
-          c.beginPath();
-          if (c.roundRect) c.roundRect(x - w / 2, y - h / 2, w, h, h / 2); else c.rect(x - w / 2, y - h / 2, w, h);
-          c.fill(); c.stroke();
-          c.shadowBlur = 0;
-          c.fillStyle = "#e0f2fe";
-          c.fillText(label, x, y + fs * 0.05);
-        } else {
-          c.fillStyle = rgba(i % 2 ? p.accent : p.bright, alpha);
-          c.shadowColor = rgba(p.bright, 0.9); c.shadowBlur = 6;
-          c.beginPath(); c.arc(x, y, Math.max(1.2, shieldR * 0.035), 0, Math.PI * 2); c.fill();
+        c.strokeStyle = rgba(p.accent, 0.16 + e * 0.1); c.lineWidth = small ? 0.6 : 0.95;
+        for (const o of [-0.52, 0, 0.52]) {
+          const ly = o * sr, rx = Math.sqrt(Math.max(0, sr * sr - ly * ly));
+          c.beginPath(); c.ellipse(0, ly, rx, rx * 0.22, 0, 0, Math.PI * 2); c.stroke();
         }
-        c.restore();
-      });
+        for (const s of [0.35, 0.72]) { c.beginPath(); c.ellipse(0, 0, sr * s, sr, 0, 0, Math.PI * 2); c.stroke(); }
+      }
+      const gl = c.createRadialGradient(-sr * 0.36, -sr * 0.38, sr * 0.02, -sr * 0.3, -sr * 0.3, sr * 0.58);
+      gl.addColorStop(0, "rgba(255,255,255,0.34)"); gl.addColorStop(0.55, rgba(p.bright, 0.08)); gl.addColorStop(1, "rgba(255,255,255,0)");
+      c.fillStyle = gl; c.fillRect(-sr, -sr, sr * 2, sr * 2);
+      const rs = c.createRadialGradient(0, 0, sr * 0.68, 0, 0, sr);
+      rs.addColorStop(0, "rgba(2,6,23,0)"); rs.addColorStop(1, "rgba(2,6,23,0.72)");
+      c.fillStyle = rs; c.fillRect(-sr, -sr, sr * 2, sr * 2);
+      c.restore();
+
+      c.beginPath(); c.arc(0, 0, sr, 0, Math.PI * 2);
+      c.strokeStyle = rgba(p.bright, 0.58 + e * 0.22); c.lineWidth = Math.max(1, R * 0.018); c.stroke();
+
+      constellation(R, p, now);
+      visor(R, p, now);
+      c.restore();
     }
 
     function ripples(now: number) {
@@ -525,9 +574,9 @@ export const FinAgentLogo = forwardRef<FinAgentLogoHandle, Props>(function FinAg
         const t = (now - r.start) / r.dur;
         if (t >= 1) { st.ripples.splice(i, 1); continue; }
         c.save();
-        c.strokeStyle = rgba(r.kind === "answer" ? [103, 232, 249] : [129, 140, 248], (1 - t) * 0.58);
+        c.strokeStyle = rgba([56, 189, 248], (1 - t) * 0.58);
         c.lineWidth = Math.max(1, (1 - t) * (full ? 3.2 : 1.6));
-        hexPath(cx, cy, lerp(coreR * 0.7, r.max, easeOutCubic(t))); c.stroke();
+        c.beginPath(); c.arc(cx, cy, lerp(coreR * 0.65, r.max, easeOutCubic(t)), 0, Math.PI * 2); c.stroke();
         c.restore();
       }
     }
@@ -541,7 +590,7 @@ export const FinAgentLogo = forwardRef<FinAgentLogoHandle, Props>(function FinAg
     function frame(ms: number) {
       raf = 0;
       const now = ms / 1000;
-      const busy = st.assembling || st.processing || st.ripples.length > 0;
+      const busy = st.assembling || st.processing || st.ripples.length > 0 || st.pulses.length > 0;
       if (!busy && idleInterval && now - lastFrame < idleInterval) { schedule(); return; }
       lastFrame = now;
       let prog = 1;
@@ -549,24 +598,16 @@ export const FinAgentLogo = forwardRef<FinAgentLogoHandle, Props>(function FinAg
         prog = clamp((now - st.assemblyStart) / assemblyDuration, 0, 1);
         if (prog >= 1) { st.assembling = false; if (st.pendingAnalyze) { st.pendingAnalyze = false; startAnalyze(now); } }
       }
-      const dt = clamp(now - st.lastNow, 0, 0.1);
-      st.lastNow = now;
       if (st.processing) {
+        // Sem giro: só a energia (brilho e velocidade dos neurônios) e a voz sobem e descem
         const t = clamp((now - st.processStart) / analyzeDuration, 0, 1);
-        st.t = t;
-        st.think = t < 0.12 ? easeOutCubic(t / 0.12) : t < 0.86 ? 1 : 1 - easeInOutCubic((t - 0.86) / 0.14);
-        // Fala na fase de resposta; quase em silêncio enquanto pensa
-        st.voice = t > 0.64 ? 0.55 + Math.sin((t - 0.64) / 0.36 * Math.PI) * 0.45 : 0.25;
-        if (t > 0.66 && !st.answered) {
-          st.answered = true;
-          st.ripples.push({ start: now, dur: 1.1, max: full ? shieldR * 1.6 : shieldR * 1.05, kind: "answer" });
-        }
-        if (t >= 1) Object.assign(st, { processing: false, t: -1, think: 0, voice: 0.25 });
+        st.energy = t < 0.2 ? easeOutCubic(t / 0.2) : t < 0.78 ? 1 : 1 - easeInOutCubic((t - 0.78) / 0.22);
+        st.voice = lerp(0.32, 1, Math.sin(t * Math.PI));
+        if (t >= 1) Object.assign(st, { processing: false, energy: 0, voice: 0.32 });
       } else {
-        st.voice = 0.22 + Math.sin(now * 2.2) * 0.08;
+        st.voice = 0.28 + Math.sin(now * 2.1) * 0.08;
       }
-      st.radarA += dt * (0.35 + st.think * 1.1);
-      const key: FinAgentStatus = st.assembling ? "assembling" : !st.processing ? "idle" : st.t < 0.34 ? "reading" : st.t < 0.66 ? "thinking" : "answering";
+      const key: FinAgentStatus = st.assembling ? "assembling" : st.processing ? "processing" : "idle";
       if (key !== lastStatus) { lastStatus = key; statusCb.current?.(key); }
       paint(now, prog);
       schedule();
@@ -579,7 +620,7 @@ export const FinAgentLogo = forwardRef<FinAgentLogoHandle, Props>(function FinAg
       ripples(now);
       shield(now);
       if (st.assembling) assembly(prog);
-      else { core(now); tokens(now); }
+      else core(now);
     }
 
     function schedule() {
@@ -590,17 +631,20 @@ export const FinAgentLogo = forwardRef<FinAgentLogoHandle, Props>(function FinAg
       st.assembling = false;
       st.processing = true;
       st.processStart = now;
-      st.answered = false;
+      // Cascata: ida, volta e ida de novo, proporcionais à duração da consulta
+      const f = analyzeDuration / 3.1;
+      burst(now, false); burst(now + 0.85 * f, true); burst(now + 1.55 * f, false);
+      st.ripples.push({ start: now, dur: Math.min(1.55, analyzeDuration * 0.6), max: full ? shieldR * 1.72 : shieldR * 1.05 });
       schedule();
     }
 
     function startAssembly(now = sec()) {
-      Object.assign(st, { assembling: true, assemblyStart: now, processing: false, t: -1, think: 0 });
-      st.ripples.push({ start: now, dur: 1.1, max: full ? shieldR * 1.35 : shieldR, kind: "boot" });
+      Object.assign(st, { assembling: true, assemblyStart: now, processing: false, energy: 0 });
+      st.ripples.push({ start: now, dur: 1.2, max: full ? shieldR * 1.4 : shieldR });
       schedule();
     }
 
-    const still = () => { st.t = -1; st.think = 0; st.voice = 0.4; paint(0.35); };
+    const still = () => { st.energy = 0; st.voice = 0.45; paint(0.35); };
 
     api.current = {
       analyze: () => { if (!calm()) startAnalyze(); },
@@ -615,8 +659,8 @@ export const FinAgentLogo = forwardRef<FinAgentLogoHandle, Props>(function FinAg
 
     still();
     let introDone = !intro;
-    const io = new IntersectionObserver(([e]) => {
-      visible = e.isIntersecting;
+    const io = new IntersectionObserver(([en]) => {
+      visible = en.isIntersecting;
       if (visible && !introDone) {
         introDone = true;
         if (!calm()) { st.pendingAnalyze = autoAnalyze; startAssembly(); }
@@ -632,12 +676,12 @@ export const FinAgentLogo = forwardRef<FinAgentLogoHandle, Props>(function FinAg
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
     mq.addEventListener("change", sync);
     document.addEventListener("visibilitychange", sync);
-    // Fontes carregam depois: redesenha o selo "AI" quando a fonte estiver pronta.
+    // A fonte da assinatura "FIN·AI" carrega depois: redesenha quando estiver pronta.
     let disposed = false;
     document.fonts?.ready.then(() => { if (!disposed && !running) still(); });
 
     const onClick = () => clickToAnalyze && !st.processing && api.current.analyze();
-    const onEnter = (e: PointerEvent) => hoverAnalyze && e.pointerType === "mouse" && !st.processing && !st.assembling && api.current.analyze();
+    const onEnter = (ev: PointerEvent) => hoverAnalyze && ev.pointerType === "mouse" && !st.processing && !st.assembling && api.current.analyze();
     canvas.addEventListener("click", onClick);
     canvas.addEventListener("pointerenter", onEnter);
 

@@ -118,7 +118,7 @@ function NeuralField({ total, phase }: { total: number; phase: "in" | "out" | "d
         const g = clamp01((t - 0.08 - (k % 9) * 0.02) / 0.25);
         if (g <= 0) return;
         const A = P(nodes[a]), B = P(nodes[b]);
-        ctx.strokeStyle = `rgba(129,140,248,${0.22 * g})`;
+        ctx.strokeStyle = `rgba(59,130,246,${0.28 * g})`;
         ctx.lineWidth = 1;
         ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(lerp(A.x, B.x, g), lerp(A.y, B.y, g)); ctx.stroke();
       });
@@ -126,7 +126,7 @@ function NeuralField({ total, phase }: { total: number; phase: "in" | "out" | "d
         const g = clamp01((t - n.born) / 0.15);
         if (g <= 0) return;
         const q = P(n);
-        ctx.fillStyle = `rgba(165,180,252,${0.8 * g})`;
+        ctx.fillStyle = `rgba(125,249,255,${0.8 * g})`;
         ctx.beginPath(); ctx.arc(q.x, q.y, 1.8 + (4 - n.ring) * 0.5, 0, Math.PI * 2); ctx.fill();
       });
       pulses.forEach((p) => {
@@ -145,7 +145,7 @@ function NeuralField({ total, phase }: { total: number; phase: "in" | "out" | "d
       if (collapse > 0) {
         const r = 30 + collapse * Math.max(W, H);
         const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
-        g.addColorStop(0, `rgba(167,139,250,${0.35 * (1 - collapse)})`); g.addColorStop(1, "rgba(103,232,249,0)");
+        g.addColorStop(0, `rgba(56,189,248,${0.35 * (1 - collapse)})`); g.addColorStop(1, "rgba(103,232,249,0)");
         ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
       }
       raf = requestAnimationFrame(frame);

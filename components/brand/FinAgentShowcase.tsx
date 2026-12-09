@@ -4,45 +4,41 @@ import { useRef, useState } from "react";
 import { FinAgentLogo, type FinAgentLogoHandle, type FinAgentStatus } from "./FinAgentLogo";
 
 const STATUS: Record<FinAgentStatus, string> = {
-  assembling: "Treinando rede neural • conectando sinapses...",
-  reading: "Lendo contexto • Selic, CDI, IPCA, B3...",
-  thinking: "FinAgent AI • Raciocinando sobre sua estratégia...",
-  answering: "Respondendo • recomendação pronta",
-  idle: "FinAgent pronto • Passe o mouse ou toque para consultar",
+  assembling: "Sintetizando matriz neural FinAgent AI...",
+  processing: "FinAgent AI • Sinapses azuis em processamento...",
+  idle: "FinAgent AI Online • Clique para ativar sinapses",
 };
 
 /**
- * Vitrine do logo do FinAgent AI: forma o núcleo a partir de uma rede neural ao aparecer e faz uma consulta sozinho
- * (lê sinais financeiros, raciocina e responde). Depois, a cada passada do mouse (ou toque),
- * alterna entre consultar e treinar a rede de novo.
+ * Vitrine holográfica do FinAgent AI: nome e selo no topo, status ao vivo, o logo no centro e os comandos embaixo.
+ * Ao aparecer, o núcleo se monta em cubinhos e ativa as sinapses sozinho. Clicar no logo ou em
+ * "Ativar Sinapses" dispara uma consulta; "Sintetizar Núcleo 3D" monta o núcleo de novo.
  */
-export function FinAgentShowcase({ size = 340 }: { size?: number }) {
+export function FinAgentShowcase({ size = 360 }: { size?: number }) {
   const logo = useRef<FinAgentLogoHandle>(null);
   const [status, setStatus] = useState<FinAgentStatus>("idle");
-  const introDone = useRef(false);
-  const busy = useRef(true);
-  const nextAssemble = useRef(false);
-  const play = () => {
-    if (busy.current) return;
-    if (nextAssemble.current) logo.current?.assemble();
-    else logo.current?.analyze();
-    nextAssemble.current = !nextAssemble.current;
-  };
-  const onStatus = (s: FinAgentStatus) => {
-    if (s !== "idle") introDone.current = true;
-    busy.current = s !== "idle" || !introDone.current;
-    setStatus(s);
-  };
   return (
     <div className="fa-show">
-      <div className="fa-show-name">FINAGENT <span>AI ADVISOR</span></div>
-      <div className={`logo-show-status fa-status is-${status}`} aria-live="polite">
-        <span className="logo-show-dot" aria-hidden />
-        {STATUS[status]}
+      <div className="fa-show-head">
+        <div className="fa-show-name">FINAGENT <span>AI ADVISOR</span></div>
+        <div className={`fa-glass fa-status is-${status}`} aria-live="polite">
+          <span className="fa-status-dot" aria-hidden />
+          {STATUS[status]}
+        </div>
       </div>
-      <div className="logo-show-hit" onPointerEnter={(e) => e.pointerType === "mouse" && play()} onClick={play}>
-        <FinAgentLogo ref={logo} size={size} variant="full" intro autoAnalyze onStatus={onStatus} className="logo-show-canvas"
-          label="Logo do FinAgent AI: escudo hexagonal com núcleo holográfico, visor e ondas de voz; ao passar o mouse, o agente lê dados financeiros, pensa e responde." />
+      <div className="fa-show-stage" onClick={() => logo.current?.analyze()}>
+        <FinAgentLogo ref={logo} size={size} variant="full" intro autoAnalyze onStatus={setStatus} className="fa-show-canvas"
+          label="Logo do FinAgent AI: escudo hexagonal com uma esfera de neurônios azuis e o visor FIN·AI com ondas de voz." />
+      </div>
+      <div className="fa-show-actions">
+        <button type="button" className="fa-glass fa-btn" onClick={() => logo.current?.analyze()}>
+          <svg viewBox="0 0 24 24" aria-hidden><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" /><path d="M19 10v2a7 7 0 0 1-14 0v-2" /><line x1="12" y1="19" x2="12" y2="22" /></svg>
+          Ativar Sinapses FinAgent
+        </button>
+        <button type="button" className="fa-glass fa-btn" onClick={() => logo.current?.assemble()}>
+          <svg viewBox="0 0 24 24" aria-hidden><polygon points="12 2 22 8.5 22 15.5 12 22 2 15.5 2 8.5 12 2" /><line x1="12" y1="22" x2="12" y2="15.5" /><polyline points="22 8.5 12 15.5 2 8.5" /></svg>
+          Sintetizar Núcleo 3D
+        </button>
       </div>
     </div>
   );

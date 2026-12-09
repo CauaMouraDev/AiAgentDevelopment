@@ -758,7 +758,7 @@ html[data-motion="off"] .lm-rows li::after { display: none; }
 .mx-logo { display: block; flex: none; }
 .widget-button .mx-logo { filter: drop-shadow(0 6px 18px rgba(34, 211, 238, 0.35)); }
 .fa-logo { display: block; flex: none; }
-.widget-button .fa-logo { filter: drop-shadow(0 6px 18px rgba(129, 140, 248, 0.45)); }
+.widget-button .fa-logo { filter: drop-shadow(0 6px 18px rgba(56, 189, 248, 0.45)); }
 .widget-title .fa-logo { display: inline-block; vertical-align: middle; }
 .agent-intro .fa-logo { animation: intro-coin 520ms var(--ease-out) both; }
 .agent-head .fa-logo { cursor: pointer; }
@@ -936,25 +936,35 @@ html[data-motion="off"] .goal-area, html[data-motion="off"] .goal-mark { opacity
 }
 html[data-motion="off"] .race-pos, html[data-motion="off"] .race-foot { opacity: 1; }
 
-/* Vitrine do logo do FinAgent AI */
-.fa-show { display: grid; justify-items: center; gap: 10px; margin: 0 auto 18px; }
-.fa-show .logo-show-canvas { max-width: 100%; }
-.fa-show-name { display: inline-flex; align-items: center; gap: 10px; font: 700 1.05rem var(--font-display); letter-spacing: 0.24em;
-  background: linear-gradient(90deg, #a5b4fc, #a5f3fc, #c4b5fd); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.fa-show-name span { font: 700 0.65rem var(--font-mono); letter-spacing: 0.08em; padding: 2px 8px; border-radius: 6px; color: #c7d2fe;
-  -webkit-text-fill-color: #c7d2fe; background: rgba(99, 102, 241, 0.2); border: 1px solid rgba(129, 140, 248, 0.35); }
-.fa-status { border-color: rgba(99, 102, 241, 0.35); color: #c7d2fe; text-align: center; }
-.fa-status.is-assembling .logo-show-dot { background: #818cf8; box-shadow: 0 0 12px #818cf8; }
-.fa-status.is-assembling { border-color: rgba(129, 140, 248, 0.45); }
-.fa-status.is-reading { border-color: rgba(34, 211, 238, 0.55); }
-.fa-status.is-reading .logo-show-dot { background: #22d3ee; box-shadow: 0 0 14px #22d3ee; }
-.fa-status.is-thinking { border-color: rgba(192, 132, 252, 0.6); }
-.fa-status.is-thinking .logo-show-dot { background: #c084fc; box-shadow: 0 0 14px #c084fc; animation: fa-think 0.9s ease-in-out infinite; }
-.fa-status.is-answering { border-color: rgba(103, 232, 249, 0.6); }
-.fa-status.is-answering .logo-show-dot { background: #67e8f9; box-shadow: 0 0 14px #67e8f9; }
-@keyframes fa-think { 50% { transform: scale(0.55); opacity: 0.6; } }
-@media (prefers-reduced-motion: reduce) { .fa-status.is-thinking .logo-show-dot { animation: none; } }
-html[data-motion="off"] .fa-status.is-thinking .logo-show-dot { animation: none; }
+/* Vitrine holográfica do FinAgent AI (paleta safira/ciano; Space Grotesk, JetBrains Mono e Inter) */
+.fa-show { --fa-sky: #38bdf8; --fa-cyan: #22d3ee; position: relative; display: grid; justify-items: center; gap: 4px; margin: 0 0 18px;
+  padding: 20px 12px 18px; border-radius: 16px; overflow: hidden; font-family: "Inter", var(--font-body); color: #e2e8f0;
+  background: radial-gradient(circle at 50% 52%, #0c1d42 0%, #050c1f 55%, #020409 100%); border: 1px solid rgba(56, 189, 248, 0.22); }
+.fa-show-head { display: grid; justify-items: center; gap: 10px; position: relative; z-index: 1; }
+.fa-show-name { display: inline-flex; align-items: center; gap: 10px; font: 700 1.15rem "Space Grotesk", var(--font-display); letter-spacing: 0.24em;
+  background: linear-gradient(90deg, #7dd3fc, #a5f3fc, #93c5fd); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.fa-show-name span { font: 700 0.65rem "JetBrains Mono", var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; padding: 2px 8px; border-radius: 6px;
+  color: #7dd3fc; -webkit-text-fill-color: #7dd3fc; background: rgba(14, 165, 233, 0.2); border: 1px solid rgba(56, 189, 248, 0.35); }
+.fa-glass { background: rgba(8, 15, 32, 0.76); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); border: 1px solid rgba(56, 189, 248, 0.32);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.08); border-radius: 999px; }
+.fa-status { display: inline-flex; align-items: center; gap: 10px; padding: 6px 16px; font-size: 0.82rem; font-weight: 500; letter-spacing: 0.02em; color: #bae6fd;
+  text-align: center; border-color: rgba(59, 130, 246, 0.35); transition: border-color 0.3s; }
+.fa-status-dot { width: 10px; height: 10px; flex: none; border-radius: 50%; background: var(--fa-sky); box-shadow: 0 0 12px var(--fa-sky); transition: background 0.3s, box-shadow 0.3s; }
+.fa-status.is-assembling { border-color: rgba(56, 189, 248, 0.42); }
+.fa-status.is-processing { border-color: rgba(34, 211, 238, 0.62); }
+.fa-status.is-processing .fa-status-dot { background: var(--fa-cyan); box-shadow: 0 0 15px var(--fa-cyan); }
+.fa-show-stage { display: grid; max-width: 100%; cursor: pointer; margin: -6px 0; }
+.fa-show-canvas { max-width: 100%; height: auto !important; aspect-ratio: 1; }
+.fa-show-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; position: relative; z-index: 1; }
+.fa-btn { display: inline-flex; align-items: center; gap: 9px; padding: 10px 18px; font: 600 0.82rem "Inter", var(--font-body); color: #e0f2fe; cursor: pointer;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease, border-color 0.25s ease; }
+.fa-btn svg { width: 16px; height: 16px; fill: none; stroke: var(--fa-cyan); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.fa-btn + .fa-btn svg { stroke: var(--fa-sky); }
+.fa-btn:hover { transform: translateY(-2px); border-color: rgba(56, 189, 248, 0.75); box-shadow: 0 0 24px rgba(56, 189, 248, 0.35); }
+.fa-btn:active { transform: scale(0.96); }
+.fa-btn:focus-visible { outline: 2px solid var(--fa-sky); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .fa-btn { transition: none; } .fa-btn:hover { transform: none; } }
+html[data-motion="off"] .fa-btn:hover { transform: none; }
 
 /* Abertura do FinAgent com tema de IA: rede neural, nome decodificado, log em tokens e saída em íris */
 @property --iris { syntax: "<length>"; inherits: false; initial-value: 0px; }
@@ -962,12 +972,12 @@ html[data-motion="off"] .fa-status.is-thinking .logo-show-dot { animation: none;
 .ai-intro::before { mask-image: radial-gradient(circle at 50% 42%, #000 10%, transparent 75%); }
 .ai-field { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .ai-intro > :not(.ai-field) { position: relative; }
-.ai-intro .agent-intro-title { min-height: 1.4em; white-space: pre; font-variant-ligatures: none;
-  background: linear-gradient(100deg, #e0e7ff, #a5b4fc 35%, #67e8f9 65%, #e0e7ff); -webkit-background-clip: text; background-clip: text; animation: none; }
-.ai-log { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; min-height: 4.6em; font: 0.78rem var(--font-mono); color: #a5b4fc; text-align: left; }
+.ai-intro .agent-intro-title { font-family: "Space Grotesk", var(--font-display); font-weight: 700; letter-spacing: 0.14em; min-height: 1.4em; white-space: pre; font-variant-ligatures: none;
+  background: linear-gradient(100deg, #e0f2fe, #7dd3fc 35%, #67e8f9 65%, #e0f2fe); -webkit-background-clip: text; background-clip: text; animation: none; }
+.ai-log { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; min-height: 4.6em; font: 0.78rem "JetBrains Mono", var(--font-mono); color: #7dd3fc; text-align: left; }
 .ai-intro.is-short .ai-log { min-height: 1.5em; }
 .ai-log li { white-space: nowrap; }
-.ai-log li.is-done { color: #c7d2fe; }
+.ai-log li.is-done { color: #bae6fd; }
 .ai-log li.is-done:last-child { color: #67e8f9; }
 .ai-log-p { color: #67e8f9; }
 .ai-caret { display: inline-block; width: 7px; height: 1em; margin-left: 2px; vertical-align: -2px; background: #67e8f9; animation: caret 0.7s steps(1) infinite; }
