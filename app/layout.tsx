@@ -18,6 +18,7 @@ import { TickerTape } from "@/components/brand/TickerTape";
 import { TechMotion } from "@/components/brand/TechMotion";
 import { LiveRefresh } from "@/components/brand/LiveRefresh";
 import { CookieNotice } from "@/components/CookieNotice";
+import { Ambient } from "@/components/brand/Ambient";
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
@@ -47,6 +48,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <LiveRefresh />
         <TechMotion />
         <CookieNotice />
+        <Ambient />
       </body>
     </html>
   );

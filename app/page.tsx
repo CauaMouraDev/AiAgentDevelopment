@@ -11,6 +11,7 @@ import { HeroPlot } from "@/components/brand/HeroPlot";
 import { MarketMap } from "@/components/MarketMap";
 import { MarketPulse } from "@/components/pulse/MarketPulse";
 import { LogoShowcase } from "@/components/brand/LogoShowcase";
+import { Lab } from "@/components/lab/Lab";
 
 export const revalidate = 60;
 
@@ -111,6 +112,19 @@ export default async function Home() {
             <span className="dim mono">relógio das bolsas · juros · curva</span>
           </div>
           <MarketPulse />
+        </div>
+      </section>
+
+      <section className="section-tight">
+        <div className="container">
+          <div className="section-row">
+            <div>
+              <span className="eyebrow">Laboratório</span>
+              <h2>Teste, digite, simule</h2>
+            </div>
+            <span className="dim mono">terminal com dados reais · metas</span>
+          </div>
+          <Lab />
         </div>
       </section>
 
