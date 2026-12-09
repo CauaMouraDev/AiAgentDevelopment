@@ -5,10 +5,10 @@ import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 /**
  * Logo holográfico do FinAgent AI (paleta azul-safira → azul-elétrico / ciano).
  * Escudo hexagonal com abertura circular, trilhas de circuito e arcos de radar; no centro, uma esfera 3D
- * com uma constelação de neurônios azuis reluzentes e o visor cognitivo (íris, espectro de voz de 11 bandas,
- * centelha de IA e a assinatura "FIN·AI").
+ * em que o visor cognitivo (íris, espectro de voz de 11 bandas, centelha de IA e "FIN·AI") é o núcleo de um átomo
+ * e neurônios azuis reluzentes orbitam ao redor dele como elétrons, em três órbitas inclinadas.
  * - Síntese: o núcleo circular se monta a partir de cubinhos 3D.
- * - Consulta: sem girar nada; os neurônios aceleram e brilham, pulsos elétricos atravessam a rede neural
+ * - Nada gira: só os neurônios percorrem as órbitas. Na consulta, eles aceleram e brilham, pulsos elétricos atravessam a rede neural
  *   em cascata (ida, volta e ida) e o espectro de voz "fala".
  *
  * - variant "full": com aura, partículas, rede neural de 4 camadas, grade hexagonal e astrolábio (vitrines).
@@ -105,22 +105,17 @@ function buildNetwork() {
   return { nodes, edges };
 }
 
-/** Constelação de neurônios dentro do núcleo: anéis girando em sentidos alternados, ligados entre vizinhos. */
-type CNeuron = { base: number; rf: number; size: number; speed: number; phase: number };
-function buildConstellation(simple: boolean) {
-  const cfg = simple
-    ? [{ n: 8, rf: 0.82, size: 3.2, speed: 0.24 }, { n: 6, rf: 0.64, size: 2.8, speed: -0.32 }]
-    : [{ n: 14, rf: 0.84, size: 3.2, speed: 0.24 }, { n: 12, rf: 0.68, size: 2.8, speed: -0.32 }, { n: 8, rf: 0.56, size: 2.4, speed: 0.42 }];
-  const neurons: CNeuron[] = [];
-  cfg.forEach((c, r) => { for (let i = 0; i < c.n; i++) neurons.push({ base: (i / c.n) * Math.PI * 2 + r * 0.35, rf: c.rf, size: c.size, speed: c.speed, phase: i * 0.73 + r * 1.4 }); });
-  const links: Array<{ a: number; b: number; phase: number }> = [];
-  for (let i = 0; i < neurons.length; i++)
-    for (let j = i + 1; j < neurons.length; j++) {
-      const A = neurons[i], B = neurons[j];
-      const d = Math.hypot(Math.cos(A.base) * A.rf - Math.cos(B.base) * B.rf, Math.sin(A.base) * A.rf - Math.sin(B.base) * B.rf);
-      if (d < (simple ? 0.6 : 0.44)) links.push({ a: i, b: j, phase: (i + j) * 0.41 });
-    }
-  return { neurons, links };
+/**
+ * Modelo atômico: o visor é o núcleo e os neurônios orbitam em elipses inclinadas e fixas,
+ * como elétrons ao redor de um átomo. Nada gira: só os neurônios percorrem as órbitas.
+ */
+type Electron = { orbit: number; phase: number; speed: number };
+function buildAtom(simple: boolean) {
+  const tilts = [Math.PI / 6, Math.PI / 2, (5 * Math.PI) / 6];
+  const per = simple ? 1 : 2;
+  const electrons: Electron[] = [];
+  tilts.forEach((_, o) => { for (let i = 0; i < per; i++) electrons.push({ orbit: o, phase: (i / per) * Math.PI * 2 + o * 2.1, speed: 1.05 + o * 0.18 }); });
+  return { tilts, electrons };
 }
 
 const calm = () =>
@@ -157,7 +152,7 @@ export const FinAgentLogo = forwardRef<FinAgentLogoHandle, Props>(function FinAg
     const small = coreR < 40; // núcleo pequeno: menos neurônios e sem anéis finos
     const voxels = buildVoxels(full ? 12 : tiny ? 6 : 8);
     const net = full ? buildNetwork() : null;
-    const cons = tiny ? null : buildConstellation(small);
+    const atom = tiny ? null : buildAtom(small);
     const streams = full
       ? Array.from({ length: 36 }, (_, i) => ({ angle: (i / 36) * Math.PI * 2, dist: 1.08 + (i % 5) * 0.13, len: (10 + (i % 4) * 9) * k, speed: (i % 2 ? -1 : 1) * (0.14 + (i % 4) * 0.05), phase: i * 0.9 }))
       : [];
@@ -229,9 +224,8 @@ export const FinAgentLogo = forwardRef<FinAgentLogoHandle, Props>(function FinAg
       c.strokeStyle = rgba(p.primary, 0.12 + e * 0.08);
       c.lineWidth = 1;
       for (let r = 1; r <= 3; r++) {
-        c.save(); c.rotate(now * 0.045 * (r % 2 === 0 ? -1 : 1)); hexPath(R * (0.98 + r * 0.23)); c.stroke(); c.restore();
+        hexPath(R * (0.98 + r * 0.23)); c.stroke();
       }
-      c.rotate(-now * 0.06);
       const ar = R * 1.13;
       for (let i = 0; i < 60; i++) {
         const a = (i * Math.PI) / 30, major = i % 5 === 0, len = (major ? 7 : 3.5) * Math.max(0.6, k);
@@ -241,10 +235,11 @@ export const FinAgentLogo = forwardRef<FinAgentLogoHandle, Props>(function FinAg
       }
       c.restore();
 
-      // Fluxos de dados orbitais
+      // Fluxos de dados
       for (const s of streams) {
-        const a = s.angle + now * s.speed * (1 + e * 1.7);
-        const r1 = R * s.dist + Math.sin(now * 2.2 + s.phase) * 5 * k, r2 = r1 + s.len;
+        // Fluxo radial (de dentro para fora), sem girar em volta do logo
+        const a = s.angle;
+        const r1 = R * s.dist + Math.sin(now * (2.2 + e * 2) + s.phase) * (5 + e * 6) * k, r2 = r1 + s.len;
         c.strokeStyle = rgba(p.accent, 0.16 + 0.26 * Math.sin(now * 3 + s.phase));
         c.lineWidth = 1.3;
         c.beginPath(); c.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); c.lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2); c.stroke();
@@ -255,11 +250,10 @@ export const FinAgentLogo = forwardRef<FinAgentLogoHandle, Props>(function FinAg
       if (!net) return;
       const e = st.energy, R = shieldR;
       const act = st.processing ? 0.94 : 0.3;
-      const rot = now * (0.08 + e * 0.34);
       const pts = net.nodes.map((n) => {
         const dir = n.layer % 2 ? -1 : 1;
         const breath = 1 + Math.sin(now * 2.5 + n.phase) * (0.022 + e * 0.032);
-        const a = n.angle + rot * dir * (0.55 + n.layer * 0.22);
+        const a = n.angle + Math.sin(now * 0.6 + n.layer) * 0.02 * dir;
         return { x: cx + Math.cos(a) * R * n.rf * breath, y: cy + Math.sin(a) * R * n.rf * breath, size: Math.max(1, n.size * k * 1.2) * (1 + e * 0.28), phase: n.phase };
       });
       for (const ed of net.edges) {
@@ -337,10 +331,9 @@ export const FinAgentLogo = forwardRef<FinAgentLogoHandle, Props>(function FinAg
       c.lineWidth = Math.max(1, R * 0.02);
       c.stroke();
 
-      // Arcos de radar ao redor da abertura
+      // Arcos de radar fixos ao redor da abertura, que só pulsam de brilho
       c.save();
-      c.rotate(now * (0.35 + e * 1.1));
-      c.strokeStyle = rgba(p.bright, 0.55);
+      c.strokeStyle = rgba(p.bright, 0.4 + 0.2 * Math.sin(now * 2.4) + e * 0.3);
       c.lineWidth = Math.max(1, R * 0.015);
       for (let i = 0; i < 3; i++) {
         const a0 = (i * Math.PI * 2) / 3;
@@ -393,36 +386,44 @@ export const FinAgentLogo = forwardRef<FinAgentLogoHandle, Props>(function FinAg
       }
     }
 
-    function constellation(R: number, p: Pal, now: number) {
-      if (!cons) return;
-      const e = st.energy, ks = Math.max(0.45, R / 108);
-      const speed = 1 + e * 2.2;
-      const pts = cons.neurons.map((n) => {
-        const a = n.base + now * n.speed * speed;
-        const r = R * n.rf * (1 + Math.sin(now * 3.2 + n.phase) * (0.03 + e * 0.035));
-        return { x: Math.cos(a) * r, y: Math.sin(a) * r, size: n.size * ks * (1 + e * 0.35), phase: n.phase };
-      });
-      for (const l of cons.links) {
-        const A = pts[l.a], B = pts[l.b];
-        const pl = 0.5 + 0.5 * Math.sin(now * 4.2 + l.phase);
-        c.strokeStyle = rgba(p.accent, 0.22 + pl * 0.34 + e * 0.28);
-        c.lineWidth = (0.9 + e * 0.85) * Math.min(1, ks * 1.3);
-        c.beginPath(); c.moveTo(A.x, A.y); c.lineTo(B.x, B.y); c.stroke();
-        if (!small && (pl > 0.72 || e > 0.25)) {
-          const f = (now * (0.9 + e * 1.4) + l.phase) % 1;
-          c.fillStyle = "#ffffff";
-          c.beginPath(); c.arc(lerp(A.x, B.x, f), lerp(A.y, B.y, f), (1.35 + e * 0.6) * ks, 0, Math.PI * 2); c.fill();
-        }
+    /** Órbitas e elétrons; "back" desenha a metade de trás (atrás do visor), "front" a da frente. */
+    function electrons(R: number, p: Pal, now: number, layer: "back" | "front") {
+      if (!atom) return;
+      const e = st.energy;
+      const A = R * 0.9, B = R * 0.32;
+      const pos = (tilt: number, th: number) => {
+        const x = Math.cos(th) * A, y = Math.sin(th) * B;
+        return { x: x * Math.cos(tilt) - y * Math.sin(tilt), y: x * Math.sin(tilt) + y * Math.cos(tilt), z: Math.sin(th) };
+      };
+      if (layer === "back") {
+        // Trajetórias fixas das órbitas
+        c.save();
+        c.strokeStyle = rgba(p.accent, 0.22 + e * 0.3);
+        c.lineWidth = Math.max(0.7, (small ? 0.8 : 1.1) * Math.min(1, R / 60));
+        for (const t of atom.tilts) { c.beginPath(); c.ellipse(0, 0, A, B, t, 0, Math.PI * 2); c.stroke(); }
+        c.restore();
       }
-      for (const n of pts) {
-        const gp = 0.55 + 0.45 * Math.sin(now * 4.5 + n.phase);
-        const gr = n.size * (2.6 + gp * 1.3 + e * 1.1);
-        const h = c.createRadialGradient(n.x, n.y, 0, n.x, n.y, gr);
+      for (const el of atom.electrons) {
+        const tilt = atom.tilts[el.orbit];
+        const th = el.phase + now * el.speed * (1 + e * 2.2);
+        const head = pos(tilt, th);
+        if ((head.z < 0) !== (layer === "back")) continue;
+        const depth = 0.75 + 0.25 * (head.z + 1) / 2; // um pouco menor quando passa por trás
+        const sz = Math.max(1.1, R * 0.058) * (1 + e * 0.35) * depth;
+        // Rastro luminoso ao longo da órbita
+        const trail = small ? 4 : 7;
+        for (let i = trail; i >= 1; i--) {
+          const q = pos(tilt, th - i * (0.09 + e * 0.05));
+          c.fillStyle = rgba(p.bright, (1 - i / (trail + 1)) * (0.6 + e * 0.3));
+          c.beginPath(); c.arc(q.x, q.y, Math.max(0.5, sz * 0.7 * (1 - i / (trail + 2))), 0, Math.PI * 2); c.fill();
+        }
+        const gr = sz * (2.6 + e * 1.4 + Math.sin(now * 4.5 + el.phase) * 0.4);
+        const h = c.createRadialGradient(head.x, head.y, 0, head.x, head.y, gr);
         h.addColorStop(0, rgba(p.bright, 0.95)); h.addColorStop(0.4, rgba(p.accent, 0.58)); h.addColorStop(1, rgba(p.primary, 0));
         c.fillStyle = h;
-        c.beginPath(); c.arc(n.x, n.y, gr, 0, Math.PI * 2); c.fill();
+        c.beginPath(); c.arc(head.x, head.y, gr, 0, Math.PI * 2); c.fill();
         c.fillStyle = "#ffffff";
-        c.beginPath(); c.arc(n.x, n.y, Math.max(0.6, n.size * 0.62), 0, Math.PI * 2); c.fill();
+        c.beginPath(); c.arc(head.x, head.y, Math.max(0.7, sz * 0.62), 0, Math.PI * 2); c.fill();
       }
     }
 
@@ -430,17 +431,15 @@ export const FinAgentLogo = forwardRef<FinAgentLogoHandle, Props>(function FinAg
       const e = st.energy, vr = R * 0.51;
 
       if (!tiny) {
-        // Anéis de varredura da íris, em sentidos opostos
+        // Anéis da íris, fixos; só respiram de brilho
         c.save();
-        c.rotate(now * (0.7 + e * 2.2));
-        c.strokeStyle = rgba(p.accent, 0.84); c.lineWidth = Math.max(1, R * 0.02);
+        c.strokeStyle = rgba(p.accent, 0.6 + 0.2 * Math.sin(now * 3) + e * 0.2); c.lineWidth = Math.max(1, R * 0.02);
         c.setLineDash([vr * 0.42, vr * 0.22]);
         c.beginPath(); c.arc(0, 0, vr * 1.15, 0, Math.PI * 2); c.stroke();
         c.restore();
         if (!small) {
           c.save();
-          c.rotate(-now * (0.45 + e * 1.5));
-          c.strokeStyle = rgba(p.bright, 0.5); c.lineWidth = Math.max(0.8, R * 0.012);
+          c.strokeStyle = rgba(p.bright, 0.35 + 0.15 * Math.sin(now * 3 + 1.5)); c.lineWidth = Math.max(0.8, R * 0.012);
           c.setLineDash([vr * 0.14, vr * 0.18]);
           c.beginPath(); c.arc(0, 0, vr * 1.07, 0, Math.PI * 2); c.stroke();
           c.restore();
@@ -563,8 +562,9 @@ export const FinAgentLogo = forwardRef<FinAgentLogoHandle, Props>(function FinAg
       c.beginPath(); c.arc(0, 0, sr, 0, Math.PI * 2);
       c.strokeStyle = rgba(p.bright, 0.58 + e * 0.22); c.lineWidth = Math.max(1, R * 0.018); c.stroke();
 
-      constellation(R, p, now);
+      electrons(R, p, now, "back");
       visor(R, p, now);
+      electrons(R, p, now, "front");
       c.restore();
     }
 
