@@ -7,7 +7,8 @@ import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
  * holográfico com visor, equalizador de voz, centelha de IA e a sigla "AI".
  * Ao "consultar", o núcleo gira em 3D (duas voltas), o escudo balança, tudo fica verde-esmeralda,
  * as ondas de voz se agitam e um gráfico de alta sobe por trás do visor.
- * Na primeira vez que aparece, o núcleo pode se sintetizar em cubinhos (voxels) hexagonais.
+ * Na primeira vez que aparece, o núcleo nasce de uma rede neural: os neurônios chegam, as sinapses se ligam,
+ * um sinal atravessa as camadas e a rede se condensa no hexágono.
  *
  * - variant "full": com aura, grade hexagonal de telemetria e feixes de dados (vitrines grandes).
  * - variant "mark": versão enxuta para botões, títulos e cabeçalhos.
@@ -35,7 +36,6 @@ type Props = {
 };
 
 type RGB = [number, number, number];
-type Voxel = { nx: number; ny: number; sizeFactor: number; delay: number; startOx: number; startOy: number; startScale: number; shade: number };
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -64,28 +64,31 @@ const SERIES: Array<[number, number]> = [
   [-0.32, 0.41], [-0.35, 0.35], [-0.48, 0.79], [-0.56, 0.85], [-0.52, 0.46], [-0.6, 0.88], [-0.68, 0.96],
 ];
 
-function insideHex(nx: number, ny: number, r: number) {
-  const ax = Math.abs(nx), ay = Math.abs(ny);
-  if (ax > r * 0.866 || ay > r) return false;
-  return ax * 0.866025 + ay * 0.5 <= r * 0.866025;
-}
+/** Rede neural que forma o núcleo: camadas de neurônios, sinapses e uma passagem de sinal (forward pass). */
+type Neuron = { x: number; y: number; layer: number; sx: number; sy: number; delay: number };
+type Synapse = { a: number; b: number; layer: number; jitter: number };
 
-function buildVoxels(steps: number): Voxel[] {
-  const out: Voxel[] = [];
-  const step = 2 / steps;
-  for (let gy = -steps / 2; gy <= steps / 2; gy++) {
-    for (let gx = -steps / 2; gx <= steps / 2; gx++) {
-      const nx = gx * step, ny = gy * step;
-      if (!insideHex(nx, ny, 0.96)) continue;
-      const dist = Math.hypot(nx, ny);
-      const hash = Math.abs((Math.sin(gx * 17.13 + gy * 91.7) * 43758.5453) % 1);
-      const delay = clamp((1 - (ny + 1) * 0.5) * 0.44 + dist * 0.22 + hash * 0.18, 0, 0.62);
-      const angle = Math.atan2(ny, nx) + (hash - 0.5) * 1.3;
-      const sd = 1.6 + hash * 2.1;
-      out.push({ nx, ny, sizeFactor: step * 0.46, delay, startOx: Math.cos(angle) * sd, startOy: Math.sin(angle) * sd - 0.45, startScale: 0.16 + hash * 0.34, shade: 0.78 + hash * 0.32 });
+function buildNetwork(layers: number[]): { nodes: Neuron[]; edges: Synapse[] } {
+  const nodes: Neuron[] = [];
+  const idx: number[][] = [];
+  const L = layers.length;
+  layers.forEach((n, l) => {
+    idx.push([]);
+    const x = lerp(-0.8, 0.8, l / (L - 1));
+    const span = Math.min(0.72, 0.2 * (n - 1));
+    for (let j = 0; j < n; j++) {
+      const y = n === 1 ? 0 : lerp(-span, span, j / (n - 1));
+      const h = Math.abs((Math.sin(l * 37.7 + j * 11.3) * 43758.5453) % 1);
+      const ang = Math.atan2(y, x || 0.001) + (h - 0.5) * 1.6;
+      const d = 1.7 + h * 1.1;
+      idx[l].push(nodes.length);
+      nodes.push({ x, y, layer: l, sx: Math.cos(ang) * d, sy: Math.sin(ang) * d, delay: l * 0.07 + j * 0.018 });
     }
-  }
-  return out.sort((a, b) => a.ny + a.nx * 0.2 - (b.ny + b.nx * 0.2));
+  });
+  const edges: Synapse[] = [];
+  for (let l = 0; l < L - 1; l++)
+    for (const a of idx[l]) for (const b of idx[l + 1]) edges.push({ a, b, layer: l, jitter: Math.abs((Math.sin(a * 12.9 + b * 78.2) * 43758.5) % 1) });
+  return { nodes, edges };
 }
 
 const calm = () =>
@@ -117,7 +120,7 @@ export const FinAgentLogo = forwardRef<FinAgentLogoHandle, Props>(function FinAg
     const shieldR = full ? size * 0.28 : size * 0.47;
     const coreR = shieldR * 0.58;
     const tiny = size < 40; // em 24-32 px, só o essencial
-    const voxels = buildVoxels(full ? 13 : size >= 48 ? 9 : 7);
+    const net = buildNetwork(full ? [3, 5, 4, 5, 3] : tiny ? [2, 3, 2] : [3, 4, 3]);
     const streams = full
       ? Array.from({ length: 28 }, (_, i) => ({ angle: (i / 28) * Math.PI * 2, dist: 1.15 + (i % 5) * 0.11, len: shieldR * (0.05 + (i % 4) * 0.03), speed: 0.25 + (i % 6) * 0.08, phase: i * 0.95 }))
       : [];
@@ -245,50 +248,79 @@ export const FinAgentLogo = forwardRef<FinAgentLogoHandle, Props>(function FinAg
       c.restore();
     }
 
-    function voxelCube(x: number, y: number, s: number, alpha: number, shade: number, p: Pal) {
-      const h = s * 0.58, d = s * 0.68;
-      c.save();
-      c.translate(x, y);
-      c.globalAlpha = clamp(alpha, 0, 1);
-      c.beginPath(); c.moveTo(0, -h); c.lineTo(s, 0); c.lineTo(0, h); c.lineTo(-s, 0); c.closePath();
-      c.fillStyle = rgba(p.bright, 0.75 * shade); c.fill();
-      c.beginPath(); c.moveTo(-s, 0); c.lineTo(0, h); c.lineTo(0, h + d); c.lineTo(-s, d); c.closePath();
-      c.fillStyle = rgba(p.primary, 0.62 * shade); c.fill();
-      c.beginPath(); c.moveTo(s, 0); c.lineTo(0, h); c.lineTo(0, h + d); c.lineTo(s, d); c.closePath();
-      c.fillStyle = rgba(p.deep, 0.88 * shade); c.fill();
-      if (s > 2.5) {
-        c.strokeStyle = rgba(p.bright, 0.58); c.lineWidth = 0.85;
-        c.beginPath(); c.moveTo(0, -h); c.lineTo(s, 0); c.lineTo(0, h); c.lineTo(-s, 0); c.closePath(); c.stroke();
-      }
-      c.restore();
-    }
-
     function assembly(progress: number) {
       const R = coreR, p = palette(0);
-      const aura = c.createRadialGradient(cx, cy, R * 0.1, cx, cy, R * 1.2);
-      aura.addColorStop(0, rgba(p.primary, 0.28 * progress));
+      const L = net.nodes[net.nodes.length - 1].layer;
+      const fade = progress > 0.82 ? 1 - (progress - 0.82) / 0.18 : 1;
+      const pos = net.nodes.map((n) => {
+        const lt = clamp((progress - n.delay) / 0.3, 0, 1);
+        const e = easeOutBack(lt);
+        // No fim, a rede se condensa em direção ao centro do hexágono
+        const k = progress > 0.82 ? lerp(1, 0.55, easeInOutCubic((progress - 0.82) / 0.18)) : 1;
+        return { x: cx + lerp(n.sx, n.x, e) * R * k, y: cy + lerp(n.sy, n.y, e) * R * k, a: clamp(lt * 1.5, 0, 1) };
+      });
+
+      const aura = c.createRadialGradient(cx, cy, R * 0.1, cx, cy, R * 1.25);
+      aura.addColorStop(0, rgba(p.primary, 0.3 * progress));
       aura.addColorStop(1, "rgba(0,0,0,0)");
       c.fillStyle = aura;
-      c.beginPath(); c.arc(cx, cy, R * 1.2, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.arc(cx, cy, R * 1.25, 0, Math.PI * 2); c.fill();
 
-      for (const v of voxels) {
-        const lt = clamp((progress - v.delay) / (1 - v.delay), 0, 1);
-        if (lt <= 0) continue;
-        const e = easeOutBack(lt);
-        voxelCube(cx + lerp(v.startOx, v.nx, e) * R, cy + lerp(v.startOy, v.ny, e) * R, R * v.sizeFactor * lerp(v.startScale, 1, easeOutCubic(lt)) * 1.12, clamp(lt * 1.4, 0, 0.96), v.shade, p);
+      // Sinapses: cada camada se liga à seguinte, da esquerda para a direita
+      c.lineCap = "round";
+      for (const ed of net.edges) {
+        const t = clamp((progress - 0.22 - ed.layer * 0.07 - ed.jitter * 0.05) / 0.18, 0, 1);
+        if (t <= 0) continue;
+        const A = pos[ed.a], B = pos[ed.b];
+        c.strokeStyle = rgba(p.bright, 0.28 * Math.min(A.a, B.a) * fade);
+        c.lineWidth = full ? 1 : 0.7;
+        c.beginPath(); c.moveTo(A.x, A.y); c.lineTo(lerp(A.x, B.x, t), lerp(A.y, B.y, t)); c.stroke();
       }
-      if (progress < 0.96) {
-        const sy = lerp(R * 1.1, -R * 1.1, easeInOutCubic(progress));
+
+      // Passagem de sinal: pulsos atravessam as camadas e acendem os neurônios
+      const pass = (progress - 0.48) / 0.34; // 0 → 1
+      const active = new Set<number>();
+      if (pass > 0 && pass < 1.15) {
+        for (const ed of net.edges) {
+          const f = pass * L - ed.layer - ed.jitter * 0.25;
+          if (f < 0 || f > 1) { if (f > 1) active.add(ed.b); continue; }
+          const A = pos[ed.a], B = pos[ed.b];
+          const x = lerp(A.x, B.x, f), y = lerp(A.y, B.y, f);
+          c.save();
+          c.shadowColor = "#a5f3fc"; c.shadowBlur = full ? 8 : 4;
+          c.fillStyle = rgba(p.bright, 0.95 * fade);
+          c.beginPath(); c.arc(x, y, Math.max(0.8, R * (full ? 0.028 : 0.04)), 0, Math.PI * 2); c.fill();
+          c.restore();
+          active.add(ed.a);
+        }
+      }
+
+      // Neurônios
+      net.nodes.forEach((n, i) => {
+        const q = pos[i];
+        if (q.a <= 0) return;
+        const on = active.has(i);
+        const r = Math.max(1, R * (full ? 0.038 : 0.06)) * (on ? 1.35 : 1);
         c.save();
-        c.shadowColor = "#818cf8"; c.shadowBlur = full ? 16 : 6;
-        c.strokeStyle = "rgba(165,243,252,0.95)"; c.lineWidth = full ? 2.2 : 1.2;
-        c.beginPath(); c.moveTo(cx - R * 0.85, cy + sy); c.lineTo(cx + R * 0.85, cy + sy); c.stroke();
+        c.globalAlpha = q.a * fade;
+        c.shadowColor = on ? "#ffffff" : rgba(p.primary, 0.9); c.shadowBlur = on ? 12 : 6;
+        c.fillStyle = on ? "#ffffff" : rgba(p.accent, 0.95);
+        c.beginPath(); c.arc(q.x, q.y, r, 0, Math.PI * 2); c.fill();
+        if (full) { c.strokeStyle = rgba(p.bright, 0.7); c.lineWidth = 1; c.beginPath(); c.arc(q.x, q.y, r * 1.7, 0, Math.PI * 2); c.stroke(); }
         c.restore();
-      }
-      if (progress > 0.55) {
-        c.strokeStyle = rgba(p.bright, ((progress - 0.55) / 0.45) * 0.8);
-        c.lineWidth = Math.max(1, R * 0.024);
-        hexPath(cx, cy, R * 0.96); c.stroke();
+      });
+
+      // O hexágono do núcleo se desenha em volta da rede
+      if (progress > 0.6) {
+        const t = easeOutCubic((progress - 0.6) / 0.4);
+        hexPath(cx, cy, R * 0.96);
+        c.save();
+        c.setLineDash([R * 6 * t, R * 6]);
+        c.strokeStyle = rgba(p.bright, 0.9);
+        c.lineWidth = Math.max(1, R * 0.028);
+        c.shadowColor = rgba(p.bright, 0.8); c.shadowBlur = full ? 12 : 4;
+        c.stroke();
+        c.restore();
       }
     }
 

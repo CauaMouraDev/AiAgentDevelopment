@@ -4,15 +4,15 @@ import { useRef, useState } from "react";
 import { FinAgentLogo, type FinAgentLogoHandle, type FinAgentStatus } from "./FinAgentLogo";
 
 const STATUS: Record<FinAgentStatus, string> = {
-  assembling: "Sintetizando núcleo hexagonal em voxels...",
+  assembling: "Treinando rede neural • conectando sinapses...",
   processing: "FinAgent AI • Processando estratégia financeira",
   idle: "FinAgent pronto • Passe o mouse ou toque para consultar",
 };
 
 /**
- * Vitrine do logo do FinAgent AI: sintetiza o núcleo em cubinhos ao aparecer e faz uma consulta sozinho
+ * Vitrine do logo do FinAgent AI: forma o núcleo a partir de uma rede neural ao aparecer e faz uma consulta sozinho
  * (núcleo gira, tudo fica esmeralda, o gráfico sobe). Depois, a cada passada do mouse (ou toque),
- * alterna entre consultar e sintetizar de novo.
+ * alterna entre consultar e treinar a rede de novo.
  */
 export function FinAgentShowcase({ size = 340 }: { size?: number }) {
   const logo = useRef<FinAgentLogoHandle>(null);
