@@ -9,6 +9,7 @@ import { Candles, Flare, Gear } from "@/components/brand/Decor";
 import { IconCarteira, IconDaily, IconFerramenta, IconIndicadores, IconProdutos, Seta } from "@/components/brand/Icons";
 import { HeroPlot } from "@/components/brand/HeroPlot";
 import { MarketMap } from "@/components/MarketMap";
+import { MarketPulse } from "@/components/pulse/MarketPulse";
 
 export const revalidate = 60;
 
@@ -96,6 +97,19 @@ export default async function Home() {
             <span className="dim mono">atualiza a cada 60 s</span>
           </div>
           <MarketDashboard />
+        </div>
+      </section>
+
+      <section className="section-tight">
+        <div className="container">
+          <div className="section-row">
+            <div>
+              <span className="eyebrow">Ao vivo</span>
+              <h2>O mercado girando enquanto você lê</h2>
+            </div>
+            <span className="dim mono">relógio das bolsas · juros · curva</span>
+          </div>
+          <MarketPulse />
         </div>
       </section>
 
