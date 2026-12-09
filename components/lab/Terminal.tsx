@@ -40,9 +40,9 @@ function run(input: string, d: TermData): Array<Omit<Line, "id">> {
     case "selic": return ind("Selic", d.selic);
     case "cdi": return ind("CDI", d.cdi);
     case "ipca": return ind("IPCA 12m", d.ipca, "em 12 meses");
-    case "poupanca": case "poupança": return ind("Poupança", d.poupanca, "em 12 meses");
+    case "poupanca": case "poupança": return ind("Poupança", d.poupanca, "a.a. (rendimento do mês, anualizado)");
     case "dolar": case "dólar": case "usd": return ind("Dólar", d.dolar, "R$");
-    case "taxas": return [...ind("Selic", d.selic), ...ind("CDI", d.cdi), ...ind("IPCA 12m", d.ipca, "em 12 meses"), ...ind("Poupança", d.poupanca, "em 12 meses")].filter((l) => l.kind !== "dim");
+    case "taxas": return [...ind("Selic", d.selic), ...ind("CDI", d.cdi), ...ind("IPCA 12m", d.ipca, "em 12 meses"), ...ind("Poupança", d.poupanca, "a.a. (mês anualizado)")].filter((l) => l.kind !== "dim");
     case "cripto": case "btc": case "eth": case "sol": {
       const list = cmd === "cripto" ? d.cripto : d.cripto.filter((c) => c.sym.toLowerCase() === cmd);
       if (!list.length) return [{ kind: "err", text: "cotações de cripto indisponíveis agora" }];
@@ -54,7 +54,7 @@ function run(input: string, d: TermData): Array<Omit<Line, "id">> {
       const [v, r, y] = [num(args[0]), num(args[1]), num(args[2])];
       if (![v, r, y].every(Number.isFinite) || v <= 0 || y <= 0 || y > 100) return [{ kind: "err", text: "uso: juros <valor> <taxa % a.a.> <anos>   ex.: juros 10000 12 5" }];
       const fv = v * Math.pow(1 + r / 100, y);
-      const out: Array<Omit<Line, "id">> = [{ kind: "out", text: `${brl(v)} a ${pct(r)} a.a. por ${y} ano(s):` }, { kind: "ok", text: `  valor bruto   ${brl(fv)}` }, { kind: "ok", text: `  lucro bruto   ${brl(fv - v)}` }];
+      const out: Array<Omit<Line, "id">> = [{ kind: "out", text: `${brl(v)} a ${pct(r)} a.a. por ${y} ${y === 1 ? "ano" : "anos"}:` }, { kind: "ok", text: `  valor bruto   ${brl(fv)}` }, { kind: "ok", text: `  lucro bruto   ${brl(fv - v)}` }];
       if (d.ipca) out.push({ kind: "dim", text: `  em reais de hoje (IPCA ${pct(d.ipca.v)} constante): ${brl(fv / Math.pow(1 + d.ipca.v / 100, y))}` });
       out.push({ kind: "dim", text: "  antes do IR · taxa constante · não é promessa de rentabilidade" });
       return out;
@@ -74,7 +74,7 @@ function run(input: string, d: TermData): Array<Omit<Line, "id">> {
       let bal = 0, m = 0;
       while (bal < goal && m < 1200) { bal = bal * (1 + i) + monthly; m++; }
       if (bal < goal) return [{ kind: "err", text: "a meta passa de 100 anos com esse aporte" }];
-      return [{ kind: "ok", text: `${brl(goal)} em ${Math.floor(m / 12)} ano(s) e ${m % 12} mês(es)` }, { kind: "out", text: `  aportando ${brl(monthly)}/mês a ${pct(rate)} a.a.; você coloca ${brl(monthly * m)}` }, { kind: "dim", text: "  bruto, antes do IR · taxa constante" }];
+      return [{ kind: "ok", text: `${brl(goal)} em ${[Math.floor(m / 12) && `${Math.floor(m / 12)} ${Math.floor(m / 12) === 1 ? "ano" : "anos"}`, m % 12 && `${m % 12} ${m % 12 === 1 ? "mês" : "meses"}`].filter(Boolean).join(" e ") || "menos de 1 mês"}` }, { kind: "out", text: `  aportando ${brl(monthly)}/mês a ${pct(rate)} a.a.; você coloca ${brl(monthly * m)}` }, { kind: "dim", text: "  bruto, antes do IR · taxa constante" }];
     }
     default:
       return [{ kind: "err", text: `comando não encontrado: ${cmd}. digite "ajuda"` }];

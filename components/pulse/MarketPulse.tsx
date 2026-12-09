@@ -28,7 +28,7 @@ export async function MarketPulse() {
       <Wg title="Bolsas pelo mundo" className="w-sess" source="Horário regular de cada bolsa no fuso local · não considera feriados">
         <MarketSessions />
       </Wg>
-      <Wg title="Seu dinheiro agora" className="w-live" source="CDI e IPCA 12m: Banco Central · poupança: últimos 12 meses">
+      <Wg title="Seu dinheiro agora" className="w-live" source="CDI e IPCA 12m: Banco Central · poupança: rendimento do mês, anualizado">
         {rates.length ? <LiveMoney rates={rates} /> : <p className="dim">Taxas indisponíveis agora.</p>}
       </Wg>
       <Wg title="Curva de juros do Tesouro" className="w-curve" source={tesouro.ok ? `Tesouro Transparente · taxas de compra de ${tesouro.data.referenceDate.split("-").reverse().join("/")}` : undefined}>

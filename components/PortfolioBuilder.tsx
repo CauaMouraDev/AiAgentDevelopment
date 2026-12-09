@@ -58,7 +58,19 @@ export function PortfolioBuilder() {
     return score <= 6 ? "moderado" : "arrojado";
   }, [answers, done]);
 
-  const weights = profile ? MODELS[profile] : null;
+  // Regras que valem acima do perfil:
+  // - prazo menor que 2 anos: sem renda variável (não dá tempo de recuperar uma queda);
+  // - sem reserva de emergência: a parte de renda variável vai primeiro para a reserva (liquidez diária).
+  const noVariable = answers.prazo === 0 || hasReserve === false;
+  const weights = profile
+    ? noVariable
+      ? (() => {
+          const m = MODELS[profile];
+          const variable = m[2] + m[3] + m[4] + m[5];
+          return answers.prazo === 0 ? [m[0] + m[1] + variable - 40, 40, 0, 0, 0, 0] : [m[0] + variable, m[1], 0, 0, 0, 0];
+        })()
+      : MODELS[profile]
+    : null;
 
   return (
     <div className="split">
@@ -104,7 +116,14 @@ export function PortfolioBuilder() {
             {hasReserve === false && (
               <p className="notice" style={{ margin: "10px 0" }}>
                 Antes de investir em renda variável, a prioridade é montar a reserva de emergência em um investimento
-                de liquidez diária e baixo risco (Tesouro Selic ou CDB 100% do CDI com liquidez diária).
+                de liquidez diária e baixo risco (Tesouro Selic ou CDB 100% do CDI com liquidez diária). Por isso a
+                alocação abaixo deixa a renda variável de fora até a reserva estar pronta.
+              </p>
+            )}
+            {answers.prazo === 0 && hasReserve !== false && (
+              <p className="notice" style={{ margin: "10px 0" }}>
+                Para usar o dinheiro em menos de 2 anos, a referência fica só em renda fixa: ações, FIIs e cripto
+                podem estar em queda justamente quando você precisar resgatar.
               </p>
             )}
             <div className="alloc-bar" role="img"

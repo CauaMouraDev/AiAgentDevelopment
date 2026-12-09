@@ -15,6 +15,9 @@ export function irRate(days: number) {
   return IR_TABLE.find((r) => days <= r.maxDays)!.rate;
 }
 
+/** Arredonda para centavos, como num extrato: o IR é cobrado em centavos e o líquido = bruto − IR. */
+export const cents = (v: number) => Math.round((v + Number.EPSILON) * 100) / 100;
+
 export const annualToMonthly = (annual: number) => Math.pow(1 + annual, 1 / 12) - 1;
 
 export type CompoundInput = {
@@ -61,6 +64,8 @@ export function compoundInterest(input: CompoundInput): CompoundResult {
   }
 
   const invested = initial + monthly * months;
+  grossValue = cents(grossValue);
+  taxTotal = cents(taxTotal);
   const netValue = grossValue - taxTotal;
 
   const yearly: CompoundResult["yearly"] = [];
@@ -116,6 +121,8 @@ export type FixedIncomeOption = {
   kind: "pos_cdi" | "prefixado" | "ipca_mais";
   rate: number; // pos_cdi: % do CDI (decimal, 1.0 = 100%); prefixado: % a.a.; ipca_mais: taxa real a.a.
   taxExempt: boolean;
+  /** Prêmio somado à taxa pós-fixada, em decimal (ex.: Tesouro Selic = Selic + 0,0012). */
+  spread?: number;
 };
 
 export type FixedIncomeComparison = {
@@ -141,13 +148,13 @@ export function compareFixedIncome(
   const years = days / 365;
   const results = options.map((o) => {
     let annual: number;
-    if (o.kind === "pos_cdi") annual = market.cdi * o.rate;
+    if (o.kind === "pos_cdi") annual = market.cdi * o.rate + (o.spread ?? 0);
     else if (o.kind === "prefixado") annual = o.rate;
     else annual = (1 + o.rate) * (1 + (market.ipca ?? 0)) - 1;
 
-    const grossValue = amount * Math.pow(1 + annual, years);
+    const grossValue = cents(amount * Math.pow(1 + annual, years));
     const profit = grossValue - amount;
-    const tax = o.taxExempt ? 0 : profit * irRate(days);
+    const tax = o.taxExempt ? 0 : cents(profit * irRate(days));
     const netValue = grossValue - tax;
     const netAnnualRate = Math.pow(netValue / amount, 1 / years) - 1;
     const realNetAnnualRate = market.ipca === null ? null : (1 + netAnnualRate) / (1 + market.ipca) - 1;

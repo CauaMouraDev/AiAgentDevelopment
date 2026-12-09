@@ -890,7 +890,7 @@ html[data-motion="off"] .goal-area, html[data-motion="off"] .goal-mark { opacity
 .tm-main { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: center; }
 .tm-note { position: relative; height: 64px; border-radius: 8px; overflow: hidden; border: 1px dashed rgba(16, 217, 138, 0.35); }
 .tm-note-full, .tm-note-left { position: absolute; inset: 0; display: flex; align-items: center; padding: 0 14px; font: 700 1.2rem var(--font-display); }
-.tm-note-full { color: rgba(16, 217, 138, 0.3); justify-content: flex-end; }
+.tm-note-full { color: rgba(16, 217, 138, 0.3); justify-content: flex-end; align-items: flex-start; padding-top: 6px; font-size: 1rem; }
 .tm-note-val { position: absolute; left: 12px; bottom: 6px; font: 0.78rem var(--font-mono); color: #e6fbff; text-shadow: 0 1px 3px #04241a, 0 0 8px #04241a; }
 .tm-note-left { background: linear-gradient(135deg, #0f6b4a, #10b981 55%, #6ee7b7); color: #04241a; transform-origin: left; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2); }
 .tm-note-left::after { content: ""; position: absolute; inset: 6px; border: 1px solid rgba(4, 36, 26, 0.35); border-radius: 4px; }

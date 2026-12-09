@@ -23,16 +23,19 @@ const FEEDS: Feed[] = [
 ];
 
 const TOPIC_RULES: Array<[NewsTopic, RegExp]> = [
-  ["Cripto", /\b(cripto\w*|bitcoin|btc|ethereum|ether|stablecoin|blockchain|solana)\b/i],
+  ["Cripto", /\b(cripto(?!grafi)\w*|bitcoin|btc|ethereum|ether|stablecoin|blockchain|solana)\b/i],
   ["Fundos imobiliários", /\b(fii|fiis|fundos? imobili\w+|fiagro|ifix)\b/i],
   ["Juros e inflação", /\b(selic|copom|juros|ipca|infla\w+|banco central|tesouro direto|renda fixa|cdi|cdb|lci|lca|deb[eê]ntures?|galípolo)\b/i],
   ["Câmbio e internacional", /\b(d[oó]lar|c[aâ]mbio|fed|wall street|nasdaq|s&p|china|eua|estados unidos|europa|trump|petr[oó]leo|brent)\b/i],
   ["Bolsa e empresas", /\b(ibovespa|bolsa|a[cç][oõ]es|b3|dividendos?|lucro|balan[cç]o|ipo|resultados?|[A-Z]{4}(3|4|11)\b)/i],
 ];
 
-const ECONOMY = /\b(pib|economia|fiscal|arrecada\w+|desemprego|emprego|varejo|ind[uú]stria|investimentos?|mercado financeiro|or[cç]amento|haddad|durigan)\b/i;
+const ECONOMY = /\b(pib|economia|fiscal|arrecada\w+|desemprego|emprego|varejo|ind[uú]stria|investimentos?|mercado financeiro|or[cç]amento|haddad|durigan|tribut\w+|impostos?|al[ií]quota|cbs|ibs|startups?|unic[oó]rnio|aporte|energia|empresas?|neg[oó]cios?|bancos?|cr[eé]dito|fmi)\b/i;
+/** Assuntos fora de finanças que os feeds gerais publicam (esporte, agenda, entretenimento). */
+const OFF_TOPIC = /\b(onde assistir|futebol|champions league|campeonato|esportes?|jogos de hoje|novela|celebridades?|hor[oó]scopo)\b/i;
 
 function classify(text: string): { topic: NewsTopic; relevant: boolean } {
+  if (OFF_TOPIC.test(text)) return { topic: "Economia", relevant: false };
   for (const [topic, re] of TOPIC_RULES) if (re.test(text)) return { topic, relevant: true };
   return { topic: "Economia", relevant: ECONOMY.test(text) };
 }
@@ -137,7 +140,7 @@ export async function getNews(): Promise<NewsResult> {
   const cutoff = Date.now() - 72 * 3600 * 1000;
   const seen = new Set<string>();
   const items = all
-    .filter((n) => new Date(n.publishedAt).getTime() >= cutoff)
+    .filter((n) => n.relevant && new Date(n.publishedAt).getTime() >= cutoff)
     .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
     .filter((n) => {
       const key = normalizeTitle(n.title);

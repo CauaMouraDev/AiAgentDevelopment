@@ -27,7 +27,7 @@ export function InvestRace({ cdi, ipca, poup, ipcaPlus }: { cdi: number; ipca: n
   const lanes: Lane[] = useMemo(() => [
     { id: "cdb", name: `CDB ${cdbPct}% do CDI`, note: "IR regressivo", annual: (cdi * cdbPct) / 100, taxed: true, color: "var(--accent)" },
     { id: "lci", name: `LCI/LCA ${lciPct}% do CDI`, note: "isenta de IR", annual: (cdi * lciPct) / 100, taxed: false, color: "var(--good)" },
-    ...(ipcaPlus ? [{ id: "ipca", name: `Tesouro IPCA+ ${p2(ipcaPlus.rate)}%`, note: `IPCA de ${p2(ipca)}% constante · IR`, annual: ((1 + ipcaPlus.rate / 100) * (1 + ipca / 100) - 1) * 100, taxed: true, color: "#a78bfa" }] : []),
+    ...(ipcaPlus ? [{ id: "ipca", name: `${ipcaPlus.name} · IPCA + ${p2(ipcaPlus.rate)}%`, note: `IPCA de ${p2(ipca)}% constante · IR`, annual: ((1 + ipcaPlus.rate / 100) * (1 + ipca / 100) - 1) * 100, taxed: true, color: "#a78bfa" }] : []),
     ...(poup != null ? [{ id: "poup", name: "Poupança", note: "isenta de IR", annual: poup, taxed: false, color: "#f2b84b" }] : []),
   ], [cdi, ipca, poup, ipcaPlus, cdbPct, lciPct]);
 
@@ -104,8 +104,8 @@ export function InvestRace({ cdi, ipca, poup, ipcaPlus }: { cdi: number; ipca: n
 
       {t >= 1 && equiv != null && (
         <p className="race-why">
-          <strong>Por quê?</strong> Em {months} meses o IR do CDB é {Math.round(cdb!.ir * 1000) / 10}%. Então uma LCI de {lciPct}% do CDI equivale a um CDB de
-          <b> {Math.round(equiv * 10) / 10}% do CDI</b>. {cdbPct > equiv ? "O CDB paga mais que isso e vence." : cdbPct < equiv ? "O CDB paga menos que isso e a LCI vence." : "Empate técnico."}
+          <strong>Por quê?</strong> Em {months} meses o IR do CDB é {(Math.round(cdb!.ir * 1000) / 10).toLocaleString("pt-BR")}%. Então uma LCI de {lciPct}% do CDI equivale a um CDB de
+          <b> {(Math.round(equiv * 10) / 10).toLocaleString("pt-BR")}% do CDI</b>. {cdbPct > equiv ? "O CDB paga mais que isso e vence." : cdbPct < equiv ? "O CDB paga menos que isso e a LCI vence." : "Empate técnico."}
         </p>
       )}
       <div className="race-foot-row">

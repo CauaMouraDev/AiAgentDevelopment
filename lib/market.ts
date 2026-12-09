@@ -93,7 +93,8 @@ async function fetchSgs(key: MacroKey): Promise<Result<MacroIndicator>> {
     }
     return {
       ok: true,
-      data: { key, label, value, referenceDate: notAfterToday(last.data) },
+      // IPCA 12m é mensal: o BCB publica "01/mm/aaaa", que parece um dia. Mostramos "mm/aaaa".
+      data: { key, label, value, referenceDate: key === "ipca12m" ? last.data.slice(3) : notAfterToday(last.data) },
       source,
       fetchedAt: new Date().toISOString(),
     };
@@ -176,6 +177,23 @@ export async function getQuotes(tickers: string[]): Promise<Result<{ quotes: Quo
       }
     }),
   );
+
+  // Plano gratuito da brapi: a cota mensal de /quote acaba e só os tickers de teste seguem respondendo.
+  // A lista da B3 (/quote/list) continua disponível; dela tiramos preço, variação e valor de mercado.
+  if (missing.length > 0) {
+    const list = await getListedAssets().catch(() => null);
+    if (list?.ok) {
+      for (const t of [...missing]) {
+        const a = list.data.find((x) => x.symbol === t);
+        if (!a) continue;
+        missing.splice(missing.indexOf(t), 1);
+        quotes.push({
+          symbol: a.symbol, name: a.name, currency: "BRL", price: a.price, changePercent: a.changePercent, marketTime: list.fetchedAt,
+          marketCap: a.marketCap, priceEarnings: null, earningsPerShare: null, fiftyTwoWeekLow: null, fiftyTwoWeekHigh: null,
+        });
+      }
+    }
+  }
 
   if (quotes.length === 0) {
     return {

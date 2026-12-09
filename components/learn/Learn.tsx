@@ -26,7 +26,7 @@ export async function Learn() {
 
   return (
     <div className="learn">
-      <Wg title="Corrida dos investimentos" className="w-race" source="CDI, IPCA: Banco Central · poupança: últimos 12 meses · Tesouro: Tesouro Transparente">
+      <Wg title="Corrida dos investimentos" className="w-race" source="CDI, IPCA: Banco Central · poupança: rendimento do mês, anualizado · Tesouro: Tesouro Transparente">
         {cdi != null && ipca != null ? (
           <InvestRace cdi={cdi} ipca={ipca} poup={poup.ok ? poup.data.annualized : null} ipcaPlus={ipcaPlus ? { name: ipcaPlus.name, rate: ipcaPlus.buyRate } : null} />
         ) : <p className="dim">Taxas indisponíveis agora.</p>}

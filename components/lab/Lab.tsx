@@ -26,7 +26,7 @@ export async function Lab() {
     selic: ind(macro.selic),
     cdi: ind(macro.cdi),
     ipca: ind(macro.ipca12m),
-    poupanca: poup.ok ? { v: poup.data.annualized, ref: poup.data.periodEnd } : null,
+    poupanca: poup.ok ? { v: poup.data.annualized, ref: poup.data.periodStart } : null,
     dolar: usd ? { v: usd.value, ref: usd.date } : null,
     cripto: crypto.ok ? crypto.data.map((c) => ({ sym: c.symbol, name: c.name, price: c.price, chg: c.change24h })) : [],
     tesouro: [

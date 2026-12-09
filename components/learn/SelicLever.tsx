@@ -20,7 +20,7 @@ export function SelicLever({ selic, ipca }: { selic: number | null; ipca: number
   const bars = [
     { k: "Selic", v: s, c: "var(--accent-2)" },
     { k: "CDI", v: cdi, c: "var(--accent)" },
-    { k: "Poupança", v: poup, c: "#f2b84b" },
+    { k: "Poupança (sem TR)", v: poup, c: "#f2b84b" },
     ...(real != null ? [{ k: "Juro real do CDI", v: real, c: real >= 0 ? "var(--good)" : "var(--bad)" }] : []),
   ];
   // CDB 100% do CDI por 1 ano (IR 17,5%) contra a poupança, R$ 10 mil

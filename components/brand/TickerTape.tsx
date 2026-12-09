@@ -1,6 +1,6 @@
 import { RADAR } from "@/content/radar";
 import { LiveClock } from "./LiveClock";
-import { getCryptoQuotes, getMacroIndicators, getQuotes } from "@/lib/market";
+import { getCryptoSparks, getMacroIndicators, getQuotes } from "@/lib/market";
 import { MotionToggle } from "./MotionToggle";
 import { fmtBRL, fmtBRLCompact, fmtNum, fmtPct } from "@/lib/format";
 
@@ -11,7 +11,8 @@ export async function TickerTape() {
   const [macro, stocks, crypto] = await Promise.all([
     getMacroIndicators(),
     getQuotes([...RADAR.acoes.map((a) => a.ticker), ...RADAR.fiis.map((f) => f.ticker)]).catch(() => null),
-    getCryptoQuotes(RADAR.cripto.map((c) => c.id)).catch(() => null),
+    // Mesma consulta do cartão de cripto do painel: preço e variação batem entre a faixa e o cartão.
+    getCryptoSparks(RADAR.cripto.map((c) => c.id)).catch(() => null),
   ]);
 
   const items: Item[] = [];
@@ -25,9 +26,9 @@ export async function TickerTape() {
     }
   }
   if (crypto?.ok) {
-    for (const q of crypto.data.quotes) {
-      const sym = RADAR.cripto.find((c) => c.id === q.id)?.simbolo ?? q.id.toUpperCase();
-      items.push({ label: sym, value: fmtBRLCompact(q.priceBrl), change: q.change24h });
+    for (const q of crypto.data) {
+      const sym = RADAR.cripto.find((c) => c.id === q.id)?.simbolo ?? q.symbol;
+      items.push({ label: sym, value: fmtBRLCompact(q.price), change: q.change24h });
     }
   }
   if (items.length === 0) return null;

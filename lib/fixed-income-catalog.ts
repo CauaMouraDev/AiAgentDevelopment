@@ -76,7 +76,9 @@ export async function getFixedIncomeCatalog(): Promise<FixedIncomeCatalog> {
       let rateLabel: string;
       if (b.indexer === "Selic") {
         rateLabel = `Selic + ${pct(b.buyRate)}%`;
-        gross = selic === null ? null : selic + b.buyRate;
+        // Rende a Selic efetiva (taxa over, colada no CDI), não a Selic meta.
+        const over = cdi ?? (selic === null ? null : selic - 0.1);
+        gross = over === null ? null : over + b.buyRate;
       } else if (b.indexer === "Prefixado") {
         rateLabel = `${pct(b.buyRate)}% a.a.`;
         gross = b.buyRate;

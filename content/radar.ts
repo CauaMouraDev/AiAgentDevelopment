@@ -32,7 +32,7 @@ export const RADAR = {
    * São estruturas comuns de mercado para fins de comparação - as taxas reais variam por emissor e prazo.
    */
   rendaFixa: [
-    { nome: "Tesouro Selic", tipo: "pos_cdi", taxa: 1.0, isento: false, nota: "Selic ≈ CDI; liquidez diária, risco soberano" },
+    { nome: "Tesouro Selic", tipo: "pos_cdi", taxa: 1.0, isento: false, nota: "Selic efetiva (≈ CDI) + prêmio do título mais curto; liquidez diária, risco soberano" },
     { nome: "CDB 100% do CDI", tipo: "pos_cdi", taxa: 1.0, isento: false, nota: "Coberto pelo FGC até R$ 250 mil" },
     { nome: "CDB 110% do CDI", tipo: "pos_cdi", taxa: 1.1, isento: false, nota: "Comum em bancos médios; mais risco de crédito" },
     { nome: "LCI/LCA 90% do CDI", tipo: "pos_cdi", taxa: 0.9, isento: true, nota: "Isenta de IR para pessoa física; FGC" },

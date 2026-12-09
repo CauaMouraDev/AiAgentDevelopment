@@ -3,6 +3,7 @@ import { RADAR } from "@/content/radar";
 import { compareFixedIncome } from "@/lib/finance";
 import { fmtBRL, fmtBRLCompact, fmtDateTime, fmtNum, fmtPct, trendClass } from "@/lib/format";
 import { getCryptoQuotes, getMacroIndicators, getQuotes, type Quote } from "@/lib/market";
+import { getTesouroBonds } from "@/lib/tesouro";
 
 export const revalidate = 60;
 
@@ -45,23 +46,28 @@ function QuoteTable({ rows, meta, metaLabel }: { rows: Quote[]; meta: Record<str
 }
 
 export default async function OportunidadesPage() {
-  const [macro, stocks, fiis, crypto] = await Promise.all([
+  const [macro, stocks, fiis, crypto, tesouro] = await Promise.all([
     getMacroIndicators(),
     getQuotes(RADAR.acoes.map((a) => a.ticker)),
     getQuotes(RADAR.fiis.map((f) => f.ticker)),
     getCryptoQuotes(RADAR.cripto.map((c) => c.id)),
+    getTesouroBonds(),
   ]);
 
   const cdi = macro.cdi.ok ? macro.cdi.data.value / 100 : null;
   const ipca = macro.ipca12m.ok ? macro.ipca12m.data.value / 100 : null;
   const AMOUNT = 10000;
+  // Tesouro Selic rende a Selic efetiva (que anda colada no CDI) mais o prêmio de compra do título.
+  const tdSelic = tesouro.ok
+    ? [...tesouro.data.bonds].filter((b) => b.indexer === "Selic").sort((a, b) => a.maturity.localeCompare(b.maturity))[0]
+    : undefined;
   const horizons = [
     { days: 365, label: "1 ano" },
     { days: 730, label: "2 anos" },
   ];
   const fixed = cdi === null ? null : horizons.map((h) => ({
     ...h,
-    cmp: compareFixedIncome(AMOUNT, h.days, RADAR.rendaFixa.map((r) => ({ name: r.nome, kind: r.tipo, rate: r.taxa, taxExempt: r.isento })), { cdi, ipca }),
+    cmp: compareFixedIncome(AMOUNT, h.days, RADAR.rendaFixa.map((r) => ({ name: r.nome, kind: r.tipo, rate: r.taxa, taxExempt: r.isento, spread: r.nome === "Tesouro Selic" && tdSelic ? tdSelic.buyRate / 100 : 0 })), { cdi, ipca }),
   }));
   const notes = Object.fromEntries(RADAR.rendaFixa.map((r) => [r.nome, r.nota]));
 
