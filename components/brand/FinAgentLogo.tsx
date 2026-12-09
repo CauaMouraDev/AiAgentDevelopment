@@ -74,8 +74,9 @@ function buildNetwork(layers: number[]): { nodes: Neuron[]; edges: Synapse[] } {
   const L = layers.length;
   layers.forEach((n, l) => {
     idx.push([]);
-    const x = lerp(-0.8, 0.8, l / (L - 1));
-    const span = Math.min(0.72, 0.2 * (n - 1));
+    const x = lerp(-0.62, 0.62, l / (L - 1));
+    // Margens calculadas para que todos os neurônios (e o halo) fiquem dentro do hexágono do núcleo
+    const span = Math.min(0.6, 0.17 * (n - 1));
     for (let j = 0; j < n; j++) {
       const y = n === 1 ? 0 : lerp(-span, span, j / (n - 1));
       const h = Math.abs((Math.sin(l * 37.7 + j * 11.3) * 43758.5453) % 1);
@@ -117,9 +118,12 @@ export const FinAgentLogo = forwardRef<FinAgentLogoHandle, Props>(function FinAg
     canvas.height = Math.round(size * dpr);
 
     const cx = size / 2, cy = size / 2;
-    const shieldR = full ? size * 0.28 : size * 0.47;
+    // "mark" deixa folga para os arcos de radar, os nós e o brilho não serem cortados na borda do canvas
+    const shieldR = full ? size * 0.28 : size * 0.43;
     const coreR = shieldR * 0.58;
     const tiny = size < 40; // em 24-32 px, só o essencial
+    // Abaixo deste tamanho, o selo "AI", a centelha e o mostrador viram ruído e se sobrepõem ao visor
+    const detailed = shieldR * 0.58 >= 30;
     const net = buildNetwork(full ? [3, 5, 4, 5, 3] : tiny ? [2, 3, 2] : [3, 4, 3]);
     const streams = full
       ? Array.from({ length: 28 }, (_, i) => ({ angle: (i / 28) * Math.PI * 2, dist: 1.15 + (i % 5) * 0.11, len: shieldR * (0.05 + (i % 4) * 0.03), speed: 0.25 + (i % 6) * 0.08, phase: i * 0.95 }))
@@ -397,7 +401,7 @@ export const FinAgentLogo = forwardRef<FinAgentLogoHandle, Props>(function FinAg
 
     function avatar(R: number, p: Pal, now: number) {
       // Anel de telemetria com 24 traços
-      if (!tiny) {
+      if (detailed) {
         const dialR = R * 0.72;
         c.strokeStyle = rgba(p.primary, 0.35); c.lineWidth = 1;
         c.beginPath(); c.arc(0, 0, dialR, 0, Math.PI * 2); c.stroke();
@@ -438,22 +442,25 @@ export const FinAgentLogo = forwardRef<FinAgentLogoHandle, Props>(function FinAg
       c.beginPath(); c.arc(0, 0, vr, -Math.PI * 0.78, -Math.PI * 0.22); c.stroke();
       c.beginPath(); c.arc(0, 0, vr, Math.PI * 0.22, Math.PI * 0.78); c.stroke();
 
-      if (tiny) return;
+      if (!detailed) return;
       // Centelha de IA
-      const ss = R * 0.085 * (1 + Math.sin(now * 4) * 0.08);
+      // Simétrica ao selo "AI": entre o arco superior do visor e os traços do mostrador
+      const ss = R * 0.07 * (1 + Math.sin(now * 4) * 0.08);
       c.save();
-      c.translate(0, -vr - R * 0.09);
+      c.translate(0, -R * 0.585);
       c.fillStyle = "#ffffff"; c.shadowColor = rgba(p.bright, 0.9); c.shadowBlur = 10;
       c.beginPath();
       c.moveTo(0, -ss); c.quadraticCurveTo(0, 0, ss, 0); c.quadraticCurveTo(0, 0, 0, ss); c.quadraticCurveTo(0, 0, -ss, 0); c.quadraticCurveTo(0, 0, 0, -ss);
       c.closePath(); c.fill();
       c.restore();
 
-      // Selo "AI"
-      c.font = `700 ${Math.max(7, Math.round(R * 0.11))}px "Share Tech Mono", ui-monospace, monospace`;
+      // Selo "AI" entre o arco inferior do visor (0,48R) e os traços do mostrador (0,66R); só quando fica legível
+      const fs = R * 0.14;
+      if (fs < 6) return;
+      c.font = `700 ${fs.toFixed(1)}px "Share Tech Mono", ui-monospace, monospace`;
       c.textAlign = "center"; c.textBaseline = "middle";
       c.fillStyle = rgba(p.bright, 0.95);
-      c.fillText("AI", 0, vr + R * 0.11);
+      c.fillText("AI", 0, R * 0.585);
     }
 
     function core(now: number) {
@@ -627,7 +634,8 @@ export const FinAgentLogo = forwardRef<FinAgentLogoHandle, Props>(function FinAg
     mq.addEventListener("change", sync);
     document.addEventListener("visibilitychange", sync);
     // Fontes carregam depois: redesenha o selo "AI" quando a fonte estiver pronta.
-    document.fonts?.ready.then(() => { if (!running) still(); });
+    let disposed = false;
+    document.fonts?.ready.then(() => { if (!disposed && !running) still(); });
 
     const onClick = () => clickToAnalyze && !st.processing && api.current.analyze();
     const onEnter = (e: PointerEvent) => hoverAnalyze && e.pointerType === "mouse" && !st.processing && !st.assembling && api.current.analyze();
@@ -635,6 +643,7 @@ export const FinAgentLogo = forwardRef<FinAgentLogoHandle, Props>(function FinAg
     canvas.addEventListener("pointerenter", onEnter);
 
     return () => {
+      disposed = true;
       running = false;
       if (raf) cancelAnimationFrame(raf);
       io.disconnect();
