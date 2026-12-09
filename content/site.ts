@@ -22,7 +22,7 @@ export const LEGAL = {
   registroCvm: "",
   foro: "", // cidade/UF do foro, ex.: "São Paulo/SP"
   /** Data da última atualização dos documentos legais (dd/mm/aaaa). */
-  atualizadoEm: "03/12/2026",
+  atualizadoEm: "09/12/2026",
 };
 
 /** Valor preenchido ou marcação visível de pendência. */

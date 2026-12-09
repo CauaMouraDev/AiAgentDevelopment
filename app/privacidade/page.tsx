@@ -28,12 +28,23 @@ export default function PrivacidadePage() {
       </ul>
 
       <h2>2. Quais dados tratamos e por quê</h2>
-      <p>Coletamos o mínimo necessário. O site não exige cadastro, não pede CPF e não tem área logada.</p>
+      <p>Coletamos o mínimo necessário. Todo o conteúdo é aberto: criar uma conta é opcional, e o site não pede CPF.</p>
       <table>
         <thead>
           <tr><th>Situação</th><th>Dados</th><th>Finalidade</th><th>Base legal (LGPD, art. 7º)</th><th>Retenção</th></tr>
         </thead>
         <tbody>
+          <tr>
+            <td>Conta (cadastro e login, opcional)</td>
+            <td>
+              Nome, e-mail, senha (guardada só como hash criptográfico, que nem nós conseguimos ler), data de criação e versão
+              dos Termos aceita. Com Google ou Apple: nome, e-mail e foto de perfil enviados por eles; nunca recebemos sua
+              senha desses serviços. Com Apple, você pode escolher ocultar seu e-mail
+            </td>
+            <td>Criar e manter sua conta, autenticar o acesso e recuperar a senha</td>
+            <td>Execução de contrato (inciso V)</td>
+            <td>Até você excluir a conta em “Minha conta”, o que apaga os dados de forma definitiva</td>
+          </tr>
           <tr>
             <td>Inscrição na newsletter</td>
             <td>E-mail, data e hora do consentimento e versão desta política</td>
@@ -66,6 +77,8 @@ export default function PrivacidadePage() {
       <ul>
         <li><strong>Anthropic, PBC</strong> (EUA): processa as mensagens do FinAgent AI e gera a newsletter. Pelos termos comerciais da Anthropic, dados enviados pela API não são usados para treinar os modelos dela.</li>
         <li><strong>Vercel Inc.</strong> (EUA): hospedagem do site.</li>
+        <li><strong>Supabase Inc.</strong> (EUA): banco de dados e autenticação; armazena os dados da conta e a lista da newsletter.</li>
+        <li><strong>Google e Apple</strong>: só se você escolher entrar com eles; confirmam sua identidade e nos enviam nome, e-mail e foto.</li>
         <li>
           <strong>Fontes de dados públicos</strong> (Banco Central, Tesouro Transparente, brapi.dev, CoinGecko, InfoMoney,
           Bloomberg Línea, Google News): são consultadas pelo nosso servidor. Seu navegador não se conecta a elas e nenhum
@@ -73,7 +86,7 @@ export default function PrivacidadePage() {
         </li>
       </ul>
       <p>
-        Como Anthropic e Vercel ficam nos Estados Unidos, há transferência internacional de dados, feita com base no art. 33
+        Como Anthropic, Vercel e Supabase ficam nos Estados Unidos, há transferência internacional de dados, feita com base no art. 33
         da LGPD e nas garantias contratuais desses fornecedores. Não vendemos nem alugamos dados pessoais.
       </p>
 
@@ -82,8 +95,13 @@ export default function PrivacidadePage() {
         <strong>O site não usa cookies de publicidade, de análise de audiência nem scripts de rastreamento</strong>
         (como Google Analytics, Meta Pixel ou similares). As fontes tipográficas são hospedadas no próprio site.
       </p>
-      <p>Usamos apenas o armazenamento local do navegador (localStorage), estritamente necessário, para lembrar:</p>
+      <p>
+        Se você entrar na sua conta, usamos cookies de sessão estritamente necessários (nomes que começam com{" "}
+        <code>sb-</code>), que mantêm você conectado com segurança. Eles não existem para quem não faz login e são apagados ao sair.
+      </p>
+      <p>Também usamos o armazenamento local do navegador (localStorage), estritamente necessário, para lembrar:</p>
       <ul>
+        <li>o aceite dos Termos durante o login com Google ou Apple, apagado logo em seguida (<code>mx-terms-pending</code>);</li>
         <li>que você já viu o aviso de cookies (<code>mx-cookie-ok</code>);</li>
         <li>se você pausou as animações e a atualização automática (<code>mx-motion</code>).</li>
       </ul>
@@ -92,7 +110,8 @@ export default function PrivacidadePage() {
       <h2>5. Seus direitos (LGPD, art. 18)</h2>
       <p>
         Você pode pedir: confirmação de que tratamos seus dados, acesso, correção, anonimização, bloqueio ou eliminação,
-        portabilidade, informação sobre compartilhamento, e revogar o consentimento a qualquer momento. Para cancelar a
+        portabilidade, informação sobre compartilhamento, e revogar o consentimento a qualquer momento. Para corrigir seus dados ou excluir sua conta, use a página{" "}
+        <Link href="/conta">Minha conta</Link>. Para cancelar a
         newsletter, use a página <Link href="/newsletter/cancelar">Cancelar inscrição</Link> ou o link em cada e-mail.
       </p>
       <p>
@@ -103,7 +122,7 @@ export default function PrivacidadePage() {
 
       <h2>6. Segurança</h2>
       <p>
-        O site usa conexão criptografada (HTTPS), não guarda senhas e mantém as chaves de acesso a serviços apenas no servidor.
+        O site usa conexão criptografada (HTTPS), guarda senhas apenas como hash criptográfico (nunca em texto), restringe o banco de dados para que cada pessoa só acesse a própria conta e mantém as chaves de acesso a serviços apenas no servidor.
         Em caso de incidente de segurança que possa gerar risco relevante, comunicaremos os titulares e a ANPD.
       </p>
 

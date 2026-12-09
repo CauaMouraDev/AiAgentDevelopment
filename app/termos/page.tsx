@@ -65,19 +65,24 @@ export default function TermosPage() {
       <h2 id="licencas">5. Propriedade intelectual e licenças</h2>
       <ul>
         <li>A marca Monixing, o logotipo e os textos do site pertencem à Monixing.</li>
-        <li>Fontes tipográficas Exo 2, Barlow e Share Tech Mono: SIL Open Font License 1.1, hospedadas no próprio site.</li>
+        <li>Fontes tipográficas Exo 2, Barlow, Share Tech Mono, Space Grotesk, JetBrains Mono e Inter: SIL Open Font License 1.1, hospedadas no próprio site.</li>
         <li>
           Componente visual adaptado da comunidade 21st.dev: “Market Heatmap” (ssych ui),
           usado conforme as condições de uso do 21st.dev e dos autores.
         </li>
         <li>
           Bibliotecas de código aberto: Next.js e React (MIT), Anthropic SDK (MIT), Zod (MIT), react-markdown e remark-gfm (MIT),
-          fast-xml-parser (MIT).
+          fast-xml-parser (MIT), Supabase JS (MIT).
         </li>
         <li>O site não usa fotos ou ilustrações de bancos de imagem.</li>
       </ul>
 
-      <h2>6. Newsletter</h2>
+      <h2>6. Conta e newsletter</h2>
+      <p>
+        Criar uma conta é opcional e exige 18 anos ou mais. Você é responsável por manter sua senha em sigilo e pelos acessos
+        feitos com ela. Pode corrigir seus dados ou excluir a conta a qualquer momento em <Link href="/conta">Minha conta</Link>.
+        Podemos suspender contas usadas em desacordo com estes Termos.
+      </p>
       <p>
         A inscrição depende do seu consentimento e pode ser cancelada a qualquer momento em{" "}
         <Link href="/newsletter/cancelar">Cancelar inscrição</Link>. Veja a <Link href="/privacidade">Política de Privacidade</Link>.
