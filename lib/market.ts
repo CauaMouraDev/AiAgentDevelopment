@@ -473,3 +473,25 @@ export async function getCryptoSparks(ids: string[]): Promise<Result<CryptoSpark
     return { ok: false, error: `Falha ao consultar a CoinGecko: ${errorMessage(err)}`, source };
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* IPCA mensal (SGS 433) desde 1995, para a máquina do tempo da inflação */
+/* ------------------------------------------------------------------ */
+
+export type MonthlyPoint = { month: string; value: number }; // aaaa-mm, % no mês
+
+export async function getIpcaMonthly(): Promise<Result<MonthlyPoint[]>> {
+  const source = "Banco Central do Brasil - SGS série 433 (IPCA mensal)";
+  try {
+    const end = new Date();
+    const url = `https://api.bcb.gov.br/dados/serie/bcdata.sgs.433/dados?formato=json&dataInicial=01/01/1995&dataFinal=${String(end.getUTCDate()).padStart(2, "0")}/${String(end.getUTCMonth() + 1).padStart(2, "0")}/${end.getUTCFullYear()}`;
+    const json = (await getJson(url, 60 * 60 * 12)) as Array<{ data: string; valor: string }>;
+    const data = json
+      .map((p) => { const [, m, y] = p.data.split("/"); return { month: `${y}-${m}`, value: Number(p.valor.replace(",", ".")) }; })
+      .filter((p) => Number.isFinite(p.value));
+    if (data.length < 24) return { ok: false, error: "Série incompleta", source };
+    return { ok: true, data, source, fetchedAt: new Date().toISOString() };
+  } catch (err) {
+    return { ok: false, error: `Falha ao consultar o BCB: ${errorMessage(err)}`, source };
+  }
+}

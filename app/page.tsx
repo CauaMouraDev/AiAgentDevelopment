@@ -12,6 +12,7 @@ import { MarketMap } from "@/components/MarketMap";
 import { MarketPulse } from "@/components/pulse/MarketPulse";
 import { LogoShowcase } from "@/components/brand/LogoShowcase";
 import { Lab } from "@/components/lab/Lab";
+import { Learn } from "@/components/learn/Learn";
 
 export const revalidate = 60;
 
@@ -125,6 +126,19 @@ export default async function Home() {
             <span className="dim mono">terminal com dados reais · metas</span>
           </div>
           <Lab />
+        </div>
+      </section>
+
+      <section className="section-tight">
+        <div className="container">
+          <div className="section-row">
+            <div>
+              <span className="eyebrow">Entenda na prática</span>
+              <h2>Mexa nos números e veja o conceito acontecer</h2>
+            </div>
+            <span className="dim mono">corrida · inflação · Selic</span>
+          </div>
+          <Learn />
         </div>
       </section>
 
