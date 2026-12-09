@@ -757,6 +757,11 @@ html[data-motion="off"] .lm-rows li::after { display: none; }
 /* ---------- Logo interativo (engrenagem + moeda holográfica) ---------- */
 .mx-logo { display: block; flex: none; }
 .widget-button .mx-logo { filter: drop-shadow(0 6px 18px rgba(34, 211, 238, 0.35)); }
+.fa-logo { display: block; flex: none; }
+.widget-button .fa-logo { filter: drop-shadow(0 6px 18px rgba(129, 140, 248, 0.45)); }
+.widget-title .fa-logo { display: inline-block; vertical-align: middle; }
+.agent-intro .fa-logo { animation: intro-coin 520ms var(--ease-out) both; }
+.agent-head .fa-logo { cursor: pointer; }
 .widget-title .mx-logo { display: inline-block; vertical-align: middle; }
 .agent-intro .mx-logo { animation: intro-coin 520ms var(--ease-out) both; }
 .agent-head .mx-logo { cursor: pointer; }
@@ -930,3 +935,16 @@ html[data-motion="off"] .goal-area, html[data-motion="off"] .goal-mark { opacity
   .tm-basket span, .lever-bar i, .tm-dot { transition: none; }
 }
 html[data-motion="off"] .race-pos, html[data-motion="off"] .race-foot { opacity: 1; }
+
+/* Vitrine do logo do FinAgent AI */
+.fa-show { display: grid; justify-items: center; gap: 10px; margin: 0 auto 18px; }
+.fa-show .logo-show-canvas { max-width: 100%; }
+.fa-show-name { display: inline-flex; align-items: center; gap: 10px; font: 700 1.05rem var(--font-display); letter-spacing: 0.24em;
+  background: linear-gradient(90deg, #a5b4fc, #a5f3fc, #c4b5fd); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.fa-show-name span { font: 700 0.65rem var(--font-mono); letter-spacing: 0.08em; padding: 2px 8px; border-radius: 6px; color: #c7d2fe;
+  -webkit-text-fill-color: #c7d2fe; background: rgba(99, 102, 241, 0.2); border: 1px solid rgba(129, 140, 248, 0.35); }
+.fa-status { border-color: rgba(99, 102, 241, 0.35); color: #c7d2fe; text-align: center; }
+.fa-status.is-assembling .logo-show-dot { background: #818cf8; box-shadow: 0 0 12px #818cf8; }
+.fa-status.is-assembling { border-color: rgba(129, 140, 248, 0.45); }
+.fa-status.is-processing { border-color: rgba(16, 185, 129, 0.6); }
+.fa-status.is-processing .logo-show-dot { background: #10b981; box-shadow: 0 0 14px #10b981; }

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FinAgentShowcase } from "@/components/brand/FinAgentShowcase";
 import { MarketDashboard } from "@/components/MarketDashboard";
 import { NewsCard } from "@/components/NewsBrowser";
 import { getNews, pickHeadlines } from "@/lib/news";
@@ -221,6 +222,7 @@ export default async function Home() {
               <Link href="/agente" className="btn btn-primary" style={{ marginTop: 8 }}>Fazer uma pergunta</Link>
             </div>
             <div className="card">
+              <FinAgentShowcase />
               <p className="dim" style={{ marginBottom: 8 }}>Exemplo de pergunta</p>
               <div className="msg msg-user" style={{ marginLeft: "auto", marginBottom: 12, maxWidth: "100%" }}>
                 Vale mais um CDB de 110% do CDI ou uma LCI de 90% do CDI para 1 ano?

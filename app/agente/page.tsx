@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Chat } from "@/components/Chat";
-import { MonixingLogo } from "@/components/brand/MonixingLogo";
+import { FinAgentLogo } from "@/components/brand/FinAgentLogo";
 import { AgentIntro } from "@/components/brand/AgentIntro";
 
 export const metadata: Metadata = {
@@ -13,7 +13,7 @@ export default function AgentPage() {
     <div className="container section-tight">
       <span className="eyebrow">Agente de IA</span>
       <div className="agent-head">
-        <MonixingLogo size={56} clickToSpin hoverSpin />
+        <FinAgentLogo size={60} clickToAnalyze hoverAnalyze label="Logo do FinAgent AI" />
         <h1 style={{ fontSize: "2rem" }}>FinAgent AI</h1>
       </div>
       <p className="muted" style={{ marginBottom: 20 }}>
