@@ -6,24 +6,29 @@ export type Indicator = {
   example?: string; // sempre hipotético
   read: string;
   caveat?: string;
+  /** Subpasta (tema) dentro da pasta do grupo. */
+  tema: string;
 };
 
-export type IndicatorGroup = { id: string; title: string; intro: string; items: Indicator[] };
+export type IndicatorGroup = { id: string; title: string; intro: string; color: string; items: Indicator[] };
 
 export const INDICATOR_GROUPS: IndicatorGroup[] = [
   {
     id: "juros",
+    color: "#38bdf8",
     title: "Juros e inflação",
     intro: "A base de tudo: quanto o dinheiro rende com risco baixo (títulos públicos) e quanto ele perde de poder de compra.",
     items: [
       {
         id: "selic",
+        tema: "Taxas de referência",
         name: "Selic",
         what: "Taxa básica de juros da economia, definida pelo Copom a cada 45 dias. Serve de referência para todas as outras taxas.",
         read: "Selic alta favorece a renda fixa pós-fixada e costuma pressionar a bolsa; Selic baixa estimula crédito e renda variável.",
       },
       {
         id: "cdi",
+        tema: "Taxas de referência",
         name: "CDI",
         what: "Taxa dos empréstimos de um dia entre bancos. Anda muito próxima da Selic e é o principal índice da renda fixa pós-fixada.",
         formula: "Rendimento do título = CDI × percentual contratado",
@@ -32,12 +37,14 @@ export const INDICATOR_GROUPS: IndicatorGroup[] = [
       },
       {
         id: "ipca",
+        tema: "Taxas de referência",
         name: "IPCA",
         what: "Índice oficial de inflação do Brasil, medido pelo IBGE. Mostra quanto os preços ao consumidor subiram.",
         read: "É a referência para títulos IPCA+ e para calcular a rentabilidade real de qualquer investimento.",
       },
       {
         id: "juro-real",
+        tema: "Rentabilidade",
         name: "Rentabilidade nominal × real",
         what: "Nominal é o quanto o investimento rendeu em reais. Real é o quanto rendeu acima da inflação, ou seja, o ganho de poder de compra.",
         formula: "Real = (1 + nominal) ÷ (1 + inflação) − 1",
@@ -46,6 +53,7 @@ export const INDICATOR_GROUPS: IndicatorGroup[] = [
       },
       {
         id: "bruto-liquido",
+        tema: "Rentabilidade",
         name: "Bruto × líquido",
         what: "Bruto é antes de impostos e taxas; líquido é o que efetivamente fica com você.",
         formula: "IR renda fixa: 22,5% (até 180 dias), 20% (até 360), 17,5% (até 720), 15% (acima de 720)",
@@ -56,11 +64,13 @@ export const INDICATOR_GROUPS: IndicatorGroup[] = [
   },
   {
     id: "renda-fixa",
+    color: "#22d3ee",
     title: "Renda fixa",
     intro: "Títulos em que você empresta dinheiro e sabe a regra de remuneração no momento da compra.",
     items: [
       {
         id: "equivalencia",
+        tema: "Tributação",
         name: "Taxa equivalente (isento × tributado)",
         what: "Converte a taxa de um título isento na taxa que um título tributado precisaria pagar para empatar.",
         formula: "Taxa tributada equivalente = taxa isenta ÷ (1 − alíquota de IR)",
@@ -69,6 +79,7 @@ export const INDICATOR_GROUPS: IndicatorGroup[] = [
       },
       {
         id: "marcacao",
+        tema: "Risco e garantia",
         name: "Marcação a mercado",
         what: "Atualização diária do preço de um título conforme as taxas de juros do mercado.",
         read: "Prefixados e IPCA+ podem ter valor negativo se vendidos antes do vencimento quando os juros sobem. Levados ao vencimento, pagam a taxa contratada.",
@@ -76,19 +87,39 @@ export const INDICATOR_GROUPS: IndicatorGroup[] = [
       },
       {
         id: "fgc",
+        tema: "Risco e garantia",
         name: "FGC",
         what: "Fundo Garantidor de Créditos: cobre até R$ 250 mil por CPF por instituição (teto global de R$ 1 milhão a cada 4 anos) em CDB, LCI, LCA, LC.",
         read: "Tesouro Direto não tem FGC: o risco é do governo federal. Debêntures, CRI e CRA não têm FGC.",
+      },
+      {
+        id: "duration",
+        tema: "Risco e garantia",
+        name: "Duration",
+        what: "Prazo médio, ponderado pelos fluxos de pagamento, em que você recebe o dinheiro de volta. Também mede a sensibilidade do preço aos juros.",
+        formula: "Variação aproximada do preço ≈ −Duration modificada × variação da taxa",
+        example: "Exemplo hipotético: duration modificada de 5 anos e alta de 1 ponto nos juros → o preço cai cerca de 5%.",
+        read: "Quanto maior a duration, mais o título oscila com a marcação a mercado. Casar a duration com o seu prazo reduz esse risco.",
+      },
+      {
+        id: "rating",
+        tema: "Risco e garantia",
+        name: "Rating e spread de crédito",
+        what: "Rating é a nota de risco de crédito dada por agências (AAA é a melhor). Spread é quanto o título paga acima de um título público de prazo parecido.",
+        read: "Spread maior compensa um risco maior de calote. Desconfie de taxas muito acima das de emissores com o mesmo rating.",
+        caveat: "Debêntures, CRI e CRA não têm FGC: o rating e a diversificação entre emissores são a sua proteção.",
       },
     ],
   },
   {
     id: "acoes",
+    color: "#4ade80",
     title: "Ações",
     intro: "Indicadores de valuation, rentabilidade e endividamento. Nenhum indicador isolado diz se uma ação é boa.",
     items: [
       {
         id: "pl",
+        tema: "Valuation",
         name: "P/L (Preço / Lucro)",
         what: "Quantos anos de lucro atual seriam necessários para 'pagar' o preço da ação.",
         formula: "P/L = Preço da ação ÷ Lucro por ação (LPA)",
@@ -98,6 +129,7 @@ export const INDICATOR_GROUPS: IndicatorGroup[] = [
       },
       {
         id: "pvp",
+        tema: "Valuation",
         name: "P/VP (Preço / Valor Patrimonial)",
         what: "Compara o preço de mercado com o patrimônio líquido contábil por ação.",
         formula: "P/VP = Preço ÷ (Patrimônio líquido ÷ número de ações)",
@@ -105,6 +137,7 @@ export const INDICATOR_GROUPS: IndicatorGroup[] = [
       },
       {
         id: "lpa",
+        tema: "Rentabilidade",
         name: "LPA (Lucro por ação)",
         what: "Parcela do lucro líquido que cabe a cada ação.",
         formula: "LPA = Lucro líquido ÷ número de ações",
@@ -112,6 +145,7 @@ export const INDICATOR_GROUPS: IndicatorGroup[] = [
       },
       {
         id: "roe",
+        tema: "Rentabilidade",
         name: "ROE (Retorno sobre o patrimônio)",
         what: "Quanto de lucro a empresa gera para cada real de patrimônio dos acionistas.",
         formula: "ROE = Lucro líquido ÷ Patrimônio líquido",
@@ -121,6 +155,7 @@ export const INDICATOR_GROUPS: IndicatorGroup[] = [
       },
       {
         id: "dy",
+        tema: "Dividendos",
         name: "Dividend Yield (DY)",
         what: "Proventos pagos nos últimos 12 meses em relação ao preço atual.",
         formula: "DY = Proventos por ação em 12 meses ÷ Preço atual",
@@ -129,6 +164,7 @@ export const INDICATOR_GROUPS: IndicatorGroup[] = [
       },
       {
         id: "ev-ebitda",
+        tema: "Valuation",
         name: "EV/EBITDA",
         what: "Valor da firma (valor de mercado + dívida líquida) dividido pela geração de caixa operacional.",
         formula: "EV/EBITDA = (Valor de mercado + Dívida líquida) ÷ EBITDA",
@@ -136,6 +172,7 @@ export const INDICATOR_GROUPS: IndicatorGroup[] = [
       },
       {
         id: "divida",
+        tema: "Endividamento",
         name: "Dívida líquida / EBITDA",
         what: "Em quantos anos a empresa pagaria a dívida líquida com sua geração de caixa operacional.",
         formula: "Dívida líquida ÷ EBITDA",
@@ -143,6 +180,7 @@ export const INDICATOR_GROUPS: IndicatorGroup[] = [
       },
       {
         id: "margem",
+        tema: "Rentabilidade",
         name: "Margem líquida",
         what: "Quanto de cada real vendido vira lucro.",
         formula: "Margem líquida = Lucro líquido ÷ Receita líquida",
@@ -150,6 +188,7 @@ export const INDICATOR_GROUPS: IndicatorGroup[] = [
       },
       {
         id: "payout",
+        tema: "Dividendos",
         name: "Payout",
         what: "Percentual do lucro distribuído aos acionistas como dividendos e JCP.",
         formula: "Payout = Proventos ÷ Lucro líquido",
@@ -159,11 +198,13 @@ export const INDICATOR_GROUPS: IndicatorGroup[] = [
   },
   {
     id: "fiis",
+    color: "#f59e0b",
     title: "Fundos imobiliários (FIIs)",
     intro: "FIIs distribuem renda mensal, isenta de IR para pessoa física (cumpridas as regras). Os indicadores ajudam a separar renda sustentável de armadilhas.",
     items: [
       {
         id: "pvp-fii",
+        tema: "Preço",
         name: "P/VP do FII",
         what: "Compara a cotação com o valor patrimonial da cota (valor dos imóveis/títulos do fundo).",
         formula: "P/VP = Cotação ÷ Valor patrimonial por cota",
@@ -171,18 +212,21 @@ export const INDICATOR_GROUPS: IndicatorGroup[] = [
       },
       {
         id: "dy-fii",
+        tema: "Renda",
         name: "Dividend Yield do FII",
         what: "Rendimentos distribuídos em 12 meses sobre a cotação.",
         read: "Compare com o CDI e com títulos IPCA+ (que são o 'concorrente' de menor risco). FIIs de papel atrelados ao CDI tendem a pagar mais quando os juros sobem.",
       },
       {
         id: "vacancia",
+        tema: "Imóveis e operação",
         name: "Vacância física e financeira",
         what: "Física: percentual da área não alugada. Financeira: percentual da receita potencial que não está sendo recebida (inclui inadimplência e carências).",
         read: "Vacância alta e crescente reduz rendimentos. Olhe a qualidade e a localização dos imóveis.",
       },
       {
         id: "cap-rate",
+        tema: "Renda",
         name: "Cap rate",
         what: "Retorno anual do aluguel sobre o valor do imóvel.",
         formula: "Cap rate = Receita anual de aluguel ÷ Valor do imóvel",
@@ -190,6 +234,7 @@ export const INDICATOR_GROUPS: IndicatorGroup[] = [
       },
       {
         id: "liquidez",
+        tema: "Negociação",
         name: "Liquidez diária",
         what: "Volume médio negociado por dia na bolsa.",
         read: "Baixa liquidez dificulta comprar e vender sem mexer no preço.",
@@ -198,23 +243,27 @@ export const INDICATOR_GROUPS: IndicatorGroup[] = [
   },
   {
     id: "cripto",
+    color: "#a78bfa",
     title: "Criptoativos",
     intro: "Ativos de altíssima volatilidade. Se fizerem parte da carteira, devem ter peso pequeno.",
     items: [
       {
         id: "market-cap",
+        tema: "Mercado",
         name: "Capitalização de mercado",
         what: "Preço × quantidade de moedas em circulação.",
         read: "Indica o tamanho do projeto. Projetos pequenos tendem a ser mais voláteis e arriscados.",
       },
       {
         id: "dominancia",
+        tema: "Mercado",
         name: "Dominância do Bitcoin",
         what: "Participação do Bitcoin no valor total do mercado cripto.",
         read: "Dominância subindo costuma indicar aversão a risco dentro do mercado cripto.",
       },
       {
         id: "custodia",
+        tema: "Segurança",
         name: "Custódia",
         what: "Quem guarda as chaves privadas: você (carteira própria), uma exchange ou um ETF regulado.",
         read: "Exchanges têm risco de contraparte. ETFs negociados na B3 simplificam custódia e declaração de IR.",
@@ -223,17 +272,20 @@ export const INDICATOR_GROUPS: IndicatorGroup[] = [
   },
   {
     id: "carteira",
+    color: "#f472b6",
     title: "Risco e carteira",
     intro: "Indicadores para avaliar a carteira como um todo, e não cada ativo isoladamente.",
     items: [
       {
         id: "volatilidade",
+        tema: "Risco",
         name: "Volatilidade",
         what: "Desvio-padrão dos retornos: o quanto o preço oscila em torno da média.",
         read: "Maior volatilidade = maior incerteza no curto prazo. Ajuste a exposição ao seu prazo e tolerância.",
       },
       {
         id: "drawdown",
+        tema: "Risco",
         name: "Drawdown máximo",
         what: "A maior queda do pico ao vale em um período.",
         example: "Exemplo hipotético: carteira foi de R$ 100 mil a R$ 70 mil antes de se recuperar → drawdown de 30%.",
@@ -241,6 +293,7 @@ export const INDICATOR_GROUPS: IndicatorGroup[] = [
       },
       {
         id: "sharpe",
+        tema: "Desempenho",
         name: "Índice de Sharpe",
         what: "Retorno acima da taxa livre de risco por unidade de volatilidade.",
         formula: "Sharpe = (Retorno − CDI) ÷ Volatilidade",
@@ -248,12 +301,14 @@ export const INDICATOR_GROUPS: IndicatorGroup[] = [
       },
       {
         id: "correlacao",
+        tema: "Diversificação",
         name: "Correlação e diversificação",
         what: "Mede se dois ativos costumam subir e cair juntos (vai de −1 a +1).",
         read: "Combinar ativos com correlação baixa reduz as oscilações da carteira sem necessariamente reduzir o retorno.",
       },
       {
         id: "rebalanceamento",
+        tema: "Diversificação",
         name: "Rebalanceamento",
         what: "Voltar periodicamente aos percentuais-alvo de cada classe.",
         read: "Força a disciplina de vender o que subiu demais e comprar o que ficou para trás. Pode ser feito com os novos aportes.",

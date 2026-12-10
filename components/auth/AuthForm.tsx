@@ -44,10 +44,13 @@ export function AuthForm() {
   }, [supabase, router]);
 
   const origin = typeof window !== "undefined" ? window.location.origin : "";
+  // Sem as chaves do Supabase o formulário aparece completo, mas avisa que o acesso ainda não está ativo
+  const offline = !supabase;
+  const OFFLINE_MSG = "O cadastro e o login estão sendo ativados e ainda não aceitam acessos. Tente novamente em breve.";
   const busy = status.kind === "busy";
 
   async function oauth(provider: "google" | "apple") {
-    if (!supabase) return;
+    if (!supabase) { setStatus({ kind: "error", msg: OFFLINE_MSG }); return; }
     if (mode === "criar" && !terms) { setStatus({ kind: "error", msg: "Para criar a conta, aceite os Termos de Uso e a Política de Privacidade." }); return; }
     setStatus({ kind: "busy" });
     // Registra o aceite para gravar no perfil quando a pessoa voltar do Google/Apple
@@ -58,10 +61,10 @@ export function AuthForm() {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!supabase) return;
     const mail = email.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) { setStatus({ kind: "error", msg: "Informe um e-mail válido." }); return; }
     if (mode === "recuperar") {
+      if (!supabase) { setStatus({ kind: "error", msg: OFFLINE_MSG }); return; }
       setStatus({ kind: "busy" });
       const { error } = await supabase.auth.resetPasswordForEmail(mail, { redirectTo: `${origin}/auth/callback?next=/conta/senha` });
       // Mesma resposta exista ou não a conta, para não revelar quais e-mails estão cadastrados
@@ -75,6 +78,7 @@ export function AuthForm() {
     if (mode === "criar") {
       if (!name.trim()) { setStatus({ kind: "error", msg: "Informe seu nome." }); return; }
       if (!terms) { setStatus({ kind: "error", msg: "Para criar a conta, aceite os Termos de Uso e a Política de Privacidade." }); return; }
+      if (!supabase) { setStatus({ kind: "error", msg: OFFLINE_MSG }); return; }
       setStatus({ kind: "busy" });
       const { data, error } = await supabase.auth.signUp({
         email: mail, password,
@@ -86,6 +90,7 @@ export function AuthForm() {
       setPassword("");
       return;
     }
+    if (!supabase) { setStatus({ kind: "error", msg: OFFLINE_MSG }); return; }
     setStatus({ kind: "busy" });
     const { error } = await supabase.auth.signInWithPassword({ email: mail, password });
     if (error) { setStatus({ kind: "error", msg: authError(error.message) }); return; }
@@ -93,22 +98,16 @@ export function AuthForm() {
     router.refresh();
   }
 
-  if (!supabase) {
-    return (
-      <div className="auth-card card">
-        <h1 className="auth-title">Entrar</h1>
-        <p className="notice notice-info" role="status">
-          O login está em configuração e ficará disponível em breve. Enquanto isso, todo o conteúdo do site continua aberto, sem cadastro.
-        </p>
-      </div>
-    );
-  }
-
   const switchTo = (m: Mode) => { setMode(m); setStatus({ kind: "idle" }); };
 
   return (
     <div className="auth-card card">
       <h1 className="auth-title">{mode === "criar" ? "Criar conta" : mode === "recuperar" ? "Recuperar senha" : "Entrar"}</h1>
+      <p className="auth-lead muted">
+        {mode === "criar" ? "Crie sua conta grátis com Google, Apple ou e-mail." : mode === "recuperar" ? "Enviaremos um link para você criar uma nova senha."
+          : <>Ainda não tem conta? <button type="button" className="link-btn" onClick={() => switchTo("criar")}>Registre-se grátis</button></>}
+      </p>
+      {offline && <p className="notice notice-info auth-offline" role="note">{OFFLINE_MSG}</p>}
       {mode !== "recuperar" && (
         <div className="auth-tabs" role="tablist" aria-label="Acesso">
           <button type="button" role="tab" aria-selected={mode === "entrar"} className={mode === "entrar" ? "is-on" : ""} onClick={() => switchTo("entrar")}>Entrar</button>
@@ -160,6 +159,7 @@ export function AuthForm() {
 
       <div className="auth-links">
         {mode === "entrar" && <button type="button" className="link-btn" onClick={() => switchTo("recuperar")}>Esqueci minha senha</button>}
+        {mode === "criar" && <span className="dim">Já tem conta? <button type="button" className="link-btn" onClick={() => switchTo("entrar")}>Entrar</button></span>}
         {mode === "recuperar" && <button type="button" className="link-btn" onClick={() => switchTo("entrar")}>Voltar para o login</button>}
       </div>
       {mode !== "recuperar" && (

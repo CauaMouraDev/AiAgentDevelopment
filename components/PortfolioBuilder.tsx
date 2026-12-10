@@ -1,169 +1,434 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { fmtBRL } from "@/lib/format";
+import { useId, useMemo, useState } from "react";
+import { fmtBRL, fmtBRLCompact } from "@/lib/format";
+import {
+  CLASSES, PROFILES, assumptions, buildPortfolio, portfolioStats, project, requiredMonthly,
+  type Answers, type Built, type ClassKey,
+} from "@/lib/portfolio";
 
-type Profile = "conservador" | "moderado" | "arrojado";
+type Choice = { key: keyof Answers; q: string; help?: string; options: Array<[string, number | boolean]> };
+type Money = { key: keyof Answers; q: string; help?: string; money: true; min?: number };
+type Range = { key: keyof Answers; q: string; help?: string; range: [number, number] };
+type Question = Choice | Money | Range;
 
-/** Classes em ordem fixa; a cor acompanha a classe (nunca a posição no ranking). */
-const CLASSES = [
-  { key: "pos", label: "Liquidez / pós-fixado", color: "var(--viz-1)", hint: "Tesouro Selic, CDBs com liquidez diária" },
-  { key: "rf", label: "Renda fixa inflação e prefixada", color: "var(--viz-2)", hint: "Tesouro IPCA+, prefixados, LCI/LCA, debêntures" },
-  { key: "acoes", label: "Ações Brasil", color: "var(--viz-3)", hint: "Ações ou ETFs de índice (ex.: BOVA11)" },
-  { key: "fiis", label: "Fundos imobiliários", color: "var(--viz-4)", hint: "FIIs de tijolo e de papel" },
-  { key: "intl", label: "Internacional", color: "var(--viz-5)", hint: "ETFs/BDRs globais, fundos cambiais" },
-  { key: "cripto", label: "Cripto", color: "var(--viz-6)", hint: "Bitcoin/ETH, preferencialmente via ETF" },
-] as const;
-
-const MODELS: Record<Profile, number[]> = {
-  conservador: [45, 35, 7, 8, 5, 0],
-  moderado: [20, 30, 20, 15, 12, 3],
-  arrojado: [10, 20, 32, 15, 18, 5],
-};
-
-const QUESTIONS = [
+const STEPS: Array<{ title: string; intro: string; questions: Question[] }> = [
   {
-    id: "prazo",
-    q: "Em quanto tempo você pretende usar a maior parte desse dinheiro?",
-    options: [["Menos de 2 anos", 0], ["De 2 a 5 anos", 1], ["Mais de 5 anos", 2]],
+    title: "Situação financeira",
+    intro: "Sua capacidade de correr risco depende da vida real: renda, gastos, reserva e dívidas.",
+    questions: [
+      { key: "idade", q: "Qual é a sua idade?", options: [["Até 24", 0], ["25 a 34", 1], ["35 a 49", 2], ["50 a 64", 3], ["65 ou mais", 4]] },
+      { key: "renda", q: "Renda mensal líquida (R$)", help: "Somando salário, pró-labore e outras rendas, já sem impostos.", money: true },
+      { key: "gastos", q: "Gastos mensais (R$)", help: "Moradia, contas, alimentação, transporte, escola etc.", money: true },
+      { key: "estabilidade", q: "Como é a sua renda?", options: [["Instável / autônomo", 0], ["Variável / empresário", 1], ["CLT", 2], ["Servidor ou aposentado", 3]] },
+      { key: "dependentes", q: "Quantas pessoas dependem da sua renda?", options: [["Nenhuma", 0], ["Uma", 1], ["Duas ou mais", 2]] },
+      { key: "reserva", q: "Quanto você já tem guardado como reserva de emergência (R$)?", help: "Dinheiro com resgate imediato e baixo risco.", money: true },
+      { key: "dividas", q: "Você tem dívidas?", options: [["Nenhuma", 0], ["Financiamento em dia", 1], ["Cartão, cheque especial ou empréstimo pessoal", 2]] },
+    ],
   },
   {
-    id: "queda",
-    q: "Se sua carteira caísse 20% em um mês, o que você faria?",
-    options: [["Resgataria tudo", 0], ["Esperaria recuperar", 1], ["Aproveitaria para aportar mais", 2]],
+    title: "Objetivo e prazo",
+    intro: "O prazo é o fator que mais muda a carteira: quanto mais tempo, mais espaço para a renda variável.",
+    questions: [
+      { key: "objetivo", q: "Qual é o objetivo principal deste dinheiro?", options: [["Segurança / reserva", 0], ["Comprar um bem (imóvel, carro)", 1], ["Renda passiva", 2], ["Aposentadoria", 3], ["Fazer o patrimônio crescer", 4]] },
+      { key: "prazo", q: "Em quantos anos você vai precisar da maior parte do dinheiro?", range: [1, 40] },
+      { key: "inicial", q: "Quanto você vai investir agora (R$)?", money: true },
+      { key: "aporte", q: "Quanto pretende aportar por mês (R$)?", money: true },
+      { key: "meta", q: "Tem um valor-meta ao fim do prazo? (R$, opcional)", help: "Deixe 0 se não tiver uma meta definida.", money: true },
+      { key: "resgates", q: "Vai precisar resgatar parte do dinheiro antes do prazo?", options: [["Não", 0], ["Talvez uma parte", 1], ["Sim, com frequência", 2]] },
+    ],
   },
   {
-    id: "experiencia",
-    q: "Qual sua experiência com investimentos de renda variável?",
-    options: [["Nenhuma", 0], ["Alguma (ações/FIIs)", 1], ["Invisto há anos", 2]],
+    title: "Tolerância a risco",
+    intro: "Aqui não há resposta certa: o que importa é como você reagiria de verdade.",
+    questions: [
+      { key: "queda", q: "Se sua carteira caísse 20% em um mês, o que você faria?", options: [["Venderia tudo", 0], ["Venderia uma parte", 1], ["Esperaria recuperar", 2], ["Aportaria mais", 3]] },
+      { key: "perdaMax", q: "Qual a maior queda temporária em 12 meses que você aceitaria?", options: [["Nenhuma", 0], ["Até 5%", 1], ["Até 10%", 2], ["Até 20%", 3], ["Mais de 20%", 4]] },
+      { key: "cenario", q: "Para R$ 10 mil investidos por 1 ano, qual cenário prefere?", help: "Valores hipotéticos, só para comparar atitudes.",
+        options: [["Ganho certo de R$ 900", 0], ["Entre −R$ 500 e +R$ 2.000", 1], ["Entre −R$ 2.500 e +R$ 4.500", 2]] },
+      { key: "experiencia", q: "Em que você já investiu?", options: [["Só poupança", 0], ["Renda fixa (CDB, Tesouro)", 1], ["Ações ou FIIs", 2], ["Vários anos, inclusive exterior/cripto", 3]] },
+      { key: "conhecimento", q: "Como você avalia seu conhecimento sobre investimentos?", options: [["Iniciante", 0], ["Intermediário", 1], ["Avançado", 2]] },
+    ],
   },
   {
-    id: "objetivo",
-    q: "Qual é o objetivo principal?",
-    options: [["Preservar o patrimônio", 0], ["Equilibrar segurança e crescimento", 1], ["Crescimento no longo prazo", 2]],
+    title: "Preferências",
+    intro: "Ajustes finos que mudam a composição sem mudar o seu perfil.",
+    questions: [
+      { key: "rendaMensal", q: "Prefere receber renda recorrente (FIIs, dividendos)?", options: [["Sim", true], ["Não", false]] },
+      { key: "isencao", q: "Quer priorizar investimentos isentos de IR?", options: [["Sim", true], ["Indiferente", false]] },
+      { key: "exterior", q: "Aceita investir no exterior (dólar)?", options: [["Sim", true], ["Não", false]] },
+      { key: "cripto", q: "Aceita uma pequena parcela em cripto?", options: [["Sim", true], ["Não", false]] },
+    ],
   },
-] as const;
+];
 
-export function PortfolioBuilder() {
-  const [answers, setAnswers] = useState<Record<string, number>>({});
-  const [hasReserve, setHasReserve] = useState<boolean | null>(null);
-  const [amount, setAmount] = useState(10000);
+const DEFAULTS: Partial<Answers> = { renda: 8000, gastos: 5000, reserva: 0, prazo: 8, inicial: 20000, aporte: 1000, meta: 0 };
+const ALL_KEYS = STEPS.flatMap((s) => s.questions.map((q) => q.key));
+const RISK = ["", "Muito baixo", "Baixo", "Médio", "Alto", "Muito alto"];
+const OBJ = ["segurança / reserva", "compra de um bem", "renda passiva", "aposentadoria", "crescimento do patrimônio"];
 
-  const done = QUESTIONS.every((q) => answers[q.id] !== undefined);
-  const profile: Profile | null = useMemo(() => {
-    if (!done) return null;
-    const score = QUESTIONS.reduce((s, q) => s + answers[q.id], 0);
-    // Prazo curto limita o risco independentemente das outras respostas.
-    if (answers.prazo === 0 || score <= 3) return "conservador";
-    return score <= 6 ? "moderado" : "arrojado";
-  }, [answers, done]);
+export function PortfolioBuilder({ cdi = 14, ipca = 4.5 }: { cdi?: number | null; ipca?: number | null }) {
+  const CDI = cdi ?? 14, IPCA = ipca ?? 4.5;
+  const id = useId();
+  const [ans, setAns] = useState<Partial<Answers>>(DEFAULTS);
+  const [step, setStep] = useState(0);
+  const [showResult, setShowResult] = useState(false);
 
-  // Regras que valem acima do perfil:
-  // - prazo menor que 2 anos: sem renda variável (não dá tempo de recuperar uma queda);
-  // - sem reserva de emergência: a parte de renda variável vai primeiro para a reserva (liquidez diária).
-  const noVariable = answers.prazo === 0 || hasReserve === false;
-  const weights = profile
-    ? noVariable
-      ? (() => {
-          const m = MODELS[profile];
-          const variable = m[2] + m[3] + m[4] + m[5];
-          return answers.prazo === 0 ? [m[0] + m[1] + variable - 40, 40, 0, 0, 0, 0] : [m[0] + variable, m[1], 0, 0, 0, 0];
-        })()
-      : MODELS[profile]
-    : null;
+  const set = (k: keyof Answers, v: number | boolean) => setAns((a) => ({ ...a, [k]: v }));
+  const answered = (q: Question) => ans[q.key] !== undefined && ans[q.key] !== null;
+  const stepDone = (i: number) => STEPS[i].questions.every(answered);
+  const total = ALL_KEYS.length;
+  const filled = ALL_KEYS.filter((k) => ans[k] !== undefined).length;
+  const complete = filled === total;
+
+  const result = useMemo(() => {
+    if (!complete) return null;
+    const a = ans as Answers;
+    const b = buildPortfolio(a);
+    const stats = portfolioStats(b.weights, CDI, IPCA);
+    const proj = project(b.investable, a.aporte, a.prazo, stats.ret, stats.vol, a.meta);
+    const need = a.meta > 0 ? requiredMonthly(a.meta, b.investable, a.prazo, stats.ret) : null;
+    const income = b.subs.reduce((s, x) => s + (x.pct / 100) * x.income, 0);
+    const exempt = b.subs.filter((x) => x.exempt).reduce((s, x) => s + x.pct, 0);
+    const liquid = b.subs.filter((x) => /^D\+[0-2]/.test(x.liquidity)).reduce((s, x) => s + x.pct, 0);
+    return { a, b, stats, proj, need, income, exempt, liquid };
+  }, [ans, complete, CDI, IPCA]);
+
+  const current = STEPS[step];
 
   return (
-    <div className="split">
-      <div className="card">
-        <h2 className="h3">Seu perfil</h2>
-        {QUESTIONS.map((q) => (
-          <div className="field" key={q.id}>
-            <label>{q.q}</label>
-            <div className="choice-group">
-              {q.options.map(([label, v]) => (
-                <button key={label} type="button" className="choice" aria-pressed={answers[q.id] === v}
-                  onClick={() => setAnswers((a) => ({ ...a, [q.id]: v }))}>
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
-        ))}
-        <div className="field">
-          <label>Você já tem reserva de emergência (3 a 6 meses de gastos)?</label>
-          <div className="choice-group">
-            <button type="button" className="choice" aria-pressed={hasReserve === true} onClick={() => setHasReserve(true)}>Sim</button>
-            <button type="button" className="choice" aria-pressed={hasReserve === false} onClick={() => setHasReserve(false)}>Ainda não</button>
-          </div>
+    <div className="pb">
+      <div className="card pb-quiz">
+        <div className="pb-progress" aria-hidden>
+          <div style={{ width: `${(filled / total) * 100}%` }} />
         </div>
-        <div className="field">
-          <label htmlFor="pb-amount">Quanto pretende investir (R$)</label>
-          <input id="pb-amount" type="number" min={0} step={100} value={amount}
-            onChange={(e) => setAmount(Math.max(0, Number(e.target.value) || 0))} />
+        <ol className="pb-steps" aria-label="Etapas do questionário">
+          {STEPS.map((s, i) => (
+            <li key={s.title}>
+              <button type="button" className={`pb-step${i === step ? " is-on" : ""}${stepDone(i) ? " is-done" : ""}`}
+                aria-current={i === step ? "step" : undefined} onClick={() => setStep(i)}>
+                <span className="pb-step-n">{stepDone(i) ? "✓" : i + 1}</span>{s.title}
+              </button>
+            </li>
+          ))}
+        </ol>
+        <h2 className="h3">{current.title}</h2>
+        <p className="muted">{current.intro}</p>
+
+        {current.questions.map((q) => {
+          const qid = `${id}-${q.key}`;
+          return (
+            <div className="field pb-q" key={q.key} role="group" aria-labelledby={`${qid}-l`}>
+              <label id={`${qid}-l`} htmlFor={"options" in q ? undefined : qid}>{q.q}</label>
+              {q.help && <small className="dim pb-help">{q.help}</small>}
+              {"options" in q && (
+                <div className="choice-group">
+                  {q.options.map(([label, v]) => (
+                    <button key={label} type="button" className="choice" aria-pressed={ans[q.key] === v} onClick={() => set(q.key, v)}>{label}</button>
+                  ))}
+                </div>
+              )}
+              {"money" in q && (
+                <div className="pb-money">
+                  <span aria-hidden>R$</span>
+                  <input id={qid} type="number" inputMode="decimal" min={0} step={100} value={Number(ans[q.key] ?? 0)}
+                    onChange={(e) => set(q.key, Math.max(0, Number(e.target.value) || 0))} />
+                </div>
+              )}
+              {"range" in q && (
+                <div className="pb-range">
+                  <input id={qid} type="range" min={q.range[0]} max={q.range[1]} value={Number(ans[q.key] ?? q.range[0])}
+                    onChange={(e) => set(q.key, Number(e.target.value))} aria-valuetext={`${ans[q.key]} anos`} />
+                  <output htmlFor={qid}>{Number(ans[q.key])} {ans[q.key] === 1 ? "ano" : "anos"}</output>
+                </div>
+              )}
+            </div>
+          );
+        })}
+
+        <div className="pb-nav">
+          <button type="button" className="btn btn-ghost" onClick={() => setStep((s) => Math.max(0, s - 1))} disabled={step === 0}>Voltar</button>
+          {step < STEPS.length - 1 ? (
+            <button type="button" className="btn btn-primary" onClick={() => setStep((s) => s + 1)}>Próxima etapa</button>
+          ) : (
+            <button type="button" className="btn btn-primary" disabled={!complete}
+              onClick={() => { setShowResult(true); requestAnimationFrame(() => document.getElementById(`${id}-dash`)?.scrollIntoView({ block: "start" })); }}>
+              {complete ? "Ver meu estudo e minha carteira" : `Faltam ${total - filled} respostas`}
+            </button>
+          )}
+        </div>
+      </div>
+
+      {showResult && result && <Dashboard id={`${id}-dash`} r={result} cdi={CDI} ipca={IPCA} />}
+    </div>
+  );
+}
+
+type R = {
+  a: Answers; b: Built; stats: ReturnType<typeof portfolioStats>; proj: ReturnType<typeof project>;
+  need: number | null; income: number; exempt: number; liquid: number;
+};
+
+function Dashboard({ id, r, cdi, ipca }: { id: string; r: R; cdi: number; ipca: number }) {
+  const { a, b, stats, proj, need, income, exempt, liquid } = r;
+  const prof = PROFILES.find((p) => p.id === b.profile)!;
+  const profIdx = PROFILES.findIndex((p) => p.id === b.profile);
+  const last = proj.rows[proj.rows.length - 1];
+  const worst = stats.ret - 2 * stats.vol;
+  const sobra = a.renda - a.gastos;
+  const as = assumptions(cdi, ipca);
+  const capital = b.investable;
+  const base = capital > 0 ? capital : proj.rows[1]?.p50 ?? 0;
+  const baseLbl = capital > 0 ? fmtBRL(capital) : `${fmtBRL(base)} (patrimônio previsto em 1 ano)`;
+  const steps: string[] = [];
+  if (a.dividas === 2) steps.push("Quite primeiro as dívidas caras (cartão, cheque especial, empréstimo pessoal): os juros delas superam qualquer investimento.");
+  if (b.reserve.gap > 0) steps.push(`Complete a reserva de emergência: faltam ${fmtBRL(b.reserve.gap)} (meta de ${fmtBRL(b.reserve.target)}). ${fmtBRL(b.reserve.fromInitial)} do valor inicial vão para ela${b.reserve.monthsToFill ? ` e o restante sai dos aportes em cerca de ${b.reserve.monthsToFill} ${b.reserve.monthsToFill === 1 ? "mês" : "meses"}` : ""}.`);
+  if (capital > 0) steps.push(`Invista ${fmtBRL(capital)} conforme a tabela, começando pela renda fixa e entrando na renda variável em 3 a 6 parcelas mensais.`);
+  else steps.push("Todo o valor inicial vai para a reserva de emergência; a carteira começa a ser montada com os aportes mensais, seguindo os percentuais da tabela.");
+  if (a.aporte > 0) steps.push(`Divida o aporte mensal de ${fmtBRL(a.aporte)} pelos mesmos percentuais (coluna “Aporte/mês”) ou use-o para corrigir a classe que ficou abaixo do alvo.`);
+  steps.push("Rebalanceie a cada 6 meses ou quando uma classe se afastar mais de 5 pontos percentuais do alvo.");
+  steps.push("Refaça este estudo quando mudar renda, objetivo, prazo ou composição da família.");
+
+  return (
+    <section id={id} className="pb-dash" aria-label="Estudo de perfil e carteira">
+      <div className="pb-dash-head">
+        <div>
+          <span className="eyebrow">Estudo de caso</span>
+          <h2>Perfil {prof.label}</h2>
+          <p className="muted">
+            Objetivo de {OBJ[a.objetivo]} em {a.prazo} {a.prazo === 1 ? "ano" : "anos"}. Pontuação final {b.score}/100, combinando a
+            capacidade de correr risco ({b.capacity}/100) com a sua tolerância declarada ({b.tolerance}/100).
+          </p>
+        </div>
+        <ProfileScale index={profIdx} />
+      </div>
+
+      <div className="pb-kpis">
+        <Kpi label="Retorno esperado" value={`${stats.ret.toFixed(1).replace(".", ",")}% a.a.`} foot={`≈ ${(((1 + stats.ret / 100) / (1 + ipca / 100) - 1) * 100).toFixed(1).replace(".", ",")}% acima da inflação (bruto)`} />
+        <Kpi label="Volatilidade estimada" value={`${stats.vol.toFixed(1).replace(".", ",")}% a.a.`} foot="Oscilação típica em um ano" />
+        <Kpi label="Ano ruim (≈ 1 em 40)" value={`${worst >= 0 ? "+" : ""}${worst.toFixed(1).replace(".", ",")}%`} foot={`Em ${baseLbl}: ${fmtBRL((base * worst) / 100)}`} tone={worst < 0 ? "down" : "up"} />
+        <Kpi label={`Patrimônio em ${a.prazo} ${a.prazo === 1 ? "ano" : "anos"}`} value={fmtBRLCompact(last.p50)} foot={`Cenário mediano · investido ${fmtBRLCompact(proj.invested)}`} />
+        <Kpi label="Renda passiva estimada" value={`${fmtBRL((base * income) / 12)}/mês`} foot={`${(income * 100).toFixed(1).replace(".", ",")}% a.a. sobre ${baseLbl}`} />
+        <Kpi label="Isento de IR" value={`${exempt.toFixed(0)}%`} foot={`Liquidez em até D+2: ${liquid.toFixed(0)}%`} />
+      </div>
+
+      {(b.rules.length > 0 || sobra < a.aporte) && (
+        <div className="pb-alerts">
+          {sobra < a.aporte && <p className="notice">O aporte mensal ({fmtBRL(a.aporte)}) é maior que a sobra do orçamento ({fmtBRL(Math.max(0, sobra))}). Revise o valor para não precisar resgatar depois.</p>}
+          {b.rules.map((t) => <p key={t} className="notice notice-info">{t}</p>)}
+        </div>
+      )}
+
+      <div className="pb-grid">
+        <div className="card">
+          <h3>Alocação por classe</h3>
+          <Donut weights={b.weights} />
+        </div>
+        <div className="card">
+          <h3>Capacidade × tolerância</h3>
+          <Meter label="Capacidade de correr risco" value={b.capacity} help="Prazo, idade, renda, dependentes, reserva e dívidas" />
+          <Meter label="Tolerância declarada" value={b.tolerance} help="Reação a quedas, perda aceita, cenário e experiência" />
+          <Meter label="Perfil final" value={b.score} help="A capacidade limita a tolerância" strong />
+          <h3 style={{ marginTop: 18 }}>Reserva de emergência</h3>
+          <Meter label={`${fmtBRL(Math.min(a.reserva + b.reserve.fromInitial, b.reserve.target))} de ${fmtBRL(b.reserve.target)}`}
+            value={b.reserve.target ? Math.min(100, ((a.reserva + b.reserve.fromInitial) / b.reserve.target) * 100) : 100}
+            help={`${a.estabilidade >= 2 ? 6 : 12} meses de gastos${a.dependentes ? ` + ${a.dependentes} por dependente` : ""}`} pct />
+        </div>
+      </div>
+
+      <div className="card pb-proj">
+        <h3>Projeção do patrimônio da carteira</h3>
+        <p className="dim">600 simulações com as premissas abaixo, sem descontar IR. A faixa vai do cenário pessimista (10% piores) ao otimista (10% melhores).</p>
+        <ul className="pb-chart-key" aria-hidden>
+          <li><i className="k-band" />Faixa 10%–90%</li><li><i className="k-med" />Mediano</li><li><i className="k-inv" />Total investido</li>
+          {a.meta > 0 && <li><i className="k-goal" />Meta</li>}
+        </ul>
+        <ProjectionChart rows={proj.rows} invested={(y) => capital + a.aporte * 12 * y} goal={a.meta} />
+        <div className="pb-proj-foot">
+          <span>Pessimista: <strong>{fmtBRL(last.p10)}</strong></span>
+          <span>Mediano: <strong>{fmtBRL(last.p50)}</strong></span>
+          <span>Otimista: <strong>{fmtBRL(last.p90)}</strong></span>
+          {proj.prob !== null && <span>Chance de atingir a meta de {fmtBRL(a.meta)}: <strong>{Math.round(proj.prob * 100)}%</strong></span>}
+          {need !== null && need > 0 && <span>Aporte para a meta no cenário mediano: <strong>{fmtBRL(need)}/mês</strong></span>}
         </div>
       </div>
 
       <div className="card">
-        {!profile || !weights ? (
-          <>
-            <h2 className="h3">Carteira de referência</h2>
-            <p className="muted">Responda às perguntas ao lado para ver uma alocação de referência para o seu perfil.</p>
-          </>
-        ) : (
-          <>
-            <span className="tag" style={{ textTransform: "capitalize" }}>Perfil {profile}</span>
-            <h2 className="h3" style={{ marginTop: 10 }}>Alocação de referência</h2>
-            {hasReserve === false && (
-              <p className="notice" style={{ margin: "10px 0" }}>
-                Antes de investir em renda variável, a prioridade é montar a reserva de emergência em um investimento
-                de liquidez diária e baixo risco (Tesouro Selic ou CDB 100% do CDI com liquidez diária). Por isso a
-                alocação abaixo deixa a renda variável de fora até a reserva estar pronta.
-              </p>
-            )}
-            {answers.prazo === 0 && hasReserve !== false && (
-              <p className="notice" style={{ margin: "10px 0" }}>
-                Para usar o dinheiro em menos de 2 anos, a referência fica só em renda fixa: ações, FIIs e cripto
-                podem estar em queda justamente quando você precisar resgatar.
-              </p>
-            )}
-            <div className="alloc-bar" role="img"
-              aria-label={CLASSES.map((c, i) => `${c.label} ${weights[i]}%`).join(", ")}>
-              {CLASSES.map((c, i) => weights[i] > 0 && (
-                <div key={c.key} className="alloc-seg" style={{ width: `${weights[i]}%`, background: c.color }}
-                  title={`${c.label}: ${weights[i]}%`} />
+        <h3>Carteira detalhada</h3>
+        <p className="dim">Tipos de produto e exemplos são educacionais. Escolha emissores, vencimentos e taxas com cuidado; os tickers são só referências de produtos amplos, não indicação de compra.</p>
+        <div className="table-wrap" tabIndex={0} role="region" aria-label="Carteira detalhada">
+          <table className="pb-table">
+            <thead>
+              <tr><th>Investimento</th><th className="num">%</th><th className="num">Valor</th><th className="num">Aporte/mês</th><th>Risco</th><th>Liquidez</th><th>Imposto</th></tr>
+            </thead>
+            <tbody>
+              {CLASSES.filter((c) => b.weights[c.key] > 0).map((c) => (
+                <ClassRows key={c.key} cls={c.key} label={c.label} color={c.color} weight={b.weights[c.key]} subs={b.subs} capital={capital} aporte={a.aporte} />
               ))}
-            </div>
-            <div className="legend" style={{ marginBottom: 16 }}>
-              {CLASSES.map((c, i) => weights[i] > 0 && (
-                <span key={c.key} className="legend-item"><span className="swatch" style={{ background: c.color }} />{c.label}</span>
-              ))}
-            </div>
-            <div className="table-wrap" tabIndex={0} role="region" aria-label="Carteira de referência">
-              <table>
-                <thead>
-                  <tr><th>Classe</th><th className="num">%</th><th className="num">Valor</th></tr>
-                </thead>
-                <tbody>
-                  {CLASSES.map((c, i) => (
-                    <tr key={c.key}>
-                      <td>
-                        <span className="legend-item"><span className="swatch" style={{ background: c.color }} />{c.label}</span>
-                        <div className="dim">{c.hint}</div>
-                      </td>
-                      <td className="num">{weights[i]}%</td>
-                      <td className="num">{fmtBRL((amount * weights[i]) / 100)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <p className="dim" style={{ marginTop: 14 }}>
-              Modelo educacional de referência, não uma recomendação individual. A alocação ideal depende da sua renda,
-              objetivos, impostos e patrimônio. Fale com um consultor Monixing para um plano personalizado.
-            </p>
-          </>
-        )}
+            </tbody>
+            <tfoot>
+              <tr><th>Total</th><th className="num">100%</th><th className="num">{fmtBRL(capital)}</th><th className="num">{fmtBRL(a.aporte)}</th><th colSpan={3} /></tr>
+            </tfoot>
+          </table>
+        </div>
       </div>
+
+      <div className="pb-grid">
+        <div className="card">
+          <h3>Plano de ação</h3>
+          <ol className="pb-plan">{steps.map((s) => <li key={s}>{s}</li>)}</ol>
+        </div>
+        <div className="card">
+          <h3>Bandas de rebalanceamento</h3>
+          <div className="table-wrap" tabIndex={0} role="region" aria-label="Bandas de rebalanceamento">
+            <table>
+              <thead><tr><th>Classe</th><th className="num">Mín.</th><th className="num">Alvo</th><th className="num">Máx.</th></tr></thead>
+              <tbody>
+                {CLASSES.filter((c) => b.weights[c.key] > 0).map((c) => {
+                  const w = b.weights[c.key], band = w >= 20 ? 5 : w >= 8 ? 3 : 1;
+                  return <tr key={c.key}><td><span className="legend-item"><span className="swatch" style={{ background: c.color }} />{c.label}</span></td>
+                    <td className="num">{Math.max(0, w - band).toFixed(0)}%</td><td className="num">{w.toFixed(1).replace(".", ",")}%</td><td className="num">{(w + band).toFixed(0)}%</td></tr>;
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <details className="card pb-assume">
+        <summary>Premissas usadas nas contas</summary>
+        <p className="dim">Hipóteses de longo prazo, nominais e brutas, a partir do CDI de {cdi.toFixed(2).replace(".", ",")}% e do IPCA de {ipca.toFixed(2).replace(".", ",")}%. Não são promessa de rentabilidade; resultados passados não garantem resultados futuros.</p>
+        <div className="table-wrap" tabIndex={0} role="region" aria-label="Premissas">
+          <table>
+            <thead><tr><th>Classe</th><th className="num">Retorno esperado</th><th className="num">Volatilidade</th></tr></thead>
+            <tbody>{CLASSES.map((c) => <tr key={c.key}><td>{c.label}</td><td className="num">{as[c.key].ret.toFixed(1).replace(".", ",")}% a.a.</td><td className="num">{as[c.key].vol.toFixed(1).replace(".", ",")}%</td></tr>)}</tbody>
+          </table>
+        </div>
+      </details>
+
+      <p className="dim">
+        Estudo educacional de referência, gerado a partir das suas respostas. Não é recomendação individual de investimento nem
+        consultoria (Resolução CVM 19/2021). Para um plano com análise de impostos, previdência, seguros e patrimônio, fale com um
+        consultor Monixing.
+      </p>
+    </section>
+  );
+}
+
+function ClassRows({ cls, label, color, weight, subs, capital, aporte }: { cls: ClassKey; label: string; color: string; weight: number; subs: Array<{ cls: ClassKey; id: string; name: string; examples: string; pct: number; risk: number; liquidity: string; tax: string; why: string }>; capital: number; aporte: number }) {
+  const mine = subs.filter((s) => s.cls === cls);
+  return (
+    <>
+      <tr className="pb-class-row">
+        <th scope="rowgroup" colSpan={1}><span className="legend-item"><span className="swatch" style={{ background: color }} />{label}</span></th>
+        <th className="num">{weight.toFixed(1).replace(".", ",")}%</th>
+        <th className="num">{fmtBRL((capital * weight) / 100)}</th>
+        <th className="num">{fmtBRL((aporte * weight) / 100)}</th>
+        <th colSpan={3} />
+      </tr>
+      {mine.map((s) => (
+        <tr key={s.id}>
+          <td className="pb-sub">
+            <strong>{s.name}</strong>
+            <div className="dim">{s.examples}</div>
+            <div className="dim pb-why">{s.why}</div>
+          </td>
+          <td className="num">{s.pct.toFixed(1).replace(".", ",")}%</td>
+          <td className="num">{fmtBRL((capital * s.pct) / 100)}</td>
+          <td className="num">{fmtBRL((aporte * s.pct) / 100)}</td>
+          <td><span className={`pb-risk r${s.risk}`} title={RISK[s.risk]}><i style={{ width: `${s.risk * 20}%` }} /></span><span className="sr-only">{RISK[s.risk]}</span><span className="dim pb-risk-l">{RISK[s.risk]}</span></td>
+          <td className="dim">{s.liquidity}</td>
+          <td className="dim">{s.tax}</td>
+        </tr>
+      ))}
+    </>
+  );
+}
+
+function Kpi({ label, value, foot, tone }: { label: string; value: string; foot?: string; tone?: "up" | "down" }) {
+  return (
+    <div className="stat">
+      <div className="stat-label">{label}</div>
+      <div className={`stat-value pb-kpi-v ${tone ?? ""}`}>{value}</div>
+      {foot && <div className="stat-foot">{foot}</div>}
     </div>
+  );
+}
+
+function ProfileScale({ index }: { index: number }) {
+  return (
+    <ol className="pb-scale" aria-label={`Perfil ${PROFILES[index].label}, ${index + 1} de ${PROFILES.length}`}>
+      {PROFILES.map((p, i) => <li key={p.id} className={i === index ? "is-on" : i < index ? "is-past" : ""}><span>{p.label}</span></li>)}
+    </ol>
+  );
+}
+
+function Meter({ label, value, help, strong, pct }: { label: string; value: number; help: string; strong?: boolean; pct?: boolean }) {
+  return (
+    <div className={`pb-meter${strong ? " is-strong" : ""}`}>
+      <div className="pb-meter-top"><span>{label}</span><strong>{Math.round(value)}{pct ? "%" : "/100"}</strong></div>
+      <div className="pb-meter-bar" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(value)} aria-label={label}><i style={{ width: `${Math.min(100, value)}%` }} /></div>
+      <small className="dim">{help}</small>
+    </div>
+  );
+}
+
+function Donut({ weights }: { weights: Record<ClassKey, number> }) {
+  const R = 70, C = 2 * Math.PI * R;
+  let off = 0;
+  const segs = CLASSES.filter((c) => weights[c.key] > 0).map((c) => {
+    const len = (weights[c.key] / 100) * C;
+    const s = { ...c, len, off, w: weights[c.key] };
+    off += len;
+    return s;
+  });
+  return (
+    <div className="pb-donut">
+      <svg viewBox="0 0 180 180" role="img" aria-label={segs.map((s) => `${s.label} ${s.w}%`).join(", ")}>
+        <circle cx="90" cy="90" r={R} fill="none" stroke="rgba(148,163,184,0.12)" strokeWidth="26" />
+        {segs.map((s) => (
+          <circle key={s.key} cx="90" cy="90" r={R} fill="none" stroke={s.color} strokeWidth="26"
+            strokeDasharray={`${Math.max(0, s.len - 1.5)} ${C}`} strokeDashoffset={-s.off} transform="rotate(-90 90 90)" />
+        ))}
+        <text x="90" y="86" textAnchor="middle" className="pb-donut-t">Renda variável</text>
+        <text x="90" y="108" textAnchor="middle" className="pb-donut-v">
+          {(weights.acoes + weights.fiis + weights.intl + weights.cripto).toFixed(0)}%
+        </text>
+      </svg>
+      <ul className="pb-donut-legend">
+        {segs.map((s) => <li key={s.key}><span className="swatch" style={{ background: s.color }} />{s.label}<strong>{s.w.toFixed(1).replace(".", ",")}%</strong></li>)}
+      </ul>
+    </div>
+  );
+}
+
+function ProjectionChart({ rows, invested, goal }: { rows: Array<{ year: number; p10: number; p50: number; p90: number }>; invested: (y: number) => number; goal: number }) {
+  const W = 640, H = 240, P = { l: 84, r: 12, t: 22, b: 26 };
+  const maxY = Math.max(...rows.map((r) => r.p90), goal, 1);
+  const n = rows.length - 1 || 1;
+  const x = (i: number) => P.l + (i / n) * (W - P.l - P.r);
+  const y = (v: number) => H - P.b - (v / maxY) * (H - P.t - P.b);
+  const line = (f: (r: (typeof rows)[number]) => number) => rows.map((r, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(f(r)).toFixed(1)}`).join("");
+  const band = `${line((r) => r.p90)}${rows.slice().reverse().map((r, i) => `L${x(rows.length - 1 - i).toFixed(1)},${y(r.p10).toFixed(1)}`).join("")}Z`;
+  const ticks = [0, 0.25, 0.5, 0.75, 1].map((t) => t * maxY);
+  const xt = rows.filter((_, i) => rows.length <= 11 || i % Math.ceil(rows.length / 8) === 0 || i === rows.length - 1);
+  return (
+    <svg className="pb-chart" viewBox={`0 0 ${W} ${H}`} role="img"
+      aria-label={`Projeção: em ${rows[rows.length - 1].year} anos, cenário mediano ${fmtBRL(rows[rows.length - 1].p50)}, pessimista ${fmtBRL(rows[rows.length - 1].p10)}, otimista ${fmtBRL(rows[rows.length - 1].p90)}.`}>
+      {ticks.map((t) => (
+        <g key={t}>
+          <line x1={P.l} x2={W - P.r} y1={y(t)} y2={y(t)} className="pb-grid-l" />
+          <text x={P.l - 8} y={y(t) + 4} textAnchor="end" className="pb-axis">{fmtBRLCompact(t)}</text>
+        </g>
+      ))}
+      {xt.map((r) => <text key={r.year} x={x(r.year)} y={H - 6} textAnchor="middle" className="pb-axis">{r.year}a</text>)}
+      <path d={band} className="pb-band" />
+      <path d={rows.map((r, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(invested(r.year)).toFixed(1)}`).join("")} className="pb-inv" />
+      <path d={line((r) => r.p50)} className="pb-med" />
+      {goal > 0 && goal <= maxY && <>
+        <line x1={P.l} x2={W - P.r} y1={y(goal)} y2={y(goal)} className="pb-goal" />
+        <text x={W - P.r} y={y(goal) - 6} textAnchor="end" className="pb-axis pb-goal-t">meta</text>
+      </>}
+    </svg>
   );
 }

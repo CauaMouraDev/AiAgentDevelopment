@@ -48,9 +48,6 @@ export function Header() {
           <MonixingLogo ref={logo} size={44} spinDuration={1.6} />
           <span className="wordmark">MONIXING</span>
         </Link>
-        <button className="nav-toggle" aria-label={open ? "Fechar menu" : "Abrir menu"} aria-expanded={open} aria-controls="nav-principal" onClick={() => setOpen((o) => !o)}>
-          <IconMenu />
-        </button>
         <nav id="nav-principal" className={`nav ${open ? "open" : ""}`} aria-label="Principal">
           {LINKS.map((l) => (
             <Link key={l.href} href={l.href} className={pathname.startsWith(l.href) ? "active" : ""} aria-current={pathname.startsWith(l.href) ? "page" : undefined} onClick={() => setOpen(false)}>
@@ -68,6 +65,16 @@ export function Header() {
             );
           })()}
         </nav>
+        <div className="header-right">
+          <Link href={signedIn ? "/conta" : "/entrar"} className="header-acc" onClick={() => setOpen(false)}
+            aria-label={signedIn ? "Minha conta" : "Entrar ou criar conta"}>
+            <svg viewBox="0 0 24 24" aria-hidden width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></svg>
+            <span>{signedIn ? "Conta" : "Entrar"}</span>
+          </Link>
+          <button className="nav-toggle" aria-label={open ? "Fechar menu" : "Abrir menu"} aria-expanded={open} aria-controls="nav-principal" onClick={() => setOpen((o) => !o)}>
+            <IconMenu />
+          </button>
+        </div>
       </div>
     </header>
   );

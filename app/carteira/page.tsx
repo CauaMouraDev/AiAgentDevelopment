@@ -27,12 +27,12 @@ export default async function CarteiraPage() {
           <h1>Monte sua carteira</h1>
           <p className="lead">
             Uma boa carteira começa pelo perfil: prazo, objetivo e o quanto você aguenta ver o patrimônio oscilar.
-            Responda às perguntas e veja uma alocação de referência entre as classes de ativos.
+            Responda a 22 perguntas em 4 etapas e receba um estudo do seu perfil com dashboard, projeção do patrimônio e uma carteira de referência detalhada por produto.
           </p>
         </div>
       </section>
       <section className="section-tight">
-        <div className="container"><PortfolioBuilder /></div>
+        <div className="container"><PortfolioBuilder cdi={cdi?.value ?? null} ipca={ipca?.value ?? null} /></div>
       </section>
       <section className="section">
         <div className="container">
