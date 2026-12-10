@@ -1546,3 +1546,4 @@ html[data-motion="off"] .gx-sync.is-saving .gx-dot { animation: none; }
   .nav a.nav-account { margin-left: 4px; }
 }
 .acc-check { display: flex; width: fit-content; }
+.eyebrow abbr { text-decoration: none; cursor: help; }

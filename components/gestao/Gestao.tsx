@@ -230,7 +230,7 @@ function Workspace({ mode, data, onChange, onReset }: {
 
       <aside className="gx-side" aria-label="Diagnóstico">
         <div className="card gx-score">
-          <span className="eyebrow">Índice Fix your pocket</span>
+          <span className="eyebrow">Índice <abbr title="Fix your pocket">FYP</abbr></span>
           {empty ? (
             <p className="dim gx-empty">Preencha {mode === "empresa" ? "o faturamento" : "a renda"} para calcular o índice.</p>
           ) : (
