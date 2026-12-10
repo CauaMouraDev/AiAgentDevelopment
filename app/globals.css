@@ -1164,3 +1164,6 @@ html[data-motion="off"] .fa-btn:hover { transform: none; }
 .pb-save .pb-save-msg { grid-column: 1 / -1; margin: 0; }
 @media (max-width: 640px) { .pb-save { grid-template-columns: 1fr; } }
 .acc-inv { margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--border); }
+.choice-multi { display: inline-flex; align-items: center; gap: 8px; }
+.choice-box { display: inline-grid; place-items: center; width: 16px; height: 16px; border: 1px solid var(--border-strong); border-radius: 3px; font-size: 0.7rem; line-height: 1; color: #04111d; }
+.choice-multi[aria-pressed="true"] .choice-box { background: var(--accent); border-color: var(--accent); }

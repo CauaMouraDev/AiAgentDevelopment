@@ -6,14 +6,15 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { loadProfile, saveProfile } from "@/lib/investorProfile";
 import { fmtBRL, fmtBRLCompact } from "@/lib/format";
 import {
-  CLASSES, PROFILES, assumptions, buildPortfolio, portfolioStats, project, requiredMonthly,
+  CLASSES, EXPERIENCE_OPTIONS, PROFILES, assumptions, experienceLevel, buildPortfolio, portfolioStats, project, requiredMonthly,
   type Answers, type Built, type ClassKey,
 } from "@/lib/portfolio";
 
+type Multi = { key: keyof Answers; q: string; help?: string; multi: Array<[string, number]> };
 type Choice = { key: keyof Answers; q: string; help?: string; options: Array<[string, number | boolean]> };
 type Money = { key: keyof Answers; q: string; help?: string; money: true; min?: number };
 type Range = { key: keyof Answers; q: string; help?: string; range: [number, number] };
-type Question = Choice | Money | Range;
+type Question = Choice | Money | Range | Multi;
 
 const STEPS: Array<{ title: string; intro: string; questions: Question[] }> = [
   {
@@ -49,7 +50,7 @@ const STEPS: Array<{ title: string; intro: string; questions: Question[] }> = [
       { key: "perdaMax", q: "Qual a maior queda temporária em 12 meses que você aceitaria?", options: [["Nenhuma", 0], ["Até 5%", 1], ["Até 10%", 2], ["Até 20%", 3], ["Mais de 20%", 4]] },
       { key: "cenario", q: "Para R$ 10 mil investidos por 1 ano, qual cenário prefere?", help: "Valores hipotéticos, só para comparar atitudes.",
         options: [["Ganho certo de R$ 900", 0], ["Entre −R$ 500 e +R$ 2.000", 1], ["Entre −R$ 2.500 e +R$ 4.500", 2]] },
-      { key: "experiencia", q: "Em que você já investiu?", options: [["Só poupança", 0], ["Renda fixa (CDB, Tesouro)", 1], ["Ações ou FIIs", 2], ["Vários anos, inclusive exterior/cripto", 3]] },
+      { key: "experiencias", q: "Em que você já investiu?", help: "Marque todas as opções que se aplicam.", multi: EXPERIENCE_OPTIONS },
       { key: "conhecimento", q: "Como você avalia seu conhecimento sobre investimentos?", options: [["Iniciante", 0], ["Intermediário", 1], ["Avançado", 2]] },
     ],
   },
@@ -117,10 +118,15 @@ export function PortfolioBuilder({ cdi = 14, ipca = 4.5 }: { cdi?: number | null
     setDirty(false);
     setSaveMsg({ ok: true, text: "Perfil salvo na sua conta." });
   }
-  const answered = (q: Question) => ans[q.key] !== undefined && ans[q.key] !== null;
+  const answered = (q: Question) => ("multi" in q ? Number(ans[q.key] ?? 0) > 0 : ans[q.key] !== undefined && ans[q.key] !== null);
+  const toggle = (k: keyof Answers, bit: number) => {
+    const mask = Number(ans[k] ?? 0) ^ (1 << bit);
+    setAns((a) => ({ ...a, [k]: mask || undefined, experiencia: experienceLevel(mask) }));
+    setDirty(true); setSaveMsg(null);
+  };
   const stepDone = (i: number) => STEPS[i].questions.every(answered);
   const total = ALL_KEYS.length;
-  const filled = ALL_KEYS.filter((k) => ans[k] !== undefined).length;
+  const filled = STEPS.flatMap((st) => st.questions).filter(answered).length;
   const complete = filled === total;
 
   const result = useMemo(() => {
@@ -161,13 +167,22 @@ export function PortfolioBuilder({ cdi = 14, ipca = 4.5 }: { cdi?: number | null
           const qid = `${id}-${q.key}`;
           return (
             <div className="field pb-q" key={q.key} role="group" aria-labelledby={`${qid}-l`}>
-              <label id={`${qid}-l`} htmlFor={"options" in q ? undefined : qid}>{q.q}</label>
+              <label id={`${qid}-l`} htmlFor={"money" in q || "range" in q ? qid : undefined}>{q.q}</label>
               {q.help && <small className="dim pb-help">{q.help}</small>}
               {"options" in q && (
                 <div className="choice-group">
                   {q.options.map(([label, v]) => (
                     <button key={label} type="button" className="choice" aria-pressed={ans[q.key] === v} onClick={() => set(q.key, v)}>{label}</button>
                   ))}
+                </div>
+              )}
+              {"multi" in q && (
+                <div className="choice-group">
+                  {q.multi.map(([label], i) => {
+                    const on = (Number(ans[q.key] ?? 0) & (1 << i)) !== 0;
+                    return <button key={label} type="button" className="choice choice-multi" aria-pressed={on} onClick={() => toggle(q.key, i)}>
+                      <span className="choice-box" aria-hidden>{on ? "✓" : ""}</span>{label}</button>;
+                  })}
                 </div>
               )}
               {"money" in q && (

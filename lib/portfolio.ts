@@ -23,6 +23,7 @@ export type Answers = {
   queda: number; // 0 vende tudo · 1 vende parte · 2 espera · 3 aporta mais
   perdaMax: number; // 0 nenhuma · 1 até 5% · 2 até 10% · 3 até 20% · 4 mais de 20%
   cenario: number; // 0 seguro · 1 equilibrado · 2 agressivo
+  experiencias?: number; // bits das classes que já investiu (ver EXPERIENCE_OPTIONS); define "experiencia"
   experiencia: number; // 0 só poupança · 1 renda fixa · 2 ações/FIIs · 3 vários anos, inclusive exterior/cripto
   conhecimento: number; // 0 iniciante · 1 intermediário · 2 avançado
   exterior: boolean;
@@ -30,6 +31,18 @@ export type Answers = {
   rendaMensal: boolean; // prefere renda recorrente (FIIs, dividendos)
   isencao: boolean; // prioriza investimentos isentos de IR
 };
+
+/** Opções de "Em que você já investiu?" (múltipla escolha): [rótulo, nível de experiência que a opção indica] */
+export const EXPERIENCE_OPTIONS: Array<[string, number]> = [
+  ["Poupança", 0], ["Renda fixa (CDB, Tesouro)", 1], ["Fundos ou previdência", 1], ["Ações", 2], ["FIIs", 2], ["Exterior", 3], ["Cripto", 3],
+];
+/** Nível de experiência a partir das opções marcadas: o maior nível marcado (exterior/cripto só contam 3 com renda variável). */
+export function experienceLevel(mask: number) {
+  const lv = EXPERIENCE_OPTIONS.filter((_, i) => mask & (1 << i)).map(([, l]) => l);
+  if (!lv.length) return 0;
+  const max = Math.max(...lv);
+  return max === 3 && !(mask & ((1 << 3) | (1 << 4))) ? 2 : max;
+}
 
 export const PROFILES = [
   { id: "conservador", label: "Conservador" },

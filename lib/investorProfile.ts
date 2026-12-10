@@ -22,6 +22,8 @@ export function cleanAnswers(raw: unknown): Answers | null {
     if (!Number.isFinite(v)) return null;
     out[k] = Math.min(MAX, Math.max(0, v));
   }
+  const mask = Number(r.experiencias);
+  if (Number.isInteger(mask) && mask > 0 && mask < 128) out.experiencias = mask;
   for (const k of BOOL_KEYS) {
     if (typeof r[k] !== "boolean") return null;
     out[k] = r[k] as boolean;
