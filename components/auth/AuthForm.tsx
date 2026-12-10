@@ -58,7 +58,10 @@ export function AuthForm() {
     setStatus({ kind: "busy" });
     // Registra o aceite para gravar no perfil quando a pessoa voltar do Google/Apple
     try { localStorage.setItem("mx-terms-pending", LEGAL.atualizadoEm); } catch {}
-    const { error } = await supabase.auth.signInWithOAuth({ provider, options: { redirectTo: `${origin}${cb}` } });
+    // O aceite dos Termos viaja no endereço de retorno e é gravado no perfil pelo /auth/callback
+    const ret = new URL(`${origin}${cb}`);
+    if (terms) ret.searchParams.set("terms", LEGAL.atualizadoEm);
+    const { error } = await supabase.auth.signInWithOAuth({ provider, options: { redirectTo: ret.toString() } });
     if (error) setStatus({ kind: "error", msg: authError(error.message) });
   }
 

@@ -20,7 +20,7 @@ export async function supabaseServer(): Promise<SupabaseClient | null> {
 
 /** Cliente administrativo (chave service_role). Só no servidor; ignora RLS. */
 export function supabaseAdmin(): SupabaseClient | null {
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY ?? process.env.SUPABASE_SECRET_KEY;
   if (!SUPABASE_URL || !key) return null;
   return createClient(SUPABASE_URL, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }

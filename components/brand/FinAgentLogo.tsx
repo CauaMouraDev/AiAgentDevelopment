@@ -44,7 +44,10 @@ const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
 const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-const easeOutBack = (t: number) => 1 + 2.70158 * Math.pow(t - 1, 3) + 1.70158 * Math.pow(t - 1, 2);
+const easeOutQuint = (t: number) => 1 - Math.pow(1 - t, 5);
+const smooth = (a: number, b: number, t: number) => { const x = clamp((t - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
+/** Curva de Bézier quadrática: posição ao longo do caminho curvo de cada cubo */
+const bez = (a: number, q: number, b: number, t: number) => (1 - t) * (1 - t) * a + 2 * (1 - t) * t * q + t * t * b;
 const mix = (a: RGB, b: RGB, t: number): RGB => [Math.round(lerp(a[0], b[0], t)), Math.round(lerp(a[1], b[1], t)), Math.round(lerp(a[2], b[2], t))];
 const rgba = (c: RGB, a: number) => `rgba(${c[0]},${c[1]},${c[2]},${clamp(a, 0, 1).toFixed(3)})`;
 
@@ -61,7 +64,7 @@ type Pal = ReturnType<typeof palette>;
 
 const hash = (n: number) => Math.abs((Math.sin(n) * 9182.3) % 1);
 
-type Voxel = { nx: number; ny: number; sf: number; delay: number; ox: number; oy: number; s0: number; shade: number };
+type Voxel = { nx: number; ny: number; sf: number; delay: number; ox: number; oy: number; qx: number; qy: number; s0: number; shade: number; spin: number };
 function buildVoxels(steps: number): Voxel[] {
   const out: Voxel[] = [];
   const step = 2 / steps;
@@ -71,7 +74,11 @@ function buildVoxels(steps: number): Voxel[] {
       if (d > 0.94) continue;
       const j = hash(gx * 15.7 + gy * 41.3);
       const ang = Math.atan2(ny, nx) + (j - 0.5) * 1.1, dist = 1.65 + j * 1.95;
-      out.push({ nx, ny, sf: step * 0.47, delay: clamp(d * 0.46 + j * 0.22, 0, 0.64), ox: Math.cos(ang) * dist, oy: Math.sin(ang) * dist, s0: 0.14 + j * 0.3, shade: 0.72 + j * 0.35 });
+      const ox = Math.cos(ang) * dist, oy = Math.sin(ang) * dist;
+      // Ponto de controle da curva: desvia para o lado, como um enxame em espiral (sem linha reta)
+      const dx = nx - ox, dy = ny - oy, len = Math.hypot(dx, dy) || 1, side = j > 0.5 ? 1 : -1;
+      const qx = (ox + nx) / 2 + (-dy / len) * len * 0.34 * side, qy = (oy + ny) / 2 + (dx / len) * len * 0.34 * side;
+      out.push({ nx, ny, sf: step * 0.47, delay: clamp(d * 0.46 + j * 0.22, 0, 0.64), ox, oy, qx, qy, s0: 0.14 + j * 0.3, shade: 0.72 + j * 0.35, spin: (j - 0.5) * 2 });
     }
   return out.sort((a, b) => a.ny + a.nx * 0.25 - (b.ny + b.nx * 0.25));
 }
@@ -127,7 +134,7 @@ const calm = () =>
   (document.documentElement.dataset.motion === "off" || window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 
 export const FinAgentLogo = forwardRef<FinAgentLogoHandle, Props>(function FinAgentLogo(
-  { size, variant = "mark", intro = false, autoAnalyze = false, clickToAnalyze = false, hoverAnalyze = false, analyzeDuration = 3.1, assemblyDuration = 1.85, className = "", label, onStatus },
+  { size, variant = "mark", intro = false, autoAnalyze = false, clickToAnalyze = false, hoverAnalyze = false, analyzeDuration = 3.1, assemblyDuration = 2.2, className = "", label, onStatus },
   ref,
 ) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -373,11 +380,25 @@ export const FinAgentLogo = forwardRef<FinAgentLogoHandle, Props>(function FinAg
       c.fillStyle = aura;
       c.beginPath(); c.arc(cx, cy, R * 1.25, 0, Math.PI * 2); c.fill();
 
+      // Cubos chegam até ~80% do tempo; nos 35% finais o núcleo surge enquanto eles se dissolvem nele
+      const fadeOut = 1 - smooth(0.7, 1, progress);
       for (const v of voxels) {
-        const lt = clamp((progress - v.delay) / (1 - v.delay), 0, 1);
+        const lt = clamp((progress - v.delay * 0.55) / 0.45, 0, 1);
         if (lt <= 0) continue;
-        const e = easeOutBack(lt);
-        voxel(cx + lerp(v.ox, v.nx, e) * R, cy + lerp(v.oy, v.ny, e) * R, R * v.sf * lerp(v.s0, 1, easeOutCubic(lt)) * 1.12, clamp(lt * 1.45, 0, 0.96), v.shade, p);
+        const draw = (t: number, a: number) => {
+          const e = easeOutQuint(t);
+          // "respiração" amortecida ao encaixar: cresce um pouco e assenta, sem tranco
+          const settle = t > 0.6 ? Math.sin((t - 0.6) / 0.4 * Math.PI) * 0.07 * (1 - t) * 2.5 : 0;
+          const sz = R * v.sf * lerp(v.s0, 1, easeOutCubic(t)) * 1.12 * (1 + settle);
+          voxel(cx + bez(v.ox, v.qx, v.nx, e) * R, cy + bez(v.oy, v.qy, v.ny, e) * R, sz, a, v.shade, p);
+        };
+        // Rastro: duas cópias atrás enquanto o cubo ainda está em movimento rápido
+        if (lt < 0.8) {
+          const k = 1 - lt / 0.8;
+          draw(Math.max(0, lt - 0.07), 0.22 * k * fadeOut);
+          draw(Math.max(0, lt - 0.035), 0.4 * k * fadeOut);
+        }
+        draw(lt, smooth(0, 0.3, lt) * 0.96 * (0.15 + 0.85 * fadeOut));
       }
 
       if (progress < 0.95) {
@@ -625,8 +646,12 @@ export const FinAgentLogo = forwardRef<FinAgentLogoHandle, Props>(function FinAg
       if (full) background(now);
       ripples(now);
       shield(now);
-      if (st.assembling) assembly(prog);
-      else core(now);
+      if (st.assembling) {
+        assembly(prog);
+        // Transição cruzada: o núcleo aparece por baixo dos cubos, sem corte seco no fim
+        const k = smooth(0.62, 1, prog);
+        if (k > 0) { c.save(); c.globalAlpha = k; core(now); c.restore(); }
+      } else core(now);
     }
 
     function schedule() {
