@@ -29,6 +29,9 @@ export function AuthForm() {
   const router = useRouter();
   const params = useSearchParams();
   const supabase = supabaseBrowser();
+  const rawNext = params.get("next");
+  const next = rawNext && rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/conta";
+  const cb = `/auth/callback${next !== "/conta" ? `?next=${encodeURIComponent(next)}` : ""}`;
   const [mode, setMode] = useState<Mode>(params.get("modo") === "criar" ? "criar" : "entrar");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -40,8 +43,8 @@ export function AuthForm() {
 
   // Quem já está logado vai direto para a conta
   useEffect(() => {
-    supabase?.auth.getUser().then(({ data }) => { if (data.user) router.replace("/conta"); });
-  }, [supabase, router]);
+    supabase?.auth.getUser().then(({ data }) => { if (data.user) router.replace(next); });
+  }, [supabase, router, next]);
 
   const origin = typeof window !== "undefined" ? window.location.origin : "";
   // Sem as chaves do Supabase o formulário aparece completo, mas avisa que o acesso ainda não está ativo
@@ -55,7 +58,7 @@ export function AuthForm() {
     setStatus({ kind: "busy" });
     // Registra o aceite para gravar no perfil quando a pessoa voltar do Google/Apple
     try { localStorage.setItem("mx-terms-pending", LEGAL.atualizadoEm); } catch {}
-    const { error } = await supabase.auth.signInWithOAuth({ provider, options: { redirectTo: `${origin}/auth/callback` } });
+    const { error } = await supabase.auth.signInWithOAuth({ provider, options: { redirectTo: `${origin}${cb}` } });
     if (error) setStatus({ kind: "error", msg: authError(error.message) });
   }
 
@@ -82,10 +85,10 @@ export function AuthForm() {
       setStatus({ kind: "busy" });
       const { data, error } = await supabase.auth.signUp({
         email: mail, password,
-        options: { emailRedirectTo: `${origin}/auth/callback`, data: { full_name: name.trim(), terms_version: LEGAL.atualizadoEm } },
+        options: { emailRedirectTo: `${origin}${cb}`, data: { full_name: name.trim(), terms_version: LEGAL.atualizadoEm } },
       });
       if (error) { setStatus({ kind: "error", msg: authError(error.message) }); return; }
-      if (data.session) { router.replace("/conta"); return; }
+      if (data.session) { router.replace(next); return; }
       setStatus({ kind: "ok", msg: `Conta criada! Enviamos um link de confirmação para ${mail}. Abra o e-mail para ativar o acesso.` });
       setPassword("");
       return;
@@ -94,7 +97,7 @@ export function AuthForm() {
     setStatus({ kind: "busy" });
     const { error } = await supabase.auth.signInWithPassword({ email: mail, password });
     if (error) { setStatus({ kind: "error", msg: authError(error.message) }); return; }
-    router.replace("/conta");
+    router.replace(next);
     router.refresh();
   }
 

@@ -5,6 +5,10 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { authError } from "./authErrors";
+import Link from "next/link";
+import { deleteProfile, loadProfile, type SavedProfile } from "@/lib/investorProfile";
+import { PROFILES } from "@/lib/portfolio";
+import { fmtBRL } from "@/lib/format";
 
 type Profile = { full_name: string | null; email: string | null; provider: string | null; created_at: string; terms_version: string | null };
 const PROVIDER: Record<string, string> = { email: "E-mail e senha", google: "Google", apple: "Apple" };
@@ -19,6 +23,7 @@ export function AccountPanel() {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [inv, setInv] = useState<SavedProfile | null>(null);
 
   useEffect(() => {
     if (!supabase) { router.replace("/entrar"); return; }
@@ -35,6 +40,7 @@ export function AccountPanel() {
         p.terms_version = pending;
       }
       setProfile(p);
+      setInv(await loadProfile(supabase, data.user.id));
       setName(p?.full_name ?? (data.user.user_metadata?.full_name as string) ?? "");
     })();
   }, [supabase, router]);
@@ -48,6 +54,14 @@ export function AccountPanel() {
     const { error } = await supabase.from("profiles").update({ full_name: name.trim().slice(0, 80), updated_at: new Date().toISOString() }).eq("id", user.id);
     setBusy(false);
     setMsg(error ? { ok: false, text: authError(error.message) } : { ok: true, text: "Dados salvos." });
+  }
+
+  async function removeInv() {
+    if (!supabase || !user) return;
+    const { error } = await deleteProfile(supabase, user.id);
+    if (error) { setMsg({ ok: false, text: "Não foi possível apagar o perfil agora." }); return; }
+    setInv(null);
+    setMsg({ ok: true, text: "Perfil de investidor apagado." });
   }
 
   async function logout() {
@@ -86,9 +100,28 @@ export function AccountPanel() {
       </form>
       <p role="status" aria-live="polite" className={`auth-msg ${msg ? (msg.ok ? "up" : "down") : "sr-only"}`}>{msg?.text ?? ""}</p>
 
+      <section className="acc-inv" aria-labelledby={`${id}-inv`}>
+        <h2 id={`${id}-inv`} className="h3">Meu perfil de investidor</h2>
+        {inv ? (
+          <>
+            <dl className="acc-info">
+              <div><dt>Perfil</dt><dd>{PROFILES.find((p) => p.id === inv.profile)?.label ?? inv.profile} ({inv.score}/100)</dd></div>
+              <div><dt>Objetivo</dt><dd>{["Segurança / reserva", "Comprar um bem", "Renda passiva", "Aposentadoria", "Crescimento"][inv.answers.objetivo]} em {inv.answers.prazo} anos</dd></div>
+              <div><dt>Renda / gastos</dt><dd>{fmtBRL(inv.answers.renda)} / {fmtBRL(inv.answers.gastos)} por mês</dd></div>
+              <div><dt>Preferências</dt><dd>{[inv.answers.rendaMensal && "renda recorrente", inv.answers.isencao && "isentos de IR", inv.answers.exterior && "exterior", inv.answers.cripto && "cripto"].filter(Boolean).join(", ") || "nenhuma"}</dd></div>
+              <div><dt>Atualizado</dt><dd>{new Date(inv.updated_at).toLocaleDateString("pt-BR")}</dd></div>
+            </dl>
+            <p><Link className="btn btn-primary" href="/carteira">Ver ou refazer o estudo</Link>{" "}
+              <button type="button" className="btn btn-ghost" onClick={removeInv}>Apagar perfil</button></p>
+          </>
+        ) : (
+          <p className="dim">Você ainda não salvou um estudo. <Link href="/carteira">Monte sua carteira</Link> e clique em “Salvar na minha conta”.</p>
+        )}
+      </section>
+
       <details className="acc-danger">
         <summary>Excluir minha conta</summary>
-        <p className="dim">Apaga sua conta e o seu perfil de forma definitiva (LGPD, art. 18, VI). Não dá para desfazer.</p>
+        <p className="dim">Apaga sua conta, o seu perfil e o perfil de investidor salvo de forma definitiva (LGPD, art. 18, VI). Não dá para desfazer.</p>
         {confirmDelete ? (
           <p>
             <button type="button" className="btn acc-del" onClick={remove} disabled={busy}>Sim, excluir definitivamente</button>{" "}

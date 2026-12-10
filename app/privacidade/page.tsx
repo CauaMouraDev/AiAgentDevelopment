@@ -46,6 +46,18 @@ export default function PrivacidadePage() {
             <td>Até você excluir a conta em “Minha conta”, o que apaga os dados de forma definitiva</td>
           </tr>
           <tr>
+            <td>Perfil de investidor salvo na conta (opcional)</td>
+            <td>
+              Respostas do estudo em “Montar carteira”: faixa de idade, renda e gastos mensais, reserva, estabilidade da renda,
+              dependentes, situação de dívidas, objetivo, prazo, valores a investir e meta, tolerância a risco e preferências
+              (renda recorrente, isenção de IR, exterior, cripto), além do perfil e da alocação calculados. Não pedimos CPF,
+              banco nem dados de contas
+            </td>
+            <td>Guardar o seu estudo para você reabrir, comparar e atualizar depois</td>
+            <td>Consentimento (inciso I), dado ao clicar em “Salvar na minha conta”</td>
+            <td>Até você apagar o perfil ou excluir a conta em “Minha conta”. Sem salvar, as respostas ficam só no seu navegador</td>
+          </tr>
+          <tr>
             <td>Inscrição na newsletter</td>
             <td>E-mail, data e hora do consentimento e versão desta política</td>
             <td>Enviar a Monixing Daily</td>
@@ -77,7 +89,7 @@ export default function PrivacidadePage() {
       <ul>
         <li><strong>Anthropic, PBC</strong> (EUA): processa as mensagens do FinAgent AI e gera a newsletter. Pelos termos comerciais da Anthropic, dados enviados pela API não são usados para treinar os modelos dela.</li>
         <li><strong>Vercel Inc.</strong> (EUA): hospedagem do site.</li>
-        <li><strong>Supabase Inc.</strong> (EUA): banco de dados e autenticação; armazena os dados da conta e a lista da newsletter.</li>
+        <li><strong>Supabase Inc.</strong> (EUA): banco de dados e autenticação; armazena os dados da conta, o perfil de investidor salvo e a lista da newsletter.</li>
         <li><strong>Google e Apple</strong>: só se você escolher entrar com eles; confirmam sua identidade e nos enviam nome, e-mail e foto.</li>
         <li>
           <strong>Fontes de dados públicos</strong> (Banco Central, Tesouro Transparente, brapi.dev, CoinGecko, InfoMoney,

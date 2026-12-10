@@ -1159,3 +1159,8 @@ html[data-motion="off"] .fa-btn:hover { transform: none; }
 .pb-chart-key .k-inv { border-top: 1.5px dashed var(--text-dim); }
 .pb-chart-key .k-goal { border-top: 1.5px dashed var(--viz-4); }
 .pb > *, .pb-dash > *, .pb-grid > * { min-width: 0; }
+.pb-save { display: grid; grid-template-columns: 1fr auto; gap: 8px 20px; align-items: center; }
+.pb-save p { margin: 4px 0 0; }
+.pb-save .pb-save-msg { grid-column: 1 / -1; margin: 0; }
+@media (max-width: 640px) { .pb-save { grid-template-columns: 1fr; } }
+.acc-inv { margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--border); }

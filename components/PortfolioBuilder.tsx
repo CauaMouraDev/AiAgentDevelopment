@@ -1,6 +1,9 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
+import Link from "next/link";
+import { useEffect, useId, useMemo, useState } from "react";
+import { supabaseBrowser } from "@/lib/supabase/client";
+import { loadProfile, saveProfile } from "@/lib/investorProfile";
 import { fmtBRL, fmtBRLCompact } from "@/lib/format";
 import {
   CLASSES, PROFILES, assumptions, buildPortfolio, portfolioStats, project, requiredMonthly,
@@ -73,8 +76,47 @@ export function PortfolioBuilder({ cdi = 14, ipca = 4.5 }: { cdi?: number | null
   const [ans, setAns] = useState<Partial<Answers>>(DEFAULTS);
   const [step, setStep] = useState(0);
   const [showResult, setShowResult] = useState(false);
+  // Conta: null = não sabemos ainda; "" = visitante; id = logado
+  const [userId, setUserId] = useState<string | null>(null);
+  const [savedAt, setSavedAt] = useState<string | null>(null);
+  const [dirty, setDirty] = useState(false);
+  const [saveMsg, setSaveMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [saving, setSaving] = useState(false);
 
-  const set = (k: keyof Answers, v: number | boolean) => setAns((a) => ({ ...a, [k]: v }));
+  // Se a pessoa está logada e já salvou um perfil, reabre o estudo com as respostas dela
+  useEffect(() => {
+    const sb = supabaseBrowser();
+    if (!sb) { setUserId(""); return; }
+    let alive = true;
+    (async () => {
+      const { data } = await sb.auth.getUser();
+      if (!alive) return;
+      const uid = data.user?.id ?? "";
+      setUserId(uid);
+      if (!uid) return;
+      const saved = await loadProfile(sb, uid);
+      if (!alive || !saved) return;
+      setAns(saved.answers);
+      setSavedAt(saved.updated_at);
+      setStep(STEPS.length - 1);
+      setShowResult(true);
+    })();
+    return () => { alive = false; };
+  }, []);
+
+  const set = (k: keyof Answers, v: number | boolean) => { setAns((a) => ({ ...a, [k]: v })); setDirty(true); setSaveMsg(null); };
+
+  async function persist() {
+    const sb = supabaseBrowser();
+    if (!sb || !userId || !result) return;
+    setSaving(true);
+    const { error } = await saveProfile(sb, userId, result.a, result.b);
+    setSaving(false);
+    if (error) { setSaveMsg({ ok: false, text: "Não foi possível salvar agora. Tente novamente." }); return; }
+    setSavedAt(new Date().toISOString());
+    setDirty(false);
+    setSaveMsg({ ok: true, text: "Perfil salvo na sua conta." });
+  }
   const answered = (q: Question) => ans[q.key] !== undefined && ans[q.key] !== null;
   const stepDone = (i: number) => STEPS[i].questions.every(answered);
   const total = ALL_KEYS.length;
@@ -159,7 +201,12 @@ export function PortfolioBuilder({ cdi = 14, ipca = 4.5 }: { cdi?: number | null
         </div>
       </div>
 
-      {showResult && result && <Dashboard id={`${id}-dash`} r={result} cdi={CDI} ipca={IPCA} />}
+      {showResult && result && (
+        <>
+          <SaveBar userId={userId} savedAt={savedAt} dirty={dirty} saving={saving} msg={saveMsg} onSave={persist} />
+          <Dashboard id={`${id}-dash`} r={result} cdi={CDI} ipca={IPCA} />
+        </>
+      )}
     </div>
   );
 }
@@ -342,6 +389,40 @@ function ClassRows({ cls, label, color, weight, subs, capital, aporte }: { cls: 
         </tr>
       ))}
     </>
+  );
+}
+
+function SaveBar({ userId, savedAt, dirty, saving, msg, onSave }: {
+  userId: string | null; savedAt: string | null; dirty: boolean; saving: boolean; msg: { ok: boolean; text: string } | null; onSave: () => void;
+}) {
+  if (userId === null) return null;
+  const when = savedAt ? new Date(savedAt).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : null;
+  return (
+    <div className="card pb-save" role="region" aria-label="Salvar perfil na conta">
+      {userId ? (
+        <>
+          <div>
+            <strong>{when && !dirty ? `Perfil salvo na sua conta em ${when}` : "Salvar este estudo na sua conta"}</strong>
+            <p className="dim">
+              Guardamos suas respostas (situação financeira, objetivo e preferências) e o perfil calculado para você reabrir
+              depois. Só você acessa; dá para apagar a qualquer momento em <Link href="/conta">Minha conta</Link>.
+            </p>
+          </div>
+          <button type="button" className="btn btn-primary" onClick={onSave} disabled={saving || (!!savedAt && !dirty)}>
+            {saving ? "Salvando..." : savedAt ? (dirty ? "Atualizar na minha conta" : "Salvo") : "Salvar na minha conta"}
+          </button>
+        </>
+      ) : (
+        <>
+          <div>
+            <strong>Quer guardar este estudo?</strong>
+            <p className="dim">Entre ou crie uma conta grátis para salvar seu perfil de investidor e suas preferências.</p>
+          </div>
+          <Link className="btn btn-ghost" href="/entrar?next=/carteira">Entrar para salvar</Link>
+        </>
+      )}
+      <p role="status" aria-live="polite" className={`pb-save-msg ${msg ? (msg.ok ? "up" : "down") : "sr-only"}`}>{msg?.text ?? ""}</p>
+    </div>
   );
 }
 
