@@ -3,6 +3,9 @@
  * Todos devolvem as premissas usadas, para que possam ser explicadas ao usuário.
  */
 
+/** Taxas usadas só quando as fontes oficiais (BCB) estão fora do ar: mesmas em todo o site, para os números baterem. */
+export const FALLBACK_RATES = { selic: 14, cdi: 13.9, ipca: 4.5 } as const;
+
 export const IR_TABLE = [
   { maxDays: 180, rate: 0.225 },
   { maxDays: 360, rate: 0.2 },

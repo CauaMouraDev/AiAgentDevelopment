@@ -27,9 +27,11 @@ import { TechMotion } from "@/components/brand/TechMotion";
 import { LiveRefresh } from "@/components/brand/LiveRefresh";
 import { CookieNotice } from "@/components/CookieNotice";
 import { Ambient } from "@/components/brand/Ambient";
+import { Tilt } from "@/components/fx/Tilt";
+import { SITE_URL } from "@/lib/site-url";
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
+  metadataBase: new URL(SITE_URL),
   title: { default: "Monixing | Fix your pocket!", template: "%s | Monixing" },
   description:
     "Consultoria financeira Monixing: monte sua carteira de investimentos, aprenda indicadores, acompanhe renda fixa, ações, FIIs e criptos e tire dúvidas com o FinAgent AI.",
@@ -57,6 +59,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <TechMotion />
         <CookieNotice />
         <Ambient />
+        <Tilt />
       </body>
     </html>
   );

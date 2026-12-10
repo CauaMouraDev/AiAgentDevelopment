@@ -12,6 +12,7 @@ const LINKS = [
   { href: "/investimentos", label: "Investimentos" },
   { href: "/noticias", label: "Notícias" },
   { href: "/indicadores", label: "Indicadores" },
+  { href: "/ferramentas", label: "Ferramentas" },
   { href: "/newsletter", label: "Newsletter" },
   { href: "/agente", label: "FinAgent AI" },
 ];

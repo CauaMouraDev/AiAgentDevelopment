@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { IndicatorFolders } from "@/components/IndicatorFolders";
 import { INDICATOR_GROUPS } from "@/content/indicadores";
+import { PageFx } from "@/components/fx/PageFx";
 
 export const metadata: Metadata = {
   title: "Indicadores financeiros",
@@ -11,7 +12,8 @@ export const metadata: Metadata = {
 export default function IndicadoresPage() {
   return (
     <>
-      <section className="page-head">
+      <section className="page-head fx-head">
+        <PageFx variant="rain" />
         <div className="container">
           <span className="eyebrow">Aprenda</span>
           <h1>Indicadores financeiros</h1>

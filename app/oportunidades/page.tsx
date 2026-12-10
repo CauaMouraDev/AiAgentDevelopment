@@ -4,6 +4,7 @@ import { compareFixedIncome } from "@/lib/finance";
 import { fmtBRL, fmtBRLCompact, fmtDateTime, fmtNum, fmtPct, trendClass } from "@/lib/format";
 import { getCryptoQuotes, getMacroIndicators, getQuotes, type Quote } from "@/lib/market";
 import { getTesouroBonds } from "@/lib/tesouro";
+import { PageFx } from "@/components/fx/PageFx";
 
 export const revalidate = 60;
 
@@ -73,7 +74,8 @@ export default async function OportunidadesPage() {
 
   return (
     <>
-      <section className="page-head">
+      <section className="page-head fx-head">
+        <PageFx variant="curve" />
         <div className="container">
           <span className="eyebrow">Radar Monixing</span>
           <h1>Ativos que acompanhamos em renda fixa, ações, FIIs e cripto</h1>

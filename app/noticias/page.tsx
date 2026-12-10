@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { NewsBrowser, NewsCard } from "@/components/NewsBrowser";
 import { fmtDateTime } from "@/lib/format";
 import { getNews, pickHeadlines } from "@/lib/news";
+import { PageFx } from "@/components/fx/PageFx";
 
 export const revalidate = 120;
 
@@ -17,7 +18,8 @@ export default async function NoticiasPage() {
 
   return (
     <>
-      <section className="page-head">
+      <section className="page-head fx-head">
+        <PageFx variant="rain" />
         <div className="container">
           <span className="eyebrow">Notícias</span>
           <h1>O que está mexendo com o mercado</h1>

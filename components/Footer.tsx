@@ -19,6 +19,7 @@ export function Footer() {
             <ul>
               <li><Link href="/indicadores">Indicadores financeiros</Link></li>
               <li><Link href="/carteira">Simulador de carteira</Link></li>
+              <li><Link href="/ferramentas">Ferramentas financeiras</Link></li>
               <li><Link href="/newsletter">Monixing Daily</Link></li>
               <li><Link href="/noticias">Notícias</Link></li>
             </ul>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { FALLBACK_RATES } from "@/lib/finance";
 
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
 const short = (v: number) => (v >= 1e6 ? `R$ ${(v / 1e6).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} mi` : `R$ ${Math.round(v / 1e3)} mil`);
@@ -15,7 +16,7 @@ export function GoalSimulator({ cdi, ipca }: { cdi: number | null; ipca: number 
   const [goal, setGoal] = useState(1_000_000);
   const [initial, setInitial] = useState(10_000);
   const [monthly, setMonthly] = useState(2_000);
-  const [rate, setRate] = useState(Math.round((cdi ?? 12) * 10) / 10);
+  const [rate, setRate] = useState(Math.round((cdi ?? FALLBACK_RATES.cdi) * 10) / 10);
   const [real, setReal] = useState(false);
 
   const sim = useMemo(() => {

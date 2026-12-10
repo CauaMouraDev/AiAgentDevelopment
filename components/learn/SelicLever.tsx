@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { FALLBACK_RATES } from "@/lib/finance";
 
 const p2 = (v: number) => v.toFixed(2).replace(".", ",");
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -11,7 +12,7 @@ const MIN = 2, MAX = 20, RULE = 8.5;
  * Mostra a regra da poupança (acima de 8,5%: 0,5% ao mês; abaixo: 70% da Selic).
  */
 export function SelicLever({ selic, ipca }: { selic: number | null; ipca: number | null }) {
-  const [s, setS] = useState(selic ?? 10.5);
+  const [s, setS] = useState(selic ?? FALLBACK_RATES.selic);
   const cdi = Math.max(0, s - 0.1);
   const high = s > RULE;
   const poup = high ? (Math.pow(1.005, 12) - 1) * 100 : s * 0.7;

@@ -6,6 +6,7 @@ import { Seta } from "@/components/brand/Icons";
 import { fmtDateTime } from "@/lib/format";
 import { getNews, pickHeadlines } from "@/lib/news";
 import { getDailyNewsletter, type Newsletter } from "@/lib/newsletter";
+import { PageFx } from "@/components/fx/PageFx";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -28,7 +29,8 @@ export default async function NewsletterPage() {
 
   return (
     <>
-      <section className="page-head">
+      <section className="page-head fx-head">
+        <PageFx variant="rain" />
         <div className="container center">
           <span className="eyebrow">Newsletter diária</span>
           <h1>Monixing Daily</h1>

@@ -1,0 +1,236 @@
+/**
+ * Ferramentas financeiras (cálculos puros, sem efeitos colaterais). Todas as taxas em decimal (0,1 = 10%).
+ * Conteúdo educacional: resultados dependem das premissas informadas e não são recomendação de investimento.
+ */
+
+// ───────────────────────── Tributação de renda fixa ─────────────────────────
+
+/** IR regressivo de renda fixa (Lei 11.033/2004), por dias corridos. */
+export const irRate = (days: number) => (days <= 180 ? 0.225 : days <= 360 ? 0.2 : days <= 720 ? 0.175 : 0.15);
+
+/** IOF regressivo sobre o rendimento em resgates antes de 30 dias (Decreto 6.306/2007, anexo). */
+const IOF = [96, 93, 90, 86, 83, 80, 76, 73, 70, 66, 63, 60, 56, 53, 50, 46, 43, 40, 36, 33, 30, 26, 23, 20, 16, 13, 10, 6, 3];
+export const iofRate = (days: number) => (days >= 30 || days < 1 ? 0 : IOF[Math.floor(days) - 1] / 100);
+
+export type RFRow = { name: string; gross: number; iof: number; ir: number; net: number; netAnnual: number; realAnnual: number };
+
+/** Compara CDB (tributado) e LCI/LCA (isenta para pessoa física) indexados ao CDI. */
+export function compareFixedIncome(p: { amount: number; days: number; cdi: number; cdbPct: number; lciPct: number; ipca: number }) {
+  const t = Math.max(1, p.days) / 365;
+  const yieldOf = (pct: number) => p.amount * (Math.pow(1 + p.cdi * pct, t) - 1);
+  const row = (name: string, pct: number, taxed: boolean): RFRow => {
+    const gross = yieldOf(pct);
+    const iof = taxed ? gross * iofRate(p.days) : 0;
+    const ir = taxed ? (gross - iof) * irRate(p.days) : 0;
+    const net = gross - iof - ir;
+    const netAnnual = Math.pow(1 + net / p.amount, 1 / t) - 1;
+    return { name, gross, iof, ir, net, netAnnual, realAnnual: (1 + netAnnual) / (1 + p.ipca) - 1 };
+  };
+  const cdb = row("CDB", p.cdbPct, true);
+  const lci = row("LCI/LCA", p.lciPct, false);
+  const ir = irRate(p.days);
+  return {
+    cdb, lci, ir, iof: iofRate(p.days),
+    /** % do CDI que um CDB precisa pagar para empatar com a LCI (gross-up, sem IOF) */
+    cdbEquivalent: p.lciPct / (1 - ir),
+    /** % do CDI que a LCI precisa pagar para empatar com o CDB */
+    lciEquivalent: p.cdbPct * (1 - ir),
+    winner: cdb.net >= lci.net ? "CDB" : "LCI/LCA",
+    diff: Math.abs(cdb.net - lci.net),
+  };
+}
+
+/** Inflação implícita: IPCA que faz o prefixado e o IPCA+ renderem o mesmo (equação de Fisher). */
+export const breakevenInflation = (pre: number, realIpca: number) => (1 + pre) / (1 + realIpca) - 1;
+
+// ───────────────────────── Matemática financeira ─────────────────────────
+
+export const toMonthly = (annual: number) => Math.pow(1 + annual, 1 / 12) - 1;
+export const toAnnual = (monthly: number) => Math.pow(1 + monthly, 12) - 1;
+
+/** Meses para sair de `pv` e chegar em `fv` aportando `pmt` por mês a uma taxa mensal `i`. Infinity se não chega. */
+export function monthsToGoal(pv: number, pmt: number, fv: number, i: number) {
+  if (pv >= fv) return 0;
+  if (i === 0) return pmt > 0 ? Math.ceil((fv - pv) / pmt) : Infinity;
+  const num = fv * i + pmt, den = pv * i + pmt;
+  if (den <= 0 || num / den <= 0) return Infinity;
+  const n = Math.log(num / den) / Math.log(1 + i);
+  return n > 0 && Number.isFinite(n) ? Math.ceil(n) : Infinity;
+}
+
+/** Valor presente de uma renda mensal por n meses (anuidade). */
+export const annuityPV = (pmt: number, i: number, n: number) => (i === 0 ? pmt * n : (pmt * (1 - Math.pow(1 + i, -n))) / i);
+
+// ───────────────────────── Renda passiva ─────────────────────────
+
+export function passiveIncome(p: { income: number; realRate: number; current: number; monthly: number; years?: number | null; swr?: number | null }) {
+  const i = toMonthly(p.realRate);
+  // Perpetuidade: vive só dos juros reais, sem consumir o patrimônio
+  const perpetual = i > 0 ? p.income / i : Infinity;
+  // Consumindo o patrimônio ao longo de N anos
+  const depleting = p.years ? annuityPV(p.income, i, p.years * 12) : null;
+  // Regra de retirada segura (ex.: 4% ao ano)
+  const bySwr = p.swr ? (p.income * 12) / p.swr : null;
+  const target = depleting ?? perpetual;
+  const months = monthsToGoal(p.current, p.monthly, target, i);
+  return { perpetual, depleting, bySwr, target, months, monthlyRate: i };
+}
+
+// ───────────────────────── Valuation ─────────────────────────
+
+export const bazin = (dps: number, minYield: number) => (minYield > 0 ? dps / minYield : NaN);
+export const graham = (eps: number, bvps: number) => (eps > 0 && bvps > 0 ? Math.sqrt(22.5 * eps * bvps) : NaN);
+/** Modelo de Gordon: preço = D1 / (k − g). Só vale com k > g. */
+export const gordon = (d0: number, k: number, g: number) => (k > g ? (d0 * (1 + g)) / (k - g) : NaN);
+export const capm = (rf: number, beta: number, erp: number) => rf + beta * erp;
+/** Crescimento perpétuo que o preço atual embute no modelo de Gordon (DCF reverso). */
+export const impliedGrowth = (price: number, d0: number, k: number) => (price > 0 ? (price * k - d0) / (price + d0) : NaN);
+export const marginOfSafety = (fair: number, price: number) => (fair > 0 ? (fair - price) / fair : NaN);
+
+// ───────────────────────── Financiamento ─────────────────────────
+
+export type LoanRow = { n: number; payment: number; interest: number; amort: number; balance: number };
+
+export function amortize(p: { pv: number; i: number; n: number; system: "price" | "sac"; fee?: number; extra?: number }) {
+  const rows: LoanRow[] = [];
+  const fee = p.fee ?? 0, extra = p.extra ?? 0;
+  let bal = p.pv;
+  const pricePmt = p.i === 0 ? p.pv / p.n : (p.pv * p.i) / (1 - Math.pow(1 + p.i, -p.n));
+  const sacAmort = p.pv / p.n;
+  for (let k = 1; k <= p.n && bal > 0.005; k++) {
+    const interest = bal * p.i;
+    let amort = p.system === "price" ? pricePmt - interest : sacAmort;
+    amort = Math.min(bal, amort + extra);
+    bal -= amort;
+    rows.push({ n: k, payment: amort + interest + fee, interest, amort, balance: Math.max(0, bal) });
+  }
+  const totalPaid = rows.reduce((s, r) => s + r.payment, 0);
+  const totalInterest = rows.reduce((s, r) => s + r.interest, 0);
+  return { rows, totalPaid, totalInterest, totalFees: fee * rows.length, months: rows.length, cet: irr(p.pv, rows.map((r) => r.payment)) };
+}
+
+/** TIR mensal de um empréstimo (recebe pv, paga os fluxos). Bisseção: robusta e sem derivada. */
+export function irr(pv: number, flows: number[]) {
+  if (!flows.length) return NaN;
+  const npv = (r: number) => flows.reduce((s, f, k) => s + f / Math.pow(1 + r, k + 1), 0) - pv;
+  let lo = -0.99, hi = 1;
+  if (npv(lo) * npv(hi) > 0) return NaN;
+  for (let it = 0; it < 200; it++) {
+    const mid = (lo + hi) / 2;
+    if (npv(mid) > 0) lo = mid; else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
+
+// ───────────────────────── Gestão de risco (trade) ─────────────────────────
+
+export function positionSize(p: { capital: number; riskPct: number; entry: number; stop: number; target?: number | null; lot?: number; winRate?: number | null; costPerTrade?: number }) {
+  const lot = Math.max(1, p.lot ?? 1);
+  const perShare = Math.abs(p.entry - p.stop);
+  const riskMoney = p.capital * p.riskPct;
+  const byRisk = perShare > 0 ? Math.floor(riskMoney / perShare / lot) * lot : 0;
+  const byCapital = p.entry > 0 ? Math.floor(p.capital / p.entry / lot) * lot : 0;
+  const qty = Math.max(0, Math.min(byRisk, byCapital));
+  const limitedByCapital = byCapital < byRisk;
+  const long = p.stop < p.entry;
+  const reward = p.target ? (long ? p.target - p.entry : p.entry - p.target) : null;
+  const rr = reward !== null && perShare > 0 ? reward / perShare : null;
+  const cost = p.costPerTrade ?? 0;
+  const lossMoney = qty * perShare + cost * 2;
+  const gainMoney = reward !== null ? qty * reward - cost * 2 : null;
+  const w = p.winRate ?? null;
+  const expectancyR = rr !== null && w !== null ? w * rr - (1 - w) : null;
+  const breakevenWin = rr !== null && rr > 0 ? 1 / (1 + rr) : null;
+  const kelly = rr !== null && w !== null && rr > 0 ? w - (1 - w) / rr : null;
+  return {
+    qty, perShare, riskMoney, position: qty * p.entry, positionPct: p.capital > 0 ? (qty * p.entry) / p.capital : 0,
+    limitedByCapital, long, rr, lossMoney, gainMoney, expectancyR, breakevenWin, kelly,
+    validStop: perShare > 0 && (p.target == null || (long ? p.target > p.entry : p.target < p.entry)),
+  };
+}
+
+// ───────────────────────── Marcação a mercado ─────────────────────────
+
+/** Fluxos de um título com vencimento em `years` (cupom anual em `coupon`, pago semestralmente) e face 1000. */
+function bondFlows(years: number, coupon: number) {
+  const flows: Array<{ t: number; v: number }> = [];
+  if (coupon <= 0) return [{ t: years, v: 1000 }];
+  const c = 1000 * (Math.pow(1 + coupon, 0.5) - 1); // cupom semestral equivalente (padrão do Tesouro)
+  for (let t = years; t > 1e-9; t -= 0.5) flows.unshift({ t, v: c });
+  flows[flows.length - 1].v += 1000;
+  return flows;
+}
+
+export function bondPrice(years: number, rate: number, coupon = 0) {
+  return bondFlows(years, coupon).reduce((s, f) => s + f.v / Math.pow(1 + rate, f.t), 0);
+}
+
+export function bondRisk(years: number, rate: number, coupon = 0) {
+  const flows = bondFlows(years, coupon);
+  const price = bondPrice(years, rate, coupon);
+  const macaulay = flows.reduce((s, f) => s + (f.t * f.v) / Math.pow(1 + rate, f.t), 0) / price;
+  const modified = macaulay / (1 + rate);
+  const convexity = flows.reduce((s, f) => s + (f.t * (f.t + 1) * f.v) / Math.pow(1 + rate, f.t + 2), 0) / price;
+  return { price, macaulay, modified, convexity };
+}
+
+/** Variação de preço para um choque de juros (exata e pela aproximação duration + convexidade). */
+export function rateShock(years: number, rate: number, shock: number, coupon = 0) {
+  const r = bondRisk(years, rate, coupon);
+  const exact = bondPrice(years, Math.max(-0.99, rate + shock), coupon) / r.price - 1;
+  const approx = -r.modified * shock + 0.5 * r.convexity * shock * shock;
+  return { exact, approx, ...r };
+}
+
+// ───────────────────────── Métricas de desempenho ─────────────────────────
+
+export function parseReturns(text: string) {
+  return text
+    .split(/[\s;]+/)
+    .map((s) => s.trim().replace("%", "").replace(",", "."))
+    .filter(Boolean)
+    .map(Number)
+    .filter((v) => Number.isFinite(v) && v > -100 && v < 1000)
+    .map((v) => v / 100);
+}
+
+export function performance(returns: number[], rfAnnual: number) {
+  const n = returns.length;
+  if (n < 2) return null;
+  const rfM = toMonthly(rfAnnual);
+  const mean = returns.reduce((s, r) => s + r, 0) / n;
+  const sd = Math.sqrt(returns.reduce((s, r) => s + (r - mean) ** 2, 0) / (n - 1));
+  const downs = returns.map((r) => Math.min(0, r - rfM));
+  const dd = Math.sqrt(downs.reduce((s, r) => s + r * r, 0) / n);
+  const cumulative = returns.reduce((v, r) => v * (1 + r), 1) - 1;
+  const annual = Math.pow(1 + cumulative, 12 / n) - 1;
+  const vol = sd * Math.sqrt(12);
+  let peak = 1, v = 1, maxDD = 0;
+  const curve = [1], ddCurve = [0];
+  for (const r of returns) {
+    v *= 1 + r; peak = Math.max(peak, v);
+    const d = v / peak - 1; maxDD = Math.min(maxDD, d);
+    curve.push(v); ddCurve.push(d);
+  }
+  const sorted = [...returns].sort((a, b) => a - b);
+  const varHist = -sorted[Math.floor(0.05 * (n - 1))];
+  const tail = sorted.slice(0, Math.max(1, Math.ceil(0.05 * n)));
+  const cvar = -tail.reduce((s, r) => s + r, 0) / tail.length;
+  const varParam = -(mean - 1.645 * sd);
+  const m3 = returns.reduce((s, r) => s + (r - mean) ** 3, 0) / n;
+  const m4 = returns.reduce((s, r) => s + (r - mean) ** 4, 0) / n;
+  const pop = Math.sqrt(returns.reduce((s, r) => s + (r - mean) ** 2, 0) / n);
+  const excessM = mean - rfM;
+  return {
+    n, mean, sd, cumulative, annual, vol,
+    sharpe: sd > 0 ? (excessM / sd) * Math.sqrt(12) : NaN,
+    sortino: dd > 0 ? (excessM / dd) * Math.sqrt(12) : NaN,
+    maxDD, calmar: maxDD < 0 ? annual / -maxDD : NaN,
+    varHist, varParam, cvar,
+    skew: pop > 0 ? m3 / pop ** 3 : 0, kurt: pop > 0 ? m4 / pop ** 4 - 3 : 0,
+    positive: returns.filter((r) => r > 0).length / n,
+    best: sorted[n - 1], worst: sorted[0],
+    rfCumulative: Math.pow(1 + rfM, n) - 1,
+    curve, ddCurve,
+  };
+}

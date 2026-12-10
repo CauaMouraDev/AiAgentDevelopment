@@ -5,6 +5,7 @@ import { useEffect, useId, useMemo, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { loadProfile, saveProfile } from "@/lib/investorProfile";
 import { fmtBRL, fmtBRLCompact } from "@/lib/format";
+import { FALLBACK_RATES } from "@/lib/finance";
 import {
   CLASSES, EXPERIENCE_OPTIONS, PROFILES, assumptions, experienceLevel, buildPortfolio, portfolioStats, project, requiredMonthly,
   type Answers, type Built, type ClassKey,
@@ -71,8 +72,8 @@ const ALL_KEYS = STEPS.flatMap((s) => s.questions.map((q) => q.key));
 const RISK = ["", "Muito baixo", "Baixo", "Médio", "Alto", "Muito alto"];
 const OBJ = ["segurança / reserva", "compra de um bem", "renda passiva", "aposentadoria", "crescimento do patrimônio"];
 
-export function PortfolioBuilder({ cdi = 14, ipca = 4.5 }: { cdi?: number | null; ipca?: number | null }) {
-  const CDI = cdi ?? 14, IPCA = ipca ?? 4.5;
+export function PortfolioBuilder({ cdi, ipca }: { cdi?: number | null; ipca?: number | null }) {
+  const CDI = cdi ?? FALLBACK_RATES.cdi, IPCA = ipca ?? FALLBACK_RATES.ipca;
   const id = useId();
   const [ans, setAns] = useState<Partial<Answers>>(DEFAULTS);
   const [step, setStep] = useState(0);

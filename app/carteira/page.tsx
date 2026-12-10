@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { CompoundSimulator } from "@/components/CompoundSimulator";
 import { PortfolioBuilder } from "@/components/PortfolioBuilder";
 import { getMacroIndicators } from "@/lib/market";
+import { PageFx } from "@/components/fx/PageFx";
 
 export const revalidate = 600;
 
@@ -21,7 +22,8 @@ export default async function CarteiraPage() {
 
   return (
     <>
-      <section className="page-head">
+      <section className="page-head fx-head">
+        <PageFx variant="curve" />
         <div className="container">
           <span className="eyebrow">Planejamento</span>
           <h1>Monte sua carteira</h1>

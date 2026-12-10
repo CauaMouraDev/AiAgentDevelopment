@@ -37,6 +37,12 @@ const SERVICES = [
     href: "/indicadores",
   },
   {
+    Icon: IconFerramenta,
+    title: "Mesa de ferramentas",
+    text: "Renda fixa, renda passiva, preço justo, financiamento, gestão de risco, marcação a mercado e desempenho. Modo simples e avançado.",
+    href: "/ferramentas",
+  },
+  {
     Icon: IconDaily,
     title: "Monixing Daily",
     text: "Newsletter diária com juros, bolsa, FIIs, cripto e um conceito do dia, gerada por IA com dados de fontes públicas.",
@@ -176,8 +182,8 @@ export default async function Home() {
       <section className="section">
         <div className="container">
           <span className="eyebrow" data-n="01">Ferramentas</span>
-          <h2>Quatro ferramentas, todas gratuitas</h2>
-          <div className="grid grid-4" style={{ marginTop: 28 }}>
+          <h2>Cinco frentes, todas gratuitas</h2>
+          <div className="grid grid-svc" style={{ marginTop: 28 }}>
             {SERVICES.map((s) => (
               <Link key={s.href} href={s.href} className="card-link">
                 <div className="card" style={{ height: "100%" }}>
