@@ -7,7 +7,7 @@ import { NewsletterForm } from "@/components/NewsletterForm";
 import { SITE } from "@/content/site";
 import { PocketCard } from "@/components/brand/PocketCard";
 import { Candles, Flare, Gear } from "@/components/brand/Decor";
-import { IconCarteira, IconDaily, IconFerramenta, IconIndicadores, IconProdutos, Seta } from "@/components/brand/Icons";
+import { IconCarteira, IconDaily, IconFerramenta, IconGestao, IconIndicadores, IconProdutos, Seta } from "@/components/brand/Icons";
 import { HeroPlot } from "@/components/brand/HeroPlot";
 import { MarketMap } from "@/components/MarketMap";
 import { MarketPulse } from "@/components/pulse/MarketPulse";
@@ -18,6 +18,12 @@ import { Learn } from "@/components/learn/Learn";
 export const revalidate = 60;
 
 const SERVICES = [
+  {
+    Icon: IconGestao,
+    title: "Conserte seu bolso",
+    text: "Modo de gestão pessoal, da família ou da empresa: um índice de 0 a 100 e um plano de conserto com o ganho de cada passo.",
+    href: "/gestao",
+  },
   {
     Icon: IconCarteira,
     title: "Monte sua carteira",

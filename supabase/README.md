@@ -38,6 +38,8 @@ Supabase (botão **Open in Supabase** na aba Storage da Vercel) → **Authentica
 
 ## 5. Monitorar
 
-Supabase → **Table Editor** (`profiles`, `investor_profiles`, `newsletter_subscribers`) e **Authentication → Users**.
+Supabase → **Table Editor** (`profiles`, `investor_profiles`, `workspaces`, `newsletter_subscribers`), **Storage** (bucket `avatars`, fotos de perfil) e **Authentication → Users**.
 
-> Rodar as migrações manualmente (opcional): SQL Editor → cole `migrations/001_monixing.sql`, depois `002_investor_profiles.sql` → Run.
+Para a pessoa conectar Google e Apple a uma conta já existente (aba Segurança em Minha conta), ative **Authentication → Sign In / Providers → Allow manual linking**.
+
+> Rodar as migrações manualmente (opcional): SQL Editor → cole `migrations/001_monixing.sql`, depois `002_investor_profiles.sql`, `003_account_workspaces.sql` e `004_avatars_storage.sql` → Run.

@@ -1,0 +1,29 @@
+import type { Metadata } from "next";
+import { PageFx } from "@/components/fx/PageFx";
+import { Gestao } from "@/components/gestao/Gestao";
+
+export const metadata: Metadata = {
+  title: "Gestão do bolso: pessoal, família e empresa",
+  description: "Monte o raio-x das finanças pessoais, da família ou da empresa, receba o Índice Fix your pocket de 0 a 100 e um plano de conserto com o ganho de cada passo.",
+};
+
+export default function GestaoPage() {
+  return (
+    <>
+      <section className="page-head fx-head">
+        <PageFx variant="curve" />
+        <div className="container">
+          <span className="eyebrow">Modo de gestão</span>
+          <h1>Conserte o seu bolso</h1>
+          <p className="lead">
+            Escolha o bolso: o seu, o da família ou o da empresa. Digite os números do mês e veja o <strong>Índice Fix your pocket</strong>, de 0 a 100,
+            com o que está pesando e um plano de conserto em ordem de impacto. Marque um passo para ver quanto o índice sobe antes de fazer.
+          </p>
+        </div>
+      </section>
+      <div className="container section-tight">
+        <Gestao />
+      </div>
+    </>
+  );
+}

@@ -79,7 +79,7 @@ export function Num({ value, fmt, className }: { value: number; fmt: (v: number)
 // ───────────────────────── Entradas ─────────────────────────
 
 /** "1.000,50" → 1000.5 · "0.5" → 0.5 · "1.000" → 1000 */
-function parseBR(raw: string) {
+export function parseBR(raw: string) {
   if (raw.includes(",")) return Number(raw.replace(/\./g, "").replace(",", "."));
   if (/^-?\d+\.\d{1,2}$/.test(raw)) return Number(raw);
   return Number(raw.replace(/\./g, ""));

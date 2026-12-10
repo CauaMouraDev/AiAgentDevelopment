@@ -17,6 +17,7 @@ export function Footer() {
           <nav aria-label="Aprenda">
             <h2 className="footer-h">Aprenda</h2>
             <ul>
+              <li><Link href="/gestao">Gestão do bolso</Link></li>
               <li><Link href="/indicadores">Indicadores financeiros</Link></li>
               <li><Link href="/carteira">Simulador de carteira</Link></li>
               <li><Link href="/ferramentas">Ferramentas financeiras</Link></li>

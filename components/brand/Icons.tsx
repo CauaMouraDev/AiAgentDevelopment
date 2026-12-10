@@ -88,6 +88,15 @@ export function IconFerramenta({ className }: P) {
 }
 
 /** Menu: três linhas desalinhadas, como velas deitadas */
+export function IconGestao({ className }: P) {
+  return (
+    <svg {...base} viewBox="0 0 16 16" className={className ?? "chip-ico"} strokeWidth={1.4}>
+      <path d="M2 7.2 8 2.5l6 4.7M3.5 6.2V13.5h9V6.2" />
+      <path d="M6 13.5v-2.8a2 2 0 0 1 4 0v2.8M6.2 8.6h3.6" />
+    </svg>
+  );
+}
+
 export function IconMenu({ className }: P) {
   return (
     <svg {...base} viewBox="0 0 20 16" className={className} strokeWidth={1.6} width={20} height={16}>

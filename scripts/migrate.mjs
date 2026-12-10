@@ -27,11 +27,15 @@ try {
   await client.connect();
   for (const f of files) {
     const sql = await readFile(path.join(dir, f), "utf8");
-    await client.query(sql);
-    console.log(`[migrate] ok: ${f}`);
+    try {
+      await client.query(sql);
+      console.log(`[migrate] ok: ${f}`);
+    } catch (e) {
+      console.warn(`[migrate] AVISO em ${f}: ${e?.code ?? ""} ${String(e?.message ?? e).replace(/postgres(ql)?:\/\/\S+/g, "<url>")}`);
+    }
   }
   const { rows } = await client.query(
-    "select table_name from information_schema.tables where table_schema = 'public' and table_name in ('profiles','investor_profiles','newsletter_subscribers') order by 1",
+    "select table_name from information_schema.tables where table_schema = 'public' and table_name in ('profiles','investor_profiles','newsletter_subscribers','workspaces') order by 1",
   );
   console.log(`[migrate] tabelas presentes: ${rows.map((r) => r.table_name).join(", ") || "nenhuma"}`);
 } catch (e) {

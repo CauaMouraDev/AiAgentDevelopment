@@ -58,6 +58,26 @@ export default function PrivacidadePage() {
             <td>Até você apagar o perfil ou excluir a conta em “Minha conta”. Sem salvar, as respostas ficam só no seu navegador</td>
           </tr>
           <tr>
+            <td>Perfil da conta (opcional)</td>
+            <td>
+              Foto de perfil (recortada, reduzida para 512 px e regravada sem dados de localização antes do envio), como prefere ser chamado(a),
+              celular, cidade e UF, além das preferências: modo de gestão padrão, receber novidades ou dicas por e-mail e reduzir animações
+            </td>
+            <td>Personalizar a sua conta e lembrar as suas escolhas em qualquer aparelho</td>
+            <td>Execução de contrato (inciso V); para e-mails de novidades e dicas, consentimento (inciso I), dado ao ligar a opção</td>
+            <td>Até você apagar o campo, remover a foto ou excluir a conta. A foto fica em endereço público difícil de adivinhar, para poder ser exibida no site</td>
+          </tr>
+          <tr>
+            <td>Modo de gestão (pessoal, família ou empresa)</td>
+            <td>
+              Os números que você digita: rendas, gastos e categorias, dívidas (saldo, juros e parcela), reserva, metas, nomes ou apelidos
+              de membros da família e, no modo empresa, faturamento, custos, prazos e caixa. Não pedimos CPF, CNPJ, banco nem dados de contas
+            </td>
+            <td>Calcular o Índice Fix your pocket e o plano de conserto e guardar o seu painel</td>
+            <td>Execução do serviço que você solicitou (inciso V)</td>
+            <td>Sem login, ficam só no seu navegador (<code>mx-gestao-v1</code>). Com login, também na sua conta, até você apagar os espaços ou excluir a conta</td>
+          </tr>
+          <tr>
             <td>Inscrição na newsletter</td>
             <td>E-mail, data e hora do consentimento e versão desta política</td>
             <td>Enviar a Monixing Daily</td>
@@ -89,7 +109,7 @@ export default function PrivacidadePage() {
       <ul>
         <li><strong>Anthropic, PBC</strong> (EUA): processa as mensagens do FinAgent AI e gera a newsletter. Pelos termos comerciais da Anthropic, dados enviados pela API não são usados para treinar os modelos dela.</li>
         <li><strong>Vercel Inc.</strong> (EUA): hospedagem do site.</li>
-        <li><strong>Supabase Inc.</strong> (EUA): banco de dados e autenticação; armazena os dados da conta, o perfil de investidor salvo e a lista da newsletter.</li>
+        <li><strong>Supabase Inc.</strong> (EUA): banco de dados e autenticação; armazena os dados e a foto da conta, o perfil de investidor e os espaços de gestão salvos e a lista da newsletter.</li>
         <li><strong>Google e Apple</strong>: só se você escolher entrar com eles; confirmam sua identidade e nos enviam nome, e-mail e foto.</li>
         <li>
           <strong>Fontes de dados públicos</strong> (Banco Central, Tesouro Transparente, brapi.dev, CoinGecko, InfoMoney,
@@ -115,15 +135,16 @@ export default function PrivacidadePage() {
       <ul>
         <li>o aceite dos Termos durante o login com Google ou Apple, apagado logo em seguida (<code>mx-terms-pending</code>);</li>
         <li>que você já viu o aviso de cookies (<code>mx-cookie-ok</code>);</li>
-        <li>se você pausou as animações e a atualização automática (<code>mx-motion</code>).</li>
+        <li>se você pausou as animações e a atualização automática (<code>mx-motion</code>);</li>
+        <li>o seu painel do modo de gestão, quando você usa sem login (<code>mx-gestao-v1</code>), e o modo escolhido nas calculadoras (<code>mx-tools-mode</code>).</li>
       </ul>
       <p>Você pode apagar esses dados a qualquer momento nas configurações do seu navegador.</p>
 
       <h2>5. Seus direitos (LGPD, art. 18)</h2>
       <p>
         Você pode pedir: confirmação de que tratamos seus dados, acesso, correção, anonimização, bloqueio ou eliminação,
-        portabilidade, informação sobre compartilhamento, e revogar o consentimento a qualquer momento. Para corrigir seus dados ou excluir sua conta, use a página{" "}
-        <Link href="/conta">Minha conta</Link>. Para cancelar a
+        portabilidade, informação sobre compartilhamento, e revogar o consentimento a qualquer momento. Para corrigir seus dados, baixar uma cópia deles em arquivo (acesso e portabilidade) ou excluir sua conta, use a página{" "}
+        <Link href="/conta">Minha conta</Link>, em “Privacidade e dados”. Para cancelar a
         newsletter, use a página <Link href="/newsletter/cancelar">Cancelar inscrição</Link> ou o link em cada e-mail.
       </p>
       <p>

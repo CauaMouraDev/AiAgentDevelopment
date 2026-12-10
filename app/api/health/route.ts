@@ -5,7 +5,7 @@ import { clientIp, rateLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
-const TABLES = ["profiles", "investor_profiles", "newsletter_subscribers"] as const;
+const TABLES = ["profiles", "investor_profiles", "newsletter_subscribers", "workspaces"] as const;
 
 /**
  * Diagnóstico da integração: só respostas sim/não, nunca chaves, endereços internos ou contagens de usuários.
@@ -40,6 +40,7 @@ export async function GET(req: Request) {
       ok,
       supabase: { publicKeys: supabaseEnabled, serverKey: Boolean(admin), database: Boolean(process.env.POSTGRES_URL_NON_POOLING || process.env.POSTGRES_URL) },
       tables,
+      avatarStorage: admin ? !(await admin.storage.getBucket("avatars")).error : null,
       loginProviders: providers,
       checkedAt: new Date().toISOString(),
     },

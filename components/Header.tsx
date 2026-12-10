@@ -6,6 +6,8 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { MonixingLogo, type MonixingLogoHandle } from "./brand/MonixingLogo";
 import { supabaseBrowser } from "@/lib/supabase/client";
+import type { User } from "@supabase/supabase-js";
+import { Avatar } from "./account/Avatar";
 
 const LINKS = [
   { href: "/carteira", label: "Carteira" },
@@ -13,6 +15,7 @@ const LINKS = [
   { href: "/noticias", label: "Notícias" },
   { href: "/indicadores", label: "Indicadores" },
   { href: "/ferramentas", label: "Ferramentas" },
+  { href: "/gestao", label: "Gestão" },
   { href: "/newsletter", label: "Newsletter" },
   { href: "/agente", label: "FinAgent AI" },
 ];
@@ -22,12 +25,13 @@ export function Header() {
   const [open, setOpen] = useState(false);
   const logo = useRef<MonixingLogoHandle>(null);
   // Mostra "Minha conta" para quem está logado e "Entrar" para os demais
-  const [signedIn, setSignedIn] = useState(false);
+  const [user, setUser] = useState<User | null>(null);
+  const signedIn = Boolean(user);
   useEffect(() => {
     const sb = supabaseBrowser();
     if (!sb) return;
-    sb.auth.getSession().then(({ data }) => setSignedIn(Boolean(data.session)));
-    const { data } = sb.auth.onAuthStateChange((_e, session) => setSignedIn(Boolean(session)));
+    sb.auth.getSession().then(({ data }) => setUser(data.session?.user ?? null));
+    const { data } = sb.auth.onAuthStateChange((_e, session) => setUser(session?.user ?? null));
     return () => data.subscription.unsubscribe();
   }, []);
   // Primeira visita da sessão: o logo se materializa em cubinhos e gira uma vez
@@ -69,7 +73,9 @@ export function Header() {
         <div className="header-right">
           <Link href={signedIn ? "/conta" : "/entrar"} className="header-acc" onClick={() => setOpen(false)}
             aria-label={signedIn ? "Minha conta" : "Entrar ou criar conta"}>
-            <svg viewBox="0 0 24 24" aria-hidden width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></svg>
+            {user ? <Avatar user={user} name={(user.user_metadata?.full_name as string) || user.email || ""} size={26} /> : (
+              <svg viewBox="0 0 24 24" aria-hidden width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></svg>
+            )}
             <span>{signedIn ? "Conta" : "Entrar"}</span>
           </Link>
           <button className="nav-toggle" aria-label={open ? "Fechar menu" : "Abrir menu"} aria-expanded={open} aria-controls="nav-principal" onClick={() => setOpen((o) => !o)}>
