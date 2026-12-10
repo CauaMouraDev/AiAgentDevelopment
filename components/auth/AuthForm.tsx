@@ -6,6 +6,7 @@ import { useEffect, useId, useState } from "react";
 import { LEGAL } from "@/content/site";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { authError } from "./authErrors";
+import { loadProviders, useProviders } from "@/lib/supabase/providers";
 
 type Mode = "entrar" | "criar" | "recuperar";
 type Status = { kind: "idle" | "busy" | "ok" | "error"; msg?: string };
@@ -51,9 +52,18 @@ export function AuthForm() {
   const offline = !supabase;
   const OFFLINE_MSG = "O cadastro e o login estão sendo ativados e ainda não aceitam acessos. Tente novamente em breve.";
   const busy = status.kind === "busy";
+  // Google/Apple só ficam clicáveis quando estão ligados no Supabase (evita a página de erro crua do provedor)
+  const providers = useProviders();
+  const soon = (p: "google" | "apple") => providers !== null && !providers[p];
+  const LABEL = { google: "Google", apple: "Apple" } as const;
 
   async function oauth(provider: "google" | "apple") {
     if (!supabase) { setStatus({ kind: "error", msg: OFFLINE_MSG }); return; }
+    const live = await loadProviders();
+    if (live && !live[provider]) {
+      setStatus({ kind: "error", msg: `O acesso com ${LABEL[provider]} está sendo ativado. Por enquanto, entre ou crie sua conta com e-mail e senha.` });
+      return;
+    }
     if (mode === "criar" && !terms) { setStatus({ kind: "error", msg: "Para criar a conta, aceite os Termos de Uso e a Política de Privacidade." }); return; }
     setStatus({ kind: "busy" });
     // Registra o aceite para gravar no perfil quando a pessoa voltar do Google/Apple
@@ -124,8 +134,11 @@ export function AuthForm() {
       {mode !== "recuperar" && (
         <>
           <div className="auth-social">
-            <button type="button" className="auth-btn auth-google" onClick={() => oauth("google")} disabled={busy}><GoogleIcon /> Continuar com Google</button>
-            <button type="button" className="auth-btn auth-apple" onClick={() => oauth("apple")} disabled={busy}><AppleIcon /> Continuar com Apple</button>
+            <button type="button" className={`auth-btn auth-google ${soon("google") ? "is-soon" : ""}`} onClick={() => oauth("google")} disabled={busy}
+              aria-describedby={soon("google") ? `${id}-soon` : undefined}><GoogleIcon /> Continuar com Google{soon("google") && <span className="auth-soon">em breve</span>}</button>
+            <button type="button" className={`auth-btn auth-apple ${soon("apple") ? "is-soon" : ""}`} onClick={() => oauth("apple")} disabled={busy}
+              aria-describedby={soon("apple") ? `${id}-soon` : undefined}><AppleIcon /> Continuar com Apple{soon("apple") && <span className="auth-soon">em breve</span>}</button>
+            {(soon("google") || soon("apple")) && <p id={`${id}-soon`} className="sr-only">Ainda não disponível. Use e-mail e senha.</p>}
           </div>
           <div className="auth-sep"><span>ou com e-mail</span></div>
         </>

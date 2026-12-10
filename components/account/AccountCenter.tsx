@@ -10,6 +10,7 @@ import { deleteProfile, loadProfile, type SavedProfile } from "@/lib/investorPro
 import { PROFILES } from "@/lib/portfolio";
 import { fmtBRL } from "@/lib/format";
 import { Avatar, avatarOf } from "./Avatar";
+import { useProviders } from "@/lib/supabase/providers";
 
 type Mode = "pessoal" | "familia" | "empresa";
 type Profile = {
@@ -354,6 +355,7 @@ function SecurityTab({ supabase, user, onUser }: { supabase: SupabaseClient; use
   const [busy, setBusy] = useState<string | null>(null);
   useEffect(() => { supabase.auth.getUserIdentities().then(({ data }) => setIds(data?.identities ?? user.identities ?? [])); }, [supabase, user]);
   const hasPassword = (ids ?? user.identities ?? []).some((i) => i.provider === "email");
+  const live = useProviders();
 
   async function changeEmail(e: React.FormEvent) {
     e.preventDefault();
@@ -430,6 +432,7 @@ function SecurityTab({ supabase, user, onUser }: { supabase: SupabaseClient; use
                 {ids === null ? <span className="dim">...</span> : found ? (
                   <button type="button" className="btn btn-ghost btn-sm" onClick={() => unlink(found)} disabled={busy !== null}>Desconectar</button>
                 ) : (
+                  live && !live[p.id] ? <span className="acc-pill">Em breve</span> :
                   <button type="button" className="btn btn-ghost btn-sm" onClick={() => link(p.id)} disabled={busy !== null}>Conectar</button>
                 )}
               </li>

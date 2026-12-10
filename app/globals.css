@@ -1547,3 +1547,6 @@ html[data-motion="off"] .gx-sync.is-saving .gx-dot { animation: none; }
 }
 .acc-check { display: flex; width: fit-content; }
 .eyebrow abbr { text-decoration: none; cursor: help; }
+.auth-btn.is-soon { opacity: 0.55; }
+.auth-btn.is-soon:hover { filter: none; }
+.auth-soon { margin-left: 6px; font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.06em; padding: 2px 6px; border: 1px solid currentColor; border-radius: 3px; opacity: 0.8; }

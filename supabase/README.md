@@ -23,7 +23,7 @@ Supabase (botão **Open in Supabase** na aba Storage da Vercel) → **Authentica
 1. https://console.cloud.google.com → crie um projeto → **APIs e serviços → Tela de consentimento OAuth**
    (tipo Externo, nome Monixing, seu e-mail de suporte, domínio `monixing.vercel.app`) → publique.
 2. **Credenciais → Criar credenciais → ID do cliente OAuth → Aplicativo da Web**.
-   Em **URIs de redirecionamento autorizados** cole: `https://<ref>.supabase.co/auth/v1/callback`
+   Em **URIs de redirecionamento autorizados** cole: `https://zlibakuisxkgkopvppcb.supabase.co/auth/v1/callback`
    (o `<ref>` está na URL do projeto Supabase; o próprio Supabase mostra esse endereço na tela do Google).
 3. Supabase → **Authentication → Sign In / Providers → Google** → ative, cole **Client ID** e **Client Secret** → **Save**.
 
@@ -31,7 +31,7 @@ Supabase (botão **Open in Supabase** na aba Storage da Vercel) → **Authentica
 
 1. https://developer.apple.com/account → **Identifiers** → crie um **App ID** com "Sign in with Apple" e um
    **Services ID** (ex.: `br.monixing.web`) com domínio `<ref>.supabase.co` e retorno
-   `https://<ref>.supabase.co/auth/v1/callback`.
+   `https://zlibakuisxkgkopvppcb.supabase.co/auth/v1/callback`.
 2. **Keys** → crie uma chave com "Sign in with Apple" e baixe o arquivo `.p8` (guarde: só baixa uma vez).
 3. Supabase → **Providers → Apple** → ative, informe o Services ID, Team ID, Key ID e o conteúdo do `.p8`.
    O segredo gerado pela Apple vale 6 meses: renove antes de vencer.
