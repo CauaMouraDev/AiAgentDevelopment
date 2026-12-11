@@ -93,7 +93,7 @@ export function MarketStream() {
       ctx.beginPath(); ctx.moveTo(0, ly); ctx.lineTo(chartW, ly); ctx.stroke(); ctx.setLineDash([]);
       ctx.fillStyle = "rgba(4, 17, 29, 0.9)"; ctx.fillRect(chartW - 58, ly - 9, 56, 18);
       ctx.strokeStyle = "rgba(125, 249, 255, 0.7)"; ctx.strokeRect(chartW - 58, ly - 9, 56, 18);
-      ctx.fillStyle = "#c8f6ff"; ctx.font = "11px 'JetBrains Mono', monospace"; ctx.textAlign = "center";
+      ctx.fillStyle = "#c8f6ff"; ctx.font = "11px 'IBM Plex Mono', monospace"; ctx.textAlign = "center";
       ctx.fillText(lc.c.toFixed(2), chartW - 30, ly + 4);
       // livro de ofertas
       if (W > 700) {
@@ -103,7 +103,7 @@ export function MarketStream() {
           const wv = (0.25 + 0.75 * (0.5 + 0.5 * Math.sin(t / 900 + i * 1.7) * b)) * bw;
           ctx.fillStyle = bid ? "rgba(16, 217, 138, 0.22)" : "rgba(255, 107, 107, 0.2)";
           ctx.fillRect(bx + bw - wv, H * 0.1 + i * rh + 2, wv, rh - 4);
-          ctx.fillStyle = "rgba(159, 176, 201, 0.75)"; ctx.textAlign = "left"; ctx.font = "10px 'JetBrains Mono', monospace";
+          ctx.fillStyle = "rgba(159, 176, 201, 0.75)"; ctx.textAlign = "left"; ctx.font = "10px 'IBM Plex Mono', monospace";
           ctx.fillText((lc.c + (rows / 2 - i - 0.5) * 0.05).toFixed(2), bx + 4, H * 0.1 + i * rh + rh / 2 + 3);
         });
       }

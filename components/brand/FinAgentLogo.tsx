@@ -526,7 +526,7 @@ export const FinAgentLogo = forwardRef<FinAgentLogoHandle, Props>(function FinAg
       // Assinatura "FIN·AI" na base do visor, só quando fica legível sem encostar nas barras
       if (vr >= 24) {
         const fs = Math.max(7, vr * 0.16);
-        c.font = `700 ${fs.toFixed(1)}px "JetBrains Mono", ui-monospace, monospace`;
+        c.font = `500 ${fs.toFixed(1)}px "IBM Plex Mono", ui-monospace, monospace`;
         c.textAlign = "center"; c.textBaseline = "middle";
         c.fillStyle = rgba(p.bright, 0.9);
         c.fillText("FIN·AI", 0, vr * 0.68);

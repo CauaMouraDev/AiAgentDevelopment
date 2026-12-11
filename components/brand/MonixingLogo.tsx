@@ -216,7 +216,7 @@ export const MonixingLogo = forwardRef<MonixingLogoHandle, Props>(function Monix
       }
       if (full) {
         const fs = Math.max(9, Math.round(R * 0.115));
-        c.font = `700 ${fs}px "Share Tech Mono", ui-monospace, monospace`;
+        c.font = `500 ${fs}px "IBM Plex Mono", ui-monospace, monospace`;
         c.textAlign = "center"; c.textBaseline = "middle";
         ([["N", -Math.PI / 2], ["E", 0], ["S", Math.PI / 2], ["W", Math.PI]] as const).forEach(([l, a]) => {
           c.fillStyle = l === "N" ? rgba(p.bright, 0.95) : rgba(p.core, 0.8);

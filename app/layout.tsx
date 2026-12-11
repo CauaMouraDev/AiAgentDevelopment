@@ -1,22 +1,14 @@
 import type { Metadata, Viewport } from "next";
 // Fontes hospedadas no próprio site (sem chamadas ao Google Fonts, que enviariam o IP do visitante a terceiros)
-import "@fontsource/exo-2/latin-500.css";
+// IBM Plex: família desenhada para uma empresa de tecnologia e finanças (licença OFL), com algarismos tabulares
+import "@fontsource/ibm-plex-sans/latin-400.css";
+import "@fontsource/ibm-plex-sans/latin-500.css";
+import "@fontsource/ibm-plex-sans/latin-600.css";
+import "@fontsource/ibm-plex-sans/latin-700.css";
+import "@fontsource/ibm-plex-mono/latin-400.css";
+import "@fontsource/ibm-plex-mono/latin-500.css";
+// Exo 2 fica só no nome MONIXING do logotipo (identidade da marca)
 import "@fontsource/exo-2/latin-600.css";
-import "@fontsource/exo-2/latin-700.css";
-import "@fontsource/exo-2/latin-800.css";
-import "@fontsource/barlow/latin-400.css";
-import "@fontsource/barlow/latin-500.css";
-import "@fontsource/barlow/latin-600.css";
-import "@fontsource/barlow/latin-700.css";
-import "@fontsource/share-tech-mono/latin-400.css";
-// Identidade do FinAgent AI (só são baixadas nas áreas que usam essas famílias)
-import "@fontsource/space-grotesk/latin-600.css";
-import "@fontsource/space-grotesk/latin-700.css";
-import "@fontsource/jetbrains-mono/latin-500.css";
-import "@fontsource/jetbrains-mono/latin-700.css";
-import "@fontsource/inter/latin-400.css";
-import "@fontsource/inter/latin-500.css";
-import "@fontsource/inter/latin-600.css";
 import "./globals.css";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
