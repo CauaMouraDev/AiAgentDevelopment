@@ -13,7 +13,7 @@ import type { FiiData, StockData } from "./fundamentals-score";
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36";
 const FUND = "https://www.fundamentus.com.br";
 
-export async function fetchText(url: string) {
+async function fetchText(url: string) {
   const res = await fetch(url, {
     headers: { "User-Agent": UA, Accept: "text/html,application/xhtml+xml", "Accept-Language": "pt-BR,pt;q=0.9", Referer: `${FUND}/` },
     signal: AbortSignal.timeout(15000), cache: "no-store",
@@ -35,7 +35,7 @@ const clean = (s: string) => s.replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").r
 const key = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9/]/g, "");
 
 /** Lê a primeira tabela da página: cabeçalhos + linhas, já como texto. */
-export function parseTable(html: string) {
+function parseTable(html: string) {
   const head = [...(html.match(/<thead[\s\S]*?<\/thead>/i)?.[0] ?? "").matchAll(/<th[^>]*>([\s\S]*?)<\/th>/gi)].map((m) => key(clean(m[1])));
   const body = html.match(/<tbody[\s\S]*?<\/tbody>/i)?.[0] ?? "";
   const rows = [...body.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)].map((r) => [...r[1].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)].map((c) => clean(c[1])));
@@ -60,7 +60,7 @@ async function loadStocks(): Promise<Record<string, StockData>> {
   const c = {
     papel: col("papel"), cot: col("cotacao"), pl: col("p/l"), pvp: col("p/vp"), psr: col("psr"), dy: col("divyield"),
     evEbit: col("ev/ebit"), evEbitda: col("ev/ebitda"), mEbit: col("mrgebit"), mLiq: col("mrgliq"), liqCorr: col("liqcorr"),
-    roic: col("roic"), roe: col("roe"), liq2m: col("liq2meses"), pat: col("patrimliq"), div: col("divbrut/patrim"), cres: col("crescrec5a"),
+    roic: col("roic"), roe: col("roe"), liq2m: col("liq2meses"), pat: col("patrimliq"), div: Math.max(col("divliq/patrim"), col("divbrut/patrim")), cres: col("crescrec5a"),
   };
   if (c.papel < 0 || c.pl < 0 || rows.length < 100) throw new Error("Tabela de ações em formato inesperado");
   const at = (r: string[], i: number) => (i >= 0 ? num(r[i] ?? "") : null);
@@ -71,7 +71,7 @@ async function loadStocks(): Promise<Record<string, StockData>> {
     out[t] = {
       ticker: t, price: at(r, c.cot), pl: at(r, c.pl), pvp: at(r, c.pvp), psr: at(r, c.psr), dy: at(r, c.dy), evEbit: at(r, c.evEbit), evEbitda: at(r, c.evEbitda),
       mEbit: at(r, c.mEbit), mLiq: at(r, c.mLiq), liqCorr: at(r, c.liqCorr), roic: at(r, c.roic), roe: at(r, c.roe), liq2m: at(r, c.liq2m),
-      patrimonio: at(r, c.pat), divBrutPat: at(r, c.div), cresRec5: at(r, c.cres),
+      patrimonio: at(r, c.pat), divPat: at(r, c.div), cresRec5: at(r, c.cres),
     };
   }
   return out;
@@ -102,17 +102,22 @@ async function loadFiis(): Promise<Record<string, FiiData>> {
 async function loadGovernance(): Promise<Record<string, { segment: string; name: string }>> {
   const base = "https://sistemaswebb3-listados.b3.com.br/listedCompaniesProxy/CompanyCall/GetInitialCompanies/";
   const out: Record<string, { segment: string; name: string }> = {};
-  for (let page = 1; page <= 6; page++) {
-    const q = Buffer.from(JSON.stringify({ language: "pt-br", pageNumber: page, pageSize: 500 })).toString("base64");
+  const SIZE = 120; // a B3 limita o tamanho da página a 120
+  const getPage = async (page: number) => {
+    const q = Buffer.from(JSON.stringify({ language: "pt-br", pageNumber: page, pageSize: SIZE })).toString("base64");
     const res = await fetch(base + q, { headers: { "User-Agent": UA, Accept: "application/json" }, signal: AbortSignal.timeout(15000), cache: "no-store" });
     if (!res.ok) throw new Error(`B3 HTTP ${res.status}`);
     const json = (await res.json()) as { page?: { totalPages?: number }; results?: Array<Record<string, string>> };
     for (const r of json.results ?? []) {
       const root = (r.issuingCompany ?? "").toUpperCase();
       if (!root) continue;
-      out[root] = { segment: segCode([r.segment, r.market, r.segmentEng].filter(Boolean).join(" ")), name: r.tradingName ?? r.companyName ?? "" };
+      out[root] = { segment: segCode([r.segment, r.segmentEng].filter(Boolean).join(" ")), name: r.tradingName ?? r.companyName ?? "" };
     }
-    if (!json.page?.totalPages || page >= json.page.totalPages) break;
+    return json.page?.totalPages ?? 1;
+  };
+  const total = Math.min(40, await getPage(1));
+  for (let start = 2; start <= total; start += 10) {
+    await Promise.all(Array.from({ length: Math.min(10, total - start + 1) }, (_, i) => getPage(start + i)));
   }
   if (Object.keys(out).length < 100) throw new Error("Lista de empresas da B3 incompleta");
   return out;
@@ -140,9 +145,9 @@ async function loadDetail(ticker: string) {
   };
 }
 
-const cachedStocks = unstable_cache(() => withReserve("fund:acoes", loadStocks), ["fund-acoes-v1"], { revalidate: 6 * 3600 });
+const cachedStocks = unstable_cache(() => withReserve("fund:acoes", loadStocks), ["fund-acoes-v2"], { revalidate: 6 * 3600 });
 const cachedFiis = unstable_cache(() => withReserve("fund:fiis", loadFiis), ["fund-fiis-v1"], { revalidate: 6 * 3600 });
-const cachedGov = unstable_cache(() => withReserve("b3:governanca", loadGovernance), ["b3-gov-v1"], { revalidate: 24 * 3600 });
+const cachedGov = unstable_cache(() => withReserve("b3:governanca", loadGovernance), ["b3-gov-v2"], { revalidate: 24 * 3600 });
 const cachedDetail = (t: string) => unstable_cache(() => withReserve(`fund:det:${t}`, () => loadDetail(t)), ["fund-det-v1", t], { revalidate: 12 * 3600 })();
 
 export type FundamentalsResponse = {

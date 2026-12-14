@@ -101,7 +101,7 @@ export function FiiTable({ rows, weights, cdi }: { rows: FiiData[]; weights: Rec
 /** Explicação de cada critério, para quem quer conferir. */
 export function Criteria({ kind, cdi }: { kind: "acoes" | "fiis"; cdi: number }) {
   const sample = kind === "acoes"
-    ? scoreStock({ ticker: "", price: null, pl: null, pvp: null, psr: null, dy: null, evEbit: null, evEbitda: null, mEbit: null, mLiq: null, liqCorr: 1, roic: null, roe: null, liq2m: null, patrimonio: null, divBrutPat: 1, cresRec5: null }).cells
+    ? scoreStock({ ticker: "", price: null, pl: null, pvp: null, psr: null, dy: null, evEbit: null, evEbitda: null, mEbit: null, mLiq: null, liqCorr: 1, roic: null, roe: null, liq2m: null, patrimonio: null, divPat: 1, cresRec5: null }).cells
     : scoreFii({ ticker: "", segmento: null, price: null, ffoYield: null, dy: null, pvp: null, marketCap: null, liquidity: null, imoveis: 3, precoM2: null, aluguelM2: null, capRate: 1, vacancia: null }, cdi).cells;
   return (
     <details className="ft-crit">

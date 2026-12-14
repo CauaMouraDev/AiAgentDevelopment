@@ -12,7 +12,7 @@ export type StockData = {
   ticker: string; name?: string | null; sector?: string | null; segment?: string | null; // governança B3
   price: number | null; pl: number | null; pvp: number | null; psr: number | null; dy: number | null; // dy em %
   evEbit: number | null; evEbitda: number | null; mEbit: number | null; mLiq: number | null; liqCorr: number | null;
-  roic: number | null; roe: number | null; liq2m: number | null; patrimonio: number | null; divBrutPat: number | null; cresRec5: number | null;
+  roic: number | null; roe: number | null; liq2m: number | null; patrimonio: number | null; divPat: number | null; cresRec5: number | null;
   divLiq?: number | null; ebit12m?: number | null;
 };
 export type FiiData = {
@@ -39,7 +39,7 @@ export const GOV: Record<string, { label: string; dot: Dot }> = {
 };
 
 /** Banco, seguradora ou holding financeira: liquidez corrente e dívida/PL não se aplicam. */
-const isFinancial = (d: StockData) => (d.liqCorr === 0 || d.liqCorr == null) && (d.divBrutPat === 0 || d.divBrutPat == null) && (d.evEbit == null || d.evEbit === 0);
+const isFinancial = (d: StockData) => (d.liqCorr === 0 || d.liqCorr == null) && (d.divPat === 0 || d.divPat == null) && (d.evEbit == null || d.evEbit === 0);
 
 export function scoreStock(d: StockData) {
   const fin = isFinancial(d);
@@ -58,7 +58,7 @@ export function scoreStock(d: StockData) {
     { key: "evEbit", label: "EV/EBIT", value: fin ? "n/a" : f(d.evEbit, 1), dot: fin ? "na" : band(d.evEbit, (x) => x > 0 && x <= 10, (x) => x <= 0 || x > 20), why: "Valor da firma sobre lucro operacional (Magic Formula): até 10 é barato" },
     { key: "mLiq", label: "Margem líquida", value: f(d.mLiq, 1, "%"), dot: band(d.mLiq, (x) => x >= 10, (x) => x < 3), why: "Lucro sobre receita: 10% ou mais é saudável; abaixo de 3% é apertado" },
     { key: "liqCorr", label: "Liquidez corrente", value: fin ? "n/a" : f(d.liqCorr, 2), dot: fin ? "na" : band(d.liqCorr, (x) => x >= 1.5, (x) => x < 1), why: "Ativo circulante sobre passivo circulante: abaixo de 1 indica aperto de caixa no curto prazo" },
-    { key: "divPat", label: "Dívida bruta / PL", value: fin ? "n/a" : f(d.divBrutPat, 2), dot: fin ? "na" : band(d.divBrutPat, (x) => x <= 0.5, (x) => x > 1.5), why: "Endividamento sobre patrimônio: até 0,5 é conservador; acima de 1,5 é alavancado" },
+    { key: "divPat", label: "Dívida líquida / PL", value: fin ? "n/a" : f(d.divPat, 2), dot: fin ? "na" : band(d.divPat, (x) => x <= 0.5, (x) => x > 1.5), why: "Dívida líquida sobre patrimônio: até 0,5 é conservador (negativo = mais caixa que dívida); acima de 1,5 é alavancado" },
     { key: "dlEbit", label: "Dív. líquida / EBIT", value: fin ? "n/a" : dlEbit == null ? "—" : dlEbit < 0 ? "caixa líquido" : f(dlEbit, 1), dot: fin ? "na" : band(dlEbit, (x) => x <= 2, (x) => x > 3.5), why: "Anos de lucro operacional para pagar a dívida líquida: até 2 é confortável; acima de 3,5 é risco" },
     { key: "cres", label: "Receita 5 anos", value: f(d.cresRec5, 1, "% a.a."), dot: band(d.cresRec5, (x) => x >= 10, (x) => x < 0), why: "Crescimento anual da receita em 5 anos: 10% ou mais acompanha bem a inflação; negativo é encolhimento" },
     { key: "liq", label: "Liquidez diária", value: big(d.liq2m), dot: band(d.liq2m, (x) => x >= 5e6, (x) => x < 1e6), why: "Volume médio de 2 meses: abaixo de R$ 1 mi por dia é difícil de comprar e vender sem mexer no preço" },
