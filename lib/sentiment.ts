@@ -166,7 +166,7 @@ export async function getB3FearGreed(): Promise<SentimentResult> {
   }
   if (dollar?.ok && dollar.data.length >= 15) {
     const pts = dollar.data, chg = pts.at(-1)!.value / pts[0].value - 1;
-    comps.push({ id: "dolar", label: "Dólar", score: clamp(50 - (chg / 0.05) * 50), value: `R$ ${pts.at(-1)!.value.toFixed(4).replace(".", ",")} (${pct(chg)})`, hint: `Variação do dólar PTAX em ${pts.length} pregões: real fraco indica aversão a risco` });
+    comps.push({ id: "dolar", label: "Dólar", score: clamp(50 - (chg / 0.05) * 50), value: `R$ ${pts.at(-1)!.value.toFixed(4).replace(".", ",")} (${pct(chg)})`, hint: `Variação do dólar (PTAX nos dias anteriores, cotação à vista hoje) em ${pts.length} pregões: real fraco indica aversão a risco` });
   }
   if (comps.length < 3) return { ok: false, error: "Poucos componentes com dados agora", source };
   const score = mean(comps.map((x) => x.score));
@@ -189,7 +189,7 @@ export async function getB3FearGreed(): Promise<SentimentResult> {
     ok: true,
     data: {
       id: "b3", title: "Bolsa brasileira", subtitle: "Termômetro B3", score, zone: zoneOf(score), previous, history: history.length > 1 ? history : [], components: comps, of: 6,
-      source: "Cálculo Monixing com Ibovespa (B3, via Yahoo Finance), brapi, dólar PTAX e CDI (Banco Central)", sourceUrl: "/indicadores#termometro",
+      source: "Cálculo Monixing com Ibovespa (B3, via Yahoo Finance), brapi, dólar (PTAX do Banco Central e cotação à vista) e CDI (Banco Central)", sourceUrl: "/indicadores#termometro",
       asOf: ts,
     },
   };

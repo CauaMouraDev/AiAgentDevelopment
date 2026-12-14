@@ -2,7 +2,7 @@ import Link from "next/link";
 import { RADAR } from "@/content/radar";
 import { Seta } from "@/components/brand/Icons";
 import { fmtBRL, fmtDateTime, fmtNum, fmtPct } from "@/lib/format";
-import { getCryptoSparks, getDollarSeries, getListedAssets, getMacroIndicators, getPoupanca } from "@/lib/market";
+import { getCryptoSparks, getDollarSeries, getListedAssets, getMacroIndicators, getPoupanca, getSpotDollar } from "@/lib/market";
 import { getTesouroBonds } from "@/lib/tesouro";
 
 /* ---------- peças gráficas ---------- */
@@ -72,13 +72,14 @@ const Unavailable = ({ msg }: { msg: string }) => <p className="dim">Dado indisp
 /* ---------- painel ---------- */
 
 export async function MarketDashboard() {
-  const [macro, poup, dollar, listed, crypto, tesouro] = await Promise.all([
+  const [macro, poup, dollar, listed, crypto, tesouro, spot] = await Promise.all([
     getMacroIndicators(),
     getPoupanca(),
     getDollarSeries(),
     getListedAssets(),
     getCryptoSparks(RADAR.cripto.map((c) => c.id)),
     getTesouroBonds(),
+    getSpotDollar(),
   ]);
 
   // Juro real ex-post: Selic meta descontada do IPCA de 12 meses
@@ -131,15 +132,16 @@ export async function MarketDashboard() {
         )}
       </Widget>
 
-      <Widget title="Dólar comercial" className="w-dollar" source={dollar.ok ? `PTAX venda · BCB · ${dollar.data.at(-1)!.date}` : undefined}>
+      <Widget title="Dólar comercial" className="w-dollar" source={spot.ok ? `USD/BRL à vista · Yahoo Finance · ${fmtDateTime(spot.data.time)}${spot.data.ptax ? ` · PTAX ${spot.data.ptax.kind.toLowerCase()} (BCB) ${fmtNum(spot.data.ptax.value, 4)} às ${spot.data.ptax.time.slice(11, 16)}` : ""}` : dollar.ok ? `PTAX venda · BCB · ${dollar.data.at(-1)!.date}` : undefined}>
         {!dollar.ok || !dLast ? (
           <Unavailable msg={dollar.ok ? "sem dados" : dollar.error} />
         ) : (
           <>
-            <div className="w-big">{fmtBRL(dLast)}</div>
-            <div className={dChg! >= 0 ? "up" : "down"}>{fmtPct(dChg, true)} em {dVals.length} pregões</div>
+            <div className="w-big">{fmtBRL(spot.ok ? spot.data.price : dLast, 4)}</div>
+            {spot.ok && spot.data.changePercent != null && <div className={spot.data.changePercent >= 0 ? "up" : "down"}>{fmtPct(spot.data.changePercent, true)} hoje</div>}
+            <div className="dim">{fmtPct(dChg, true)} em {dVals.length} pregões</div>
             <Sparkline values={dVals} up={dChg! < 0} id="usd" />
-            <p className="dim">Verde quando o real se valoriza.</p>
+            <p className="dim">Verde quando o real se valoriza. Cotação à vista atualizada a cada minuto; PTAX é a taxa oficial do BCB.</p>
           </>
         )}
       </Widget>

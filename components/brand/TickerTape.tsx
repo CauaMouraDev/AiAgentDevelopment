@@ -1,24 +1,31 @@
 import { RADAR } from "@/content/radar";
 import { LiveClock } from "./LiveClock";
-import { getCryptoSparks, getMacroIndicators, getQuotes } from "@/lib/market";
+import { getCryptoSparks, getLiveQuotes, getMacroIndicators, getQuotes, getSpotDollar } from "@/lib/market";
 import { MotionToggle } from "./MotionToggle";
 import { fmtBRL, fmtBRLCompact, fmtNum, fmtPct } from "@/lib/format";
 
 type Item = { label: string; value: string; change?: number | null };
 
-/** Faixa de cotações ao vivo (BCB, brapi, CoinGecko). Só mostra dados que vieram das fontes. */
+/** Faixa de cotações ao vivo (BCB, Yahoo Finance, CoinGecko). Só mostra dados que vieram das fontes. */
 export async function TickerTape() {
-  const [macro, stocks, crypto] = await Promise.all([
+  const [macro, stocks, crypto, usd, idx] = await Promise.all([
     getMacroIndicators(),
     getQuotes([...RADAR.acoes.map((a) => a.ticker), ...RADAR.fiis.map((f) => f.ticker)]).catch(() => null),
     // Mesma consulta do cartão de cripto do painel: preço e variação batem entre a faixa e o cartão.
     getCryptoSparks(RADAR.cripto.map((c) => c.id)).catch(() => null),
+    getSpotDollar().catch(() => null),
+    getLiveQuotes(["^BVSP", "EURBRL=X"]).catch(() => null),
   ]);
 
   const items: Item[] = [];
   if (macro.selic.ok) items.push({ label: "SELIC", value: fmtPct(macro.selic.data.value) });
   if (macro.cdi.ok) items.push({ label: "CDI", value: fmtPct(macro.cdi.data.value) });
   if (macro.ipca12m.ok) items.push({ label: "IPCA 12M", value: fmtPct(macro.ipca12m.data.value) });
+  if (usd?.ok) items.push({ label: "USD/BRL", value: fmtBRL(usd.data.price, 4), change: usd.data.changePercent });
+  const eur = idx?.["EURBRL=X"];
+  if (eur) items.push({ label: "EUR/BRL", value: fmtBRL(eur.price, 4), change: eur.changePercent });
+  const ibov = idx?.["^BVSP"];
+  if (ibov) items.push({ label: "IBOV", value: `${fmtNum(ibov.price, 0)} pts`, change: ibov.changePercent });
   if (stocks?.ok) {
     for (const q of stocks.data.quotes) {
       if (q.price == null) continue;
@@ -51,7 +58,7 @@ export async function TickerTape() {
 
   return (
     <div className="tape" role="region" aria-label="Cotações e indicadores">
-      <span className="tape-live" title="Horário de Brasília. Os dados são atualizados a cada 1 a 2 minutos; cotações da B3 podem ter atraso.">
+      <span className="tape-live" title="Horário de Brasília. Câmbio e cripto atualizam a cada minuto; ações e Ibovespa têm o atraso de 15 minutos que a B3 exige para dados gratuitos.">
         <i /> <LiveClock />
       </span>
       <MotionToggle />

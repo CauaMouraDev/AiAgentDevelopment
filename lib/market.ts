@@ -64,6 +64,98 @@ function errorMessage(err: unknown) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Cotações ao vivo (Yahoo Finance): câmbio em tempo real; B3 com o    */
+/* atraso de 15 minutos que a bolsa exige para dados gratuitos         */
+/* ------------------------------------------------------------------ */
+
+export type LiveQuote = {
+  symbol: string; // como pedido (ex.: PETR4, USDBRL=X, ^BVSP)
+  name: string | null;
+  price: number;
+  prevClose: number | null;
+  changePercent: number | null;
+  time: string; // ISO do último negócio
+  dayHigh: number | null;
+  dayLow: number | null;
+  w52High: number | null;
+  w52Low: number | null;
+};
+
+/** Ticker da B3 → símbolo do Yahoo (PETR4 → PETR4.SA); índices, moedas e futuros passam direto. */
+export const yahooSymbol = (t: string) => (/^[A-Z]{4}\d{1,2}$/.test(t) ? `${t}.SA` : t);
+
+/** Várias cotações em uma chamada (até 20 por lote), com 30 s de cache. */
+export async function getLiveQuotes(symbols: string[], revalidateSeconds = 30): Promise<Record<string, LiveQuote>> {
+  const uniq = [...new Set(symbols)];
+  const out: Record<string, LiveQuote> = {};
+  const batches: string[][] = [];
+  for (let i = 0; i < uniq.length; i += 20) batches.push(uniq.slice(i, i + 20));
+  await Promise.all(batches.map(async (batch) => {
+    const ys = batch.map(yahooSymbol);
+    for (const host of ["query1", "query2"]) {
+      try {
+        const res = await fetch(`https://${host}.finance.yahoo.com/v7/finance/spark?symbols=${ys.map(encodeURIComponent).join(",")}&range=1d&interval=5m`, {
+          headers: { Accept: "application/json", "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36" },
+          signal: AbortSignal.timeout(TIMEOUT_MS),
+          next: { revalidate: revalidateSeconds },
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const json = (await res.json()) as { spark?: { result?: Array<{ symbol: string; response?: Array<{ meta?: Record<string, unknown> }> }> } };
+        for (const r of json.spark?.result ?? []) {
+          const m = r.response?.[0]?.meta ?? {};
+          const price = num(m.regularMarketPrice), t = num(m.regularMarketTime);
+          if (price === null || t === null) continue;
+          const prev = num(m.chartPreviousClose) ?? num(m.previousClose);
+          const asked = batch[ys.indexOf(r.symbol)] ?? r.symbol;
+          out[asked] = {
+            symbol: asked, name: str(m.longName) ?? str(m.shortName), price, prevClose: prev,
+            changePercent: num(m.regularMarketChangePercent) ?? (prev ? (price / prev - 1) * 100 : null),
+            time: new Date(t * 1000).toISOString(),
+            dayHigh: num(m.regularMarketDayHigh), dayLow: num(m.regularMarketDayLow), w52High: num(m.fiftyTwoWeekHigh), w52Low: num(m.fiftyTwoWeekLow),
+          };
+        }
+        break;
+      } catch { /* tenta o outro servidor */ }
+    }
+  }));
+  return out;
+}
+
+export type SpotDollar = { price: number; changePercent: number | null; time: string; ptax: { value: number; time: string; kind: string } | null; source: string };
+
+/** PTAX do dia (boletins de abertura, intermediários e fechamento do Banco Central). */
+async function getPtaxToday(): Promise<SpotDollar["ptax"]> {
+  const d = new Date(Date.now() - 3 * 3600e3);
+  const end = `${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")}-${d.getUTCFullYear()}`;
+  const s0 = new Date(d.getTime() - 6 * 86400e3);
+  const start = `${String(s0.getUTCMonth() + 1).padStart(2, "0")}-${String(s0.getUTCDate()).padStart(2, "0")}-${s0.getUTCFullYear()}`;
+  try {
+    const json = (await fetchOnce(`https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/CotacaoMoedaPeriodo(moeda=@moeda,dataInicial=@dataInicial,dataFinalCotacao=@dataFinalCotacao)?@moeda='USD'&@dataInicial='${start}'&@dataFinalCotacao='${end}'&$format=json`, 10 * 60)) as {
+      value?: Array<{ cotacaoVenda: number; dataHoraCotacao: string; tipoBoletim: string }>;
+    };
+    const last = json.value?.at(-1);
+    if (!last) return null;
+    return { value: last.cotacaoVenda, time: last.dataHoraCotacao.replace(" ", "T").slice(0, 19) + "-03:00", kind: last.tipoBoletim };
+  } catch { return null; }
+}
+
+/** Dólar comercial agora: USD/BRL à vista (Yahoo Finance, atualizado a cada minuto) e a PTAX mais recente do BCB. */
+export async function getSpotDollar(): Promise<Result<SpotDollar>> {
+  const source = "USD/BRL à vista: Yahoo Finance · PTAX: Banco Central";
+  const [live, ptax] = await Promise.all([getLiveQuotes(["USDBRL=X"]).catch(() => ({} as Record<string, LiveQuote>)), getPtaxToday()]);
+  const q = live["USDBRL=X"];
+  if (q) {
+    const data = { price: q.price, changePercent: q.changePercent, time: q.time, ptax, source };
+    await saveSnapshot("live:usdbrl", data);
+    return { ok: true, data, source, fetchedAt: new Date().toISOString() };
+  }
+  if (ptax) return { ok: true, data: { price: ptax.value, changePercent: null, time: ptax.time, ptax, source: "PTAX · Banco Central" }, source: "PTAX · Banco Central", fetchedAt: new Date().toISOString() };
+  const snap = await loadSnapshot<SpotDollar>("live:usdbrl");
+  if (snap) return { ok: true, data: snap, source, fetchedAt: restoredAt(snap) ?? new Date().toISOString() };
+  return { ok: false, error: "Cotação do dólar indisponível agora", source };
+}
+
+/* ------------------------------------------------------------------ */
 /* Banco Central (SGS)                                                 */
 /* ------------------------------------------------------------------ */
 
@@ -169,7 +261,7 @@ const str = (v: unknown) => (typeof v === "string" && v.length > 0 ? v : null);
 const TICKER_RE = /^[A-Z0-9]{4,6}[0-9]{1,2}$|^\^?[A-Z0-9.]{2,10}$/;
 
 export async function getQuotes(tickers: string[]): Promise<Result<{ quotes: Quote[]; missing: string[] }>> {
-  const source = "brapi.dev";
+  const source = "B3 via Yahoo Finance e brapi.dev";
   const clean = [...new Set(tickers.map((t) => t.trim().toUpperCase()))].filter((t) => TICKER_RE.test(t));
   if (clean.length === 0) return { ok: false, error: "Nenhum ticker válido informado", source };
 
@@ -177,9 +269,27 @@ export async function getQuotes(tickers: string[]): Promise<Result<{ quotes: Quo
   const quotes: Quote[] = [];
   const missing: string[] = [];
 
-  // Uma requisição por ticker: o plano gratuito da brapi não aceita múltiplos tickers por chamada.
+  // 1) Yahoo Finance em lote (dados da B3 com o atraso regulamentar de 15 min), com P/L e LPA do último balanço (Fundamentus)
+  const live = await getLiveQuotes(clean).catch(() => ({} as Record<string, LiveQuote>));
+  const fund = Object.keys(live).length ? await import("./fundamentals").then((m) => m.getStockTable()).catch(() => null) : null;
+  for (const t of clean) {
+    const q = live[t];
+    if (!q) continue;
+    const f = fund?.[t];
+    const lpa = f?.price && f.pl ? f.price / f.pl : null;
+    quotes.push({
+      symbol: t, name: q.name, currency: "BRL", price: q.price, changePercent: q.changePercent, marketTime: q.time, marketCap: null,
+      priceEarnings: lpa ? q.price / lpa : null, earningsPerShare: lpa, fiftyTwoWeekLow: q.w52Low, fiftyTwoWeekHigh: q.w52High,
+    });
+  }
+  if (quotes.length === clean.length) {
+    quotes.sort((a, b) => clean.indexOf(a.symbol) - clean.indexOf(b.symbol));
+    return { ok: true, data: { quotes, missing }, source: "B3 via Yahoo Finance (atraso de até 15 min) · P/L: Fundamentus", fetchedAt: new Date().toISOString() };
+  }
+
+  // 2) brapi, um ticker por chamada (o plano gratuito não aceita lote), só para o que faltou
   await Promise.all(
-    clean.map(async (ticker) => {
+    clean.filter((t) => !live[t]).map(async (ticker) => {
       try {
         // Token no cabeçalho (e não na URL) para não aparecer em logs.
         const json = (await getJson(
@@ -443,7 +553,7 @@ export async function getCryptoMarkets(): Promise<Result<ListedAsset[]>> {
   try {
     const json = (await getJson(
       "https://api.coingecko.com/api/v3/coins/markets?vs_currency=brl&order=market_cap_desc&per_page=30&page=1",
-      2 * 60,
+      60,
     )) as Array<Record<string, unknown>>;
     const STABLE = new Set(["usdt", "usdc", "dai", "fdusd", "usde", "tusd", "pyusd", "usds", "usd1"]);
     const data = json.flatMap((c): ListedAsset[] => {
@@ -493,6 +603,13 @@ export async function getDollarSeries(): Promise<Result<SeriesPoint[]>> {
       .filter((p) => Number.isFinite(p.value))
       .slice(-20);
     if (data.length < 2) return { ok: false, error: "Série sem valores suficientes", source };
+    // Último ponto = dólar à vista de agora (o PTAX de hoje só fecha às 13h e a série do SGS sai no dia seguinte)
+    const spot = await getSpotDollar();
+    if (spot.ok) {
+      const today = new Date(spot.data.time).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
+      const hist = data.filter((p) => p.date !== today).slice(-19);
+      return { ok: true, data: [...hist, { date: today, value: spot.data.price }], source: `${source}; hoje: ${spot.data.source}`, fetchedAt: spot.data.time };
+    }
     return { ok: true, data, source, fetchedAt: stamp(json) };
   } catch (err) {
     // Reserva: dólar comercial (USD/BRL) no Yahoo Finance, quando o BCB está fora do ar
@@ -515,7 +632,7 @@ export async function getCryptoSparks(ids: string[]): Promise<Result<CryptoSpark
   try {
     const json = (await getJson(
       `https://api.coingecko.com/api/v3/coins/markets?vs_currency=brl&ids=${clean.join(",")}&sparkline=true&price_change_percentage=24h`,
-      2 * 60,
+      60,
     )) as Array<Record<string, unknown>>;
     const data = json.flatMap((c): CryptoSpark[] => {
       const price = num(c.current_price);
@@ -566,7 +683,7 @@ async function yahooDaily(symbol: string, range: string, minPoints: number): Pro
   let lastErr: unknown;
   for (const host of ["query1", "query2"]) {
     try {
-      const json = (await getJson(`https://${host}.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=${range}&interval=1d`, 60 * 60)) as {
+      const json = (await getJson(`https://${host}.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=${range}&interval=1d`, 15 * 60)) as {
         chart?: { result?: Array<{ timestamp?: number[]; indicators?: { quote?: Array<Record<string, Array<number | null>>> } }> };
       };
       const r = json.chart?.result?.[0];
@@ -583,7 +700,16 @@ async function yahooDaily(symbol: string, range: string, minPoints: number): Pro
 export async function getIbovDaily(): Promise<Result<Candle[]>> {
   const source = "B3 · Ibovespa (^BVSP) via Yahoo Finance";
   try {
-    const { data, fetchedAt } = await yahooDaily("^BVSP", "1y", 100);
+    const [{ data, fetchedAt }, live] = await Promise.all([yahooDaily("^BVSP", "1y", 100), getLiveQuotes(["^BVSP"]).catch(() => ({} as Record<string, LiveQuote>))]);
+    const q = live["^BVSP"];
+    if (q) {
+      // Vela de hoje com o último negócio (a série diária fica em cache por mais tempo)
+      const day = (t: number) => new Date(t).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
+      const t = +new Date(q.time), last = data.at(-1)!;
+      if (day(last.t) === day(t)) data[data.length - 1] = { ...last, c: q.price, h: Math.max(last.h, q.price), l: Math.min(last.l, q.price) };
+      else if (t > last.t) data.push({ t, o: q.prevClose ?? last.c, h: Math.max(q.dayHigh ?? q.price, q.price), l: Math.min(q.dayLow ?? q.price, q.price), c: q.price });
+      return { ok: true, data, source: "B3 · Ibovespa (^BVSP) via Yahoo Finance, atraso de até 15 min", fetchedAt: q.time };
+    }
     return { ok: true, data, source, fetchedAt };
   } catch (err) {
     return { ok: false, error: `Ibovespa indisponível: ${errorMessage(err)}`, source };

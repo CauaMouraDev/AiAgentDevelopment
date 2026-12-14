@@ -150,6 +150,11 @@ const cachedFiis = unstable_cache(() => withReserve("fund:fiis", loadFiis), ["fu
 const cachedGov = unstable_cache(() => withReserve("b3:governanca", loadGovernance), ["b3-gov-v3"], { revalidate: 24 * 3600 });
 const cachedDetail = (t: string) => unstable_cache(() => withReserve(`fund:det:${t}`, () => loadDetail(t)), ["fund-det-v1", t], { revalidate: 12 * 3600 })();
 
+/** Tabela de ações do Fundamentus (cache de 6 h), para P/L e LPA do último balanço. */
+export async function getStockTable() {
+  return (await cachedStocks()).data;
+}
+
 export type FundamentalsResponse = {
   stocks: Record<string, StockData>;
   fiis: Record<string, FiiData>;
