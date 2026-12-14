@@ -34,3 +34,13 @@ export async function loadSnapshot<T = unknown>(key: string): Promise<T | null> 
 export function restoredAt(body: unknown): string | null {
   return body && typeof body === "object" ? restored.get(body as object) ?? null : null;
 }
+
+/** Últimos registros cujas chaves começam com `prefix` (mais recentes primeiro). */
+export async function loadSnapshotsByPrefix<T = unknown>(prefix: string, limit = 90): Promise<Array<{ key: string; body: T }>> {
+  const db = supabaseAdmin();
+  if (!db) return [];
+  try {
+    const { data } = await db.from("market_snapshots").select("key,body").like("key", `${prefix}%`).order("key", { ascending: false }).limit(limit);
+    return (data ?? []).filter((r) => r.body && typeof r.body === "object") as Array<{ key: string; body: T }>;
+  } catch { return []; }
+}

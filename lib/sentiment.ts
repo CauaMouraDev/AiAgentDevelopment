@@ -7,7 +7,7 @@
  * Nada é estimado: componente sem dado fica de fora e o índice mostra quantos entraram no cálculo.
  */
 import { getIbovDaily, getListedAssets, getMacroIndicators, getDollarSeries } from "./market";
-import { loadSnapshot, saveSnapshot, restoredAt } from "./snapshots";
+import { loadSnapshot, loadSnapshotsByPrefix, saveSnapshot, restoredAt } from "./snapshots";
 
 export type Zone = "medo extremo" | "medo" | "neutro" | "ganância" | "ganância extrema";
 export type Component = { id: string; label: string; score: number; value: string; hint: string };
@@ -171,10 +171,24 @@ export async function getB3FearGreed(): Promise<SentimentResult> {
   if (comps.length < 3) return { ok: false, error: "Poucos componentes com dados agora", source };
   const score = mean(comps.map((x) => x.score));
   const ts = stamps.length ? new Date(Math.max(...stamps)).toISOString() : list?.ok ? list.fetchedAt : new Date().toISOString();
+  // Histórico próprio: um registro por pregão (só com todos os componentes, para a série ser comparável)
+  const day = new Date(ts).toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
+  if (comps.length === 6) await saveSnapshot(`fgb3:${day}`, { score, t: Date.parse(ts) });
+  const rec = (await loadSnapshotsByPrefix<{ score: number; t: number }>("fgb3:", 90))
+    .map((r) => ({ t: Number(r.body.t), v: Number(r.body.score) })).filter((p) => Number.isFinite(p.t) && Number.isFinite(p.v));
+  const today = { t: Date.parse(ts), v: score };
+  const history = [...rec.filter((p) => new Date(p.t).toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }) !== day).reverse(), today];
+  const back = (days: number) => {
+    const target = today.t - days * 86400000;
+    const p = [...history].reverse().find((h) => h.t <= target + 43200000 && h !== today);
+    return p && today.t - p.t < (days + 4) * 86400000 ? p.v : undefined;
+  };
+  const previous = ([["Pregão anterior", history.length > 1 && today.t - history.at(-2)!.t < 5 * 86400000 ? history.at(-2)!.v : undefined], ["1 semana", back(7)], ["1 mês", back(30)]] as const)
+    .filter(([, v]) => v !== undefined).map(([label, v]) => ({ label, score: v as number }));
   return {
     ok: true,
     data: {
-      id: "b3", title: "Bolsa brasileira", subtitle: "Termômetro B3", score, zone: zoneOf(score), previous: [], history: [], components: comps, of: 6,
+      id: "b3", title: "Bolsa brasileira", subtitle: "Termômetro B3", score, zone: zoneOf(score), previous, history: history.length > 1 ? history : [], components: comps, of: 6,
       source: "Cálculo Monixing com Ibovespa (B3, via Yahoo Finance), brapi, dólar PTAX e CDI (Banco Central)", sourceUrl: "/indicadores#termometro",
       asOf: ts,
     },
