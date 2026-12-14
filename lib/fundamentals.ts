@@ -13,7 +13,7 @@ import type { FiiData, StockData } from "./fundamentals-score";
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36";
 const FUND = "https://www.fundamentus.com.br";
 
-async function fetchText(url: string) {
+export async function fetchText(url: string) {
   const res = await fetch(url, {
     headers: { "User-Agent": UA, Accept: "text/html,application/xhtml+xml", "Accept-Language": "pt-BR,pt;q=0.9", Referer: `${FUND}/` },
     signal: AbortSignal.timeout(15000), cache: "no-store",
@@ -35,7 +35,7 @@ const clean = (s: string) => s.replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").r
 const key = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9/]/g, "");
 
 /** Lê a primeira tabela da página: cabeçalhos + linhas, já como texto. */
-function parseTable(html: string) {
+export function parseTable(html: string) {
   const head = [...(html.match(/<thead[\s\S]*?<\/thead>/i)?.[0] ?? "").matchAll(/<th[^>]*>([\s\S]*?)<\/th>/gi)].map((m) => key(clean(m[1])));
   const body = html.match(/<tbody[\s\S]*?<\/tbody>/i)?.[0] ?? "";
   const rows = [...body.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)].map((r) => [...r[1].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)].map((c) => clean(c[1])));
