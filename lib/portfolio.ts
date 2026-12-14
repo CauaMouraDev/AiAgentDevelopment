@@ -277,3 +277,9 @@ export function requiredMonthly(goal: number, initial: number, years: number, re
   if (fvInitial >= goal) return 0;
   return ((goal - fvInitial) * r) / (Math.pow(1 + r, n) - 1);
 }
+
+/** Alocação-modelo de um perfil (em %), por classe. */
+export function modelWeights(p: ProfileId): Record<ClassKey, number> {
+  const m = MODELS[p];
+  return Object.fromEntries(CLASSES.map((c, i) => [c.key, m[i]])) as Record<ClassKey, number>;
+}

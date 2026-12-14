@@ -1,0 +1,559 @@
+/**
+ * Carteira anexada: tipos, leitura (planilha, CSV, frase), classificação, aderência ao perfil (Índice FYP)
+ * e plano de reinvestimento da renda fixa. Funções puras: rodam no navegador, nada sai do aparelho
+ * além dos códigos de negociação usados para buscar cotações e indicadores.
+ * Conteúdo educacional: não é recomendação de investimento.
+ */
+import { CLASSES, assumptions, portfolioStats, type ClassKey, type ProfileId } from "./portfolio";
+import { irRate } from "./tools";
+
+// ───────────────────────── Tipos ─────────────────────────
+
+export type Kind =
+  | "acao" | "fii" | "etf" | "bdr" | "tesouro" | "cdb" | "lci" | "lca" | "lc" | "debenture" | "cri" | "cra"
+  | "poupanca" | "fundo" | "cripto" | "outro";
+export type Indexer = "cdi" | "cdi+" | "ipca+" | "pre" | "selic";
+
+export type Holding = {
+  id: string;
+  kind: Kind;
+  name: string; // código de negociação (PETR4) ou nome do produto
+  qty?: number | null;
+  value?: number | null; // valor atual informado (R$)
+  issuer?: string | null;
+  indexer?: Indexer | null;
+  rate?: number | null; // % do CDI (95), spread (CDI+2 → 2), juro real (IPCA+6 → 6) ou % a.a. (pré)
+  maturity?: string | null; // ISO aaaa-mm-dd
+  broker?: string | null;
+  incentivada?: boolean; // debênture incentivada (isenta de IR para pessoa física)
+};
+
+export const KINDS: Array<{ k: Kind; label: string; group: "rv" | "rf" | "outros" }> = [
+  { k: "acao", label: "Ação", group: "rv" },
+  { k: "fii", label: "Fundo imobiliário (FII)", group: "rv" },
+  { k: "etf", label: "ETF", group: "rv" },
+  { k: "bdr", label: "BDR", group: "rv" },
+  { k: "tesouro", label: "Tesouro Direto", group: "rf" },
+  { k: "cdb", label: "CDB", group: "rf" },
+  { k: "lci", label: "LCI", group: "rf" },
+  { k: "lca", label: "LCA", group: "rf" },
+  { k: "lc", label: "LC", group: "rf" },
+  { k: "debenture", label: "Debênture", group: "rf" },
+  { k: "cri", label: "CRI", group: "rf" },
+  { k: "cra", label: "CRA", group: "rf" },
+  { k: "poupanca", label: "Poupança ou conta remunerada", group: "rf" },
+  { k: "fundo", label: "Fundo de investimento", group: "outros" },
+  { k: "cripto", label: "Criptoativo", group: "outros" },
+  { k: "outro", label: "Outro", group: "outros" },
+];
+export const kindLabel = (k: Kind) => KINDS.find((x) => x.k === k)?.label ?? k;
+export const isRV = (k: Kind) => k === "acao" || k === "fii" || k === "etf" || k === "bdr";
+export const isRF = (k: Kind) => KINDS.find((x) => x.k === k)?.group === "rf";
+/** Produtos bancários cobertos pelo FGC (até R$ 250 mil por CPF por instituição). */
+export const FGC_KINDS: Kind[] = ["cdb", "lci", "lca", "lc"];
+/** Isentos de IR para pessoa física */
+export const taxFree = (h: Holding) => ["lci", "lca", "cri", "cra", "poupanca"].includes(h.kind) || (h.kind === "debenture" && !!h.incentivada);
+
+export const INDEXERS: Array<[Indexer, string]> = [["cdi", "% do CDI"], ["cdi+", "CDI + %"], ["ipca+", "IPCA + %"], ["pre", "Prefixado % a.a."], ["selic", "Selic"]];
+
+/** Rótulo curto da taxa: "95% do CDI", "IPCA + 6,2%", "13,1% a.a." */
+export function rateLabel(h: Pick<Holding, "indexer" | "rate">) {
+  const r = h.rate != null ? String(+h.rate.toFixed(2)).replace(".", ",") : "?";
+  if (h.rate == null && h.indexer && h.indexer !== "selic") return `${h.indexer === "cdi" ? "% do CDI" : h.indexer === "cdi+" ? "CDI +" : h.indexer === "ipca+" ? "IPCA +" : "Prefixado"} · taxa não informada`;
+  switch (h.indexer) {
+    case "cdi": return `${r}% do CDI`;
+    case "cdi+": return `CDI + ${r}%`;
+    case "ipca+": return `IPCA + ${r}%`;
+    case "pre": return `${r}% a.a.`;
+    case "selic": return h.rate ? `Selic + ${r}%` : "Selic";
+    default: return "taxa não informada";
+  }
+}
+
+// ───────────────────────── Classificação ─────────────────────────
+
+const ETF_CLASS: Record<string, ClassKey> = {
+  IVVB11: "intl", SPXI11: "intl", NASD11: "intl", WRLD11: "intl", ACWI11: "intl", EURP11: "intl", XINA11: "intl", ASIA11: "intl", BBSD11: "acoes",
+  USAL11: "intl", SPXB11: "intl", GOLD11: "intl", TECK11: "intl", JOGO11: "intl", ESGB11: "intl", NDIV11: "acoes",
+  HASH11: "cripto", QBTC11: "cripto", QETH11: "cripto", BITH11: "cripto", ETHE11: "cripto", DEFI11: "cripto", WEB311: "cripto", SOLH11: "cripto", BITI11: "cripto",
+  IMAB11: "rf", IMBB11: "rf", B5P211: "rf", IB5M11: "rf", IRFM11: "rf", FIXA11: "rf", NTNS11: "rf", B5MB11: "rf", IDKA11: "rf",
+  LFTS11: "pos", LFTB11: "pos", CDII11: "pos",
+};
+
+/** Classe da carteira-modelo em que o ativo entra. */
+export function classOf(h: Holding): ClassKey {
+  switch (h.kind) {
+    case "acao": return "acoes";
+    case "fii": return "fiis";
+    case "bdr": return "intl";
+    case "cripto": return "cripto";
+    case "etf": return ETF_CLASS[h.name.toUpperCase()] ?? "acoes";
+    case "tesouro": return /selic/i.test(h.name) || h.indexer === "selic" ? "pos" : "rf";
+    case "poupanca": case "fundo": case "outro": return h.indexer === "ipca+" || h.indexer === "pre" ? "rf" : "pos";
+    default: return h.indexer === "ipca+" || h.indexer === "pre" ? "rf" : "pos";
+  }
+}
+
+/** Palpite pelo código; o servidor confirma depois (ação, FII, ETF ou BDR). */
+export function guessKind(ticker: string): Kind | null {
+  const t = ticker.toUpperCase();
+  if (ETF_CLASS[t]) return "etf";
+  if (/^[A-Z]{4}(3[2-5]|39)$/.test(t)) return "bdr";
+  if (/^[A-Z]{4}(3|4|5|6|7|8)$/.test(t)) return "acao";
+  if (/^[A-Z]{4}11B?$/.test(t)) return "fii"; // pode ser unit ou ETF: o servidor corrige
+  return null;
+}
+
+export const uid = () => Math.random().toString(36).slice(2, 10);
+
+// ───────────────────────── Leitura de números e datas ─────────────────────────
+
+const strip = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+
+export function brNum(v: unknown): number | null {
+  if (typeof v === "number") return Number.isFinite(v) ? v : null;
+  if (typeof v !== "string") return null;
+  let s = v.replace(/r\$|\s|%/gi, "").trim();
+  if (!s || s === "-" || s === "–") return null;
+  if (s.includes(",")) s = s.replace(/\./g, "").replace(",", ".");
+  else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, "");
+  const n = Number(s);
+  return Number.isFinite(n) ? n : null;
+}
+
+const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+export function toIsoDate(v: unknown): string | null {
+  if (v instanceof Date && !Number.isNaN(v.getTime())) return iso(v);
+  if (typeof v === "number" && v > 20000 && v < 80000) return iso(new Date(Math.round((v - 25569) * 86400000) + 43200000)); // série do Excel
+  if (typeof v !== "string") return null;
+  const s = v.trim();
+  let m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
+  if (m) { const y = m[3].length === 2 ? 2000 + +m[3] : +m[3]; return iso(new Date(y, +m[2] - 1, +m[1])); }
+  m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  return null;
+}
+
+export const daysUntil = (isoDate: string, today = new Date()) => {
+  const [y, m, d] = isoDate.split("-").map(Number);
+  const t0 = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+  return Math.round((Date.UTC(y, m - 1, d) - t0) / 86400000);
+};
+
+function indexerFrom(text: string): Indexer | null {
+  const t = strip(text);
+  if (!t) return null;
+  if (/selic/.test(t)) return "selic";
+  if (/ipca|inflac|ima-?b|ntn-?b|renda\+|educa\+/.test(t)) return "ipca+";
+  if (/cdi\s*\+|di\s*\+|cdi mais/.test(t)) return "cdi+";
+  if (/\bcdi\b|\bdi\b|pos|p[oó]s-?fixad/.test(t)) return "cdi";
+  if (/pre|prefix|ltn|ntn-?f/.test(t)) return "pre";
+  return null;
+}
+
+function kindFromProduct(text: string): Kind | null {
+  const t = strip(text);
+  if (/tesouro|ltn|lft|ntn/.test(t)) return "tesouro";
+  if (/\blci\b/.test(t)) return "lci";
+  if (/\blca\b/.test(t)) return "lca";
+  if (/\bcdb\b|\brdb\b/.test(t)) return "cdb";
+  if (/\blc\b|letra de cambio/.test(t)) return "lc";
+  if (/\bcri\b/.test(t)) return "cri";
+  if (/\bcra\b/.test(t)) return "cra";
+  if (/debenture/.test(t)) return "debenture";
+  if (/poupanca|conta remunerada/.test(t)) return "poupanca";
+  if (/bitcoin|btc|ethereum|\beth\b|cripto|solana/.test(t)) return "cripto";
+  if (/\bbdr\b/.test(t)) return "bdr";
+  if (/\betf\b/.test(t)) return "etf";
+  if (/fii|imobiliari|fiagro/.test(t)) return "fii";
+  if (/\bacao|\bacoes|\bunit/.test(t)) return "acao";
+  if (/fundo/.test(t)) return "fundo";
+  return null;
+}
+
+const TICKER = /\b([A-Z]{4}(?:3|4|5|6|7|8|11|11B|3[2-5]|39))\b/;
+
+// ───────────────────────── Planilhas e CSV ─────────────────────────
+
+type Col = "ticker" | "product" | "qty" | "value" | "price" | "maturity" | "indexer" | "rate" | "issuer" | "broker" | "kind";
+const HEADERS: Array<[Col, RegExp]> = [
+  ["ticker", /^(codigo de negociacao|ticker|papel|ativo|codigo|simbolo)$/],
+  ["product", /^(produto|nome|descricao|titulo|investimento)$/],
+  ["qty", /^(quantidade|qtd|qtde|quantidade disponivel|cotas)$/],
+  ["value", /^(valor atualizado curva|valor liquido|valor atualizado|valor bruto|saldo|saldo bruto|valor|valor atual|total|posicao|valor de mercado)$/],
+  ["price", /^(preco de fechamento|preco atual|cotacao|preco)$/],
+  ["maturity", /^(vencimento|data de vencimento|data vencimento)$/],
+  ["indexer", /^(indexador|indice|tipo de taxa)$/],
+  ["rate", /^(taxa|rentabilidade|taxa contratada|taxa de compra|remuneracao)$/],
+  ["issuer", /^(emissor|instituicao emissora|banco emissor)$/],
+  ["broker", /^(instituicao|corretora|custodiante|banco)$/],
+  ["kind", /^(tipo|classe|categoria|tipo de ativo|tipo de investimento)$/],
+];
+/** Prioridade quando duas colunas casam com o mesmo campo (ex.: várias de "valor") */
+const VALUE_ORDER = ["valor atualizado curva", "valor liquido", "valor atualizado", "valor bruto", "saldo bruto", "saldo", "valor atual", "valor", "total", "posicao", "valor de mercado"];
+
+function sheetKind(name: string): Kind | null {
+  const t = strip(name);
+  if (/^acoes|^acao/.test(t)) return "acao";
+  if (/bdr/.test(t)) return "bdr";
+  if (/etf/.test(t)) return "etf";
+  if (/fundo de investimento|fii|imobili/.test(t)) return "fii";
+  if (/tesouro/.test(t)) return "tesouro";
+  return null;
+}
+
+/** Converte linhas de uma planilha (primeira linha útil = cabeçalho) em posições. */
+export function rowsToHoldings(rows: unknown[][], sheetName = ""): Holding[] {
+  const hi = rows.findIndex((r) => r.filter((c) => typeof c === "string" && HEADERS.some(([, re]) => re.test(strip(c)))).length >= 2);
+  if (hi < 0) return [];
+  const head = rows[hi].map((c) => (typeof c === "string" ? strip(c) : ""));
+  const map: Partial<Record<Col, number>> = {};
+  head.forEach((h, i) => {
+    const col = HEADERS.find(([, re]) => re.test(h))?.[0];
+    if (!col) return;
+    if (col === "value" && map.value !== undefined) {
+      if (VALUE_ORDER.indexOf(h) < VALUE_ORDER.indexOf(head[map.value])) map.value = i;
+      return;
+    }
+    if (map[col] === undefined) map[col] = i;
+  });
+  const hint = sheetKind(sheetName);
+  const out: Holding[] = [];
+  for (const r of rows.slice(hi + 1)) {
+    const get = (c: Col) => (map[c] !== undefined ? r[map[c]!] : undefined);
+    const txt = (c: Col) => { const v = get(c); return v == null ? "" : String(v).trim(); };
+    const product = txt("product"), tickerRaw = txt("ticker"), tickerCell = tickerRaw.toUpperCase();
+    if (!product && !tickerCell) continue;
+    if (/^total/i.test(product) || /^total/i.test(tickerCell)) continue;
+    const ticker = (tickerCell.match(TICKER) ?? product.toUpperCase().match(TICKER))?.[1] ?? null;
+    let kind: Kind | null = kindFromProduct(txt("kind")) ?? (hint && hint !== "tesouro" && ticker ? hint : null) ?? (hint === "tesouro" ? "tesouro" : null)
+      ?? kindFromProduct(product) ?? (ticker ? guessKind(ticker) : null);
+    if (!kind) kind = ticker ? "acao" : "outro";
+    const qty = brNum(get("qty"));
+    let value = brNum(get("value"));
+    const price = brNum(get("price"));
+    if (value == null && qty != null && price != null) value = qty * price;
+    const rateCell = txt("rate");
+    const indexer = indexerFrom(txt("indexer")) ?? indexerFrom(rateCell) ?? (kind === "tesouro" ? indexerFrom(product) : null);
+    const rate = rateCell ? brNum(rateCell.replace(/.*?(\d+[.,]?\d*)\s*%?.*/, "$1")) : null;
+    const name = isRV(kind) && ticker ? ticker : (kind === "tesouro" ? product.replace(/\s+-\s+.*$/, "") : product) || tickerRaw;
+    const issuer = txt("issuer") || (isRF(kind) && kind !== "tesouro" ? (product.split(/\s+-\s+/)[1] ?? "").trim() || null : null);
+    out.push({
+      id: uid(), kind, name, qty: isRV(kind) ? qty : null, value: value != null && value > 0 ? value : isRV(kind) ? null : value,
+      issuer: issuer || null, indexer, rate: rate != null && rate > 0 ? rate : null,
+      maturity: toIsoDate(get("maturity")), broker: txt("broker") || null,
+    });
+  }
+  return out.filter((h) => (isRV(h.kind) ? (h.qty ?? 0) > 0 || (h.value ?? 0) > 0 : (h.value ?? 0) > 0));
+}
+
+/** CSV/TSV com ; , ou tab, aspas opcionais. */
+export function parseCsv(text: string): unknown[][] {
+  const first = text.split(/\r?\n/).find((l) => l.trim()) ?? "";
+  const delim = [";", "\t", ","].map((d) => [d, first.split(d).length] as const).sort((a, b) => b[1] - a[1])[0][0];
+  const rows: string[][] = [];
+  let row: string[] = [], cell = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (q) {
+      if (ch === '"' && text[i + 1] === '"') { cell += '"'; i++; } else if (ch === '"') q = false; else cell += ch;
+    } else if (ch === '"') q = true;
+    else if (ch === delim) { row.push(cell); cell = ""; }
+    else if (ch === "\n" || ch === "\r") { if (ch === "\r" && text[i + 1] === "\n") i++; row.push(cell); rows.push(row); row = []; cell = ""; }
+    else cell += ch;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows.filter((r) => r.some((c) => c.trim()));
+}
+
+export const CSV_TEMPLATE = [
+  "tipo;ativo;quantidade;valor;emissor;indexador;taxa;vencimento",
+  "acao;PETR4;100;;;;;",
+  "fii;HGLG11;20;;;;;",
+  "lci;LCI Banco X;;15000;Banco X;CDI;95;15/01/2027",
+  "tesouro;Tesouro IPCA+ 2035;;8000;;IPCA;6,5;15/05/2035",
+  "cripto;Bitcoin;;2000;;;;",
+].join("\n");
+
+// ───────────────────────── Frases ─────────────────────────
+
+const WORD_NUM: Record<string, number> = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, doze: 12, quinze: 15, vinte: 20, trinta: 30, sessenta: 60, noventa: 90 };
+const MONTHS = ["janeiro", "fevereiro", "marco", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+
+function moneyIn(t: string): number | null {
+  const m = t.match(/r\$\s*([\d.,]+)\s*(mil|mi\b|milh\w*)?/) ?? t.match(/([\d.,]+)\s*(mil|mi\b|milh\w*)\s*(reais)?/) ?? t.match(/([\d.,]+)\s*reais/);
+  if (!m) return null;
+  const n = brNum(m[1]);
+  if (n == null) return null;
+  return n * (m[2]?.startsWith("mi") && m[2] !== "mil" ? 1e6 : m[2] === "mil" ? 1e3 : 1);
+}
+
+function maturityIn(t: string, today: Date): string | null {
+  let m = t.match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
+  if (m) return toIsoDate(m[0]);
+  m = t.match(/(?:venc\w*|resgat\w*|liquid\w*|daqui|em)\s+(?:em\s+|daqui a\s+|a\s+)?(\d+|[a-z]+)\s+(dias?|semanas?|mes(?:es)?|anos?)/);
+  if (m) {
+    const n = /^\d+$/.test(m[1]) ? +m[1] : WORD_NUM[m[1]];
+    if (n) {
+      const d = new Date(today);
+      if (m[2].startsWith("dia")) d.setDate(d.getDate() + n);
+      else if (m[2].startsWith("semana")) d.setDate(d.getDate() + 7 * n);
+      else if (m[2].startsWith("mes")) d.setMonth(d.getMonth() + n);
+      else d.setFullYear(d.getFullYear() + n);
+      return iso(d);
+    }
+  }
+  m = t.match(/venc\w*\s+(?:em\s+)?(janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)(?:\s+de)?\s+(\d{4})/);
+  if (m) return iso(new Date(+m[2], MONTHS.indexOf(m[1]), 15));
+  m = t.match(/venc\w*\s+(?:em\s+)?(20\d{2})\b/);
+  if (m) return `${m[1]}-12-31`;
+  return null;
+}
+
+/**
+ * Entende frases como "Tenho um LCI de 95% do CDI que vence em 30 dias, R$ 20 mil no Banco X"
+ * ou "100 PETR4, 30 HGLG11". Cada linha ou trecho separado por ";" vira uma posição.
+ */
+export function parseSentence(text: string, today = new Date()): Holding[] {
+  const out: Holding[] = [];
+  for (const part of text.split(/\n|;/).map((s) => s.trim()).filter(Boolean)) {
+    const raw = part, t = strip(part);
+    // Renda variável: "100 PETR4", "PETR4 100", "100 cotas de HGLG11"
+    const rv = [...raw.matchAll(/(\d[\d.]*)\s*(?:a[cç][oõ]es|cotas|unidades|pap[eé]is|x)?\s*(?:de|do|da)?\s*\b([A-Za-z]{4}\d{1,2}B?)\b|\b([A-Za-z]{4}\d{1,2}B?)\b\s*[:=x-]?\s*(\d[\d.]*)/g)];
+    const product = kindFromProduct(t);
+    if (rv.length && (!product || isRV(product))) {
+      for (const m of rv) {
+        const tk = (m[2] ?? m[3]).toUpperCase(), q = brNum(m[1] ?? m[4]);
+        const k = guessKind(tk);
+        if (!k || !q) continue;
+        out.push({ id: uid(), kind: product && isRV(product) && product !== "fii" ? product : k, name: tk, qty: q });
+      }
+      continue;
+    }
+    if (!product) continue;
+    const h: Holding = { id: uid(), kind: product, name: "", value: moneyIn(t), maturity: maturityIn(t, today) };
+    let m = t.match(/(\d+[.,]?\d*)\s*%\s*(?:do|de|da)?\s*(?:cdi|di)\b/);
+    if (m) { h.indexer = "cdi"; h.rate = brNum(m[1]); }
+    if (!m && (m = t.match(/(?:cdi|di)\s*\+\s*(\d{1,2}(?:[.,]\d+)?)(?!\d)/))) { h.indexer = "cdi+"; h.rate = brNum(m[1]); }
+    if (!h.indexer && (m = t.match(/ipca\s*\+\s*(\d{1,2}(?:[.,]\d+)?)(?!\d)/))) { h.indexer = "ipca+"; h.rate = brNum(m[1]); }
+    if (!h.indexer && (m = t.match(/(\d+[.,]?\d*)\s*%\s*(?:a\.?\s?a\.?|ao ano)?\s*(?:pre|prefixad)/) ?? t.match(/(?:pre|prefixad\w*)\s*(?:de\s*)?(\d+[.,]?\d*)\s*%/))) { h.indexer = "pre"; h.rate = brNum(m[1]); }
+    if (!h.indexer && /selic/.test(t)) h.indexer = "selic";
+    if (!h.indexer && product === "tesouro") h.indexer = indexerFrom(t);
+    if (!h.indexer && product === "poupanca") h.indexer = "selic";
+    const bank = raw.match(/\b(?:no|do|da|na|pelo|pela|emitid[oa] pel[oa])\s+((?:banco\s+)?[A-ZÀ-Ú][\wÀ-ú&]+(?:\s+(?:do|da|de|dos)\s+[A-ZÀ-Ú][\wÀ-ú&]+|\s+[A-ZÀ-Ú][\wÀ-ú&]+)?)/);
+    if (bank && !/^(CDI|IPCA|DI|Tesouro|Selic)\b/i.test(bank[1])) h.issuer = bank[1];
+    const tesouro = raw.match(/tesouro\s+(selic|prefixado|ipca\+?|renda\+|educa\+)(\s+com juros semestrais)?\s*(\d{4})?/i);
+    if (tesouro) {
+      const kindT = tesouro[1].toLowerCase().replace("+", "");
+      const nice = kindT === "ipca" ? "IPCA+" : kindT === "selic" ? "Selic" : kindT === "prefixado" ? "Prefixado" : tesouro[1][0].toUpperCase() + tesouro[1].slice(1).toLowerCase();
+      h.name = `Tesouro ${nice}${tesouro[2] ? " com Juros Semestrais" : ""}${tesouro[3] ? ` ${tesouro[3]}` : ""}`;
+      if (tesouro[3] && !h.maturity) h.maturity = `${tesouro[3]}-${kindT === "selic" ? "03-01" : kindT === "ipca" ? (tesouro[2] ? "08-15" : "05-15") : "01-01"}`;
+    } else h.name = `${kindLabel(product)}${h.issuer ? ` ${h.issuer}` : ""}`;
+    out.push(h);
+  }
+  return out;
+}
+
+// ───────────────────────── Avaliação: alocação × perfil (Índice FYP) ─────────────────────────
+
+export type Valued = Holding & { cls: ClassKey; v: number };
+export type Quality = "fortes" | "mistos" | "fracos";
+
+export type FitComponent = { id: string; label: string; score: number; weight: number; detail: string };
+export type ClassRow = { key: ClassKey; label: string; color: string; actual: number; target: number; diff: number; band: number; out: boolean; amount: number };
+
+/** Limite de crédito privado sem FGC (debêntures, CRI, CRA) por perfil, em % da carteira */
+const CREDIT_CAP: Record<ProfileId, number> = { conservador: 10, "cons-mod": 15, moderado: 20, "mod-arr": 25, arrojado: 30 };
+const FGC_LIMIT = 250_000;
+
+const lerp = (x: number, x0: number, x1: number) => Math.max(0, Math.min(100, ((x - x0) / (x1 - x0)) * 100));
+
+export function fitReport(items: Valued[], target: Record<ClassKey, number>, profile: ProfileId, cdi: number, ipca: number, quality: Record<string, Quality> = {}) {
+  const total = items.reduce((s, h) => s + h.v, 0);
+  if (total <= 0) return null;
+  const w = Object.fromEntries(CLASSES.map((c) => [c.key, 0])) as Record<ClassKey, number>;
+  for (const h of items) w[h.cls] += (h.v / total) * 100;
+
+  // 1. Aderência: desvio total (metade da soma dos desvios absolutos) e bandas 5/25
+  const rows: ClassRow[] = CLASSES.map((c) => {
+    const actual = w[c.key], t = target[c.key], diff = actual - t;
+    const band = Math.max(5, t * 0.25);
+    return { key: c.key, label: c.label, color: c.color, actual, target: t, diff, band, out: Math.abs(diff) > band, amount: (t / 100) * total - (actual / 100) * total };
+  });
+  const td = rows.reduce((s, r) => s + Math.abs(r.diff), 0) / 2;
+  const outN = rows.filter((r) => r.out).length;
+  const sAlloc = Math.max(0, 100 - td * 2.2 - outN * 4);
+
+  // 2. Risco: volatilidade estimada da carteira × a do perfil
+  const actualStats = portfolioStats(w, cdi, ipca), targetStats = portfolioStats(target, cdi, ipca);
+  const vr = actualStats.vol / Math.max(0.1, targetStats.vol);
+  const sRisk = Math.max(0, 100 - Math.abs(Math.log(vr)) * 140);
+
+  // 3. Concentração: maior posição de risco e número efetivo de ativos (inverso do HHI)
+  const risky = items.filter((h) => ["acoes", "fiis", "intl", "cripto"].includes(h.cls));
+  const riskyTotal = risky.reduce((s, h) => s + h.v, 0);
+  const maxPos = risky.length ? Math.max(...risky.map((h) => h.v / total)) * 100 : 0;
+  const biggest = risky.length ? risky.reduce((a, b) => (b.v > a.v ? b : a)) : null;
+  const hhi = riskyTotal > 0 ? risky.reduce((s, h) => s + (h.v / riskyTotal) ** 2, 0) : 0;
+  const nEff = hhi > 0 ? 1 / hhi : 0;
+  const sConc = risky.length ? (100 - lerp(maxPos, 10, 30)) * 0.5 + lerp(nEff, 2, 10) * 0.5 : 100;
+
+  // 4. Crédito: FGC por emissor e crédito privado sem garantia
+  const byIssuer = new Map<string, number>();
+  for (const h of items) if (FGC_KINDS.includes(h.kind)) {
+    const k = (h.issuer || h.name || "Emissor não informado").trim();
+    byIssuer.set(k, (byIssuer.get(k) ?? 0) + h.v);
+  }
+  const fgc = [...byIssuer].map(([issuer, v]) => ({ issuer, total: v, over: Math.max(0, v - FGC_LIMIT) })).sort((a, b) => b.total - a.total);
+  const overFgc = fgc.reduce((s, x) => s + x.over, 0);
+  const credit = items.filter((h) => ["debenture", "cri", "cra"].includes(h.kind)).reduce((s, h) => s + h.v, 0) / total * 100;
+  const sCredit = Math.max(0, 100 - (overFgc / total) * 300 - Math.max(0, credit - CREDIT_CAP[profile]) * 4);
+
+  // 5. Qualidade dos ativos de bolsa (análise fundamentalista)
+  const rated = items.filter((h) => quality[h.name]);
+  const ratedV = rated.reduce((s, h) => s + h.v, 0);
+  const sQual = ratedV > 0 ? rated.reduce((s, h) => s + h.v * (quality[h.name] === "fortes" ? 100 : quality[h.name] === "mistos" ? 60 : 15), 0) / ratedV : null;
+
+  const comps: FitComponent[] = [
+    { id: "alloc", label: "Alocação × perfil", score: sAlloc, weight: 35, detail: `Desvio total de ${td.toFixed(1).replace(".", ",")} p.p. da carteira-modelo; ${outN ? `${outN} classe${outN > 1 ? "s" : ""} fora da banda de rebalanceamento` : "todas as classes dentro da banda"}` },
+    { id: "risk", label: "Risco estimado", score: sRisk, weight: 20, detail: `Volatilidade estimada de ${actualStats.vol.toFixed(1).replace(".", ",")}% a.a. contra ${targetStats.vol.toFixed(1).replace(".", ",")}% do perfil` },
+    { id: "conc", label: "Concentração", score: sConc, weight: 15, detail: risky.length ? `Maior posição de risco: ${biggest?.name} com ${maxPos.toFixed(1).replace(".", ",")}% da carteira; equivale a ${nEff.toFixed(1).replace(".", ",")} ativos de mesmo peso` : "Sem ativos de risco" },
+    { id: "credit", label: "Risco de crédito", score: sCredit, weight: 10, detail: `${overFgc > 0 ? `${brl(overFgc)} acima da garantia do FGC` : "Tudo dentro da garantia do FGC"} · crédito privado sem FGC: ${credit.toFixed(1).replace(".", ",")}% (limite do perfil ${CREDIT_CAP[profile]}%)` },
+    ...(sQual !== null ? [{ id: "qual", label: "Qualidade das ações e FIIs", score: sQual, weight: 20, detail: `Média ponderada pelo valor: fundamentos fortes = 100, mistos = 60, fracos = 15 (${rated.length} ativo${rated.length > 1 ? "s" : ""} analisado${rated.length > 1 ? "s" : ""})` }] : []),
+  ];
+  const wsum = comps.reduce((s, c) => s + c.weight, 0);
+  const score = comps.reduce((s, c) => s + c.score * c.weight, 0) / wsum;
+  return {
+    total, weights: w, rows, comps, score, td, outN, fgc, overFgc, credit, maxPos, nEff,
+    stats: { vol: actualStats.vol, ret: actualStats.ret, volT: targetStats.vol, retT: targetStats.ret },
+    assumptions: assumptions(cdi, ipca),
+  };
+}
+
+export const fitZone = (s: number) => (s >= 85 ? "Alinhada ao perfil" : s >= 70 ? "Ajustes finos" : s >= 50 ? "Precisa de rebalanceamento" : "Desalinhada do perfil");
+
+const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+
+// ───────────────────────── Renda fixa: vencimentos e reinvestimento ─────────────────────────
+
+export type TesouroLite = { name: string; indexer: "Selic" | "Prefixado" | "IPCA+" | "IGP-M+"; maturity: string; buyRate: number; semiannualCoupons: boolean };
+
+/** Rendimento líquido anual equivalente de uma posição de renda fixa num horizonte (dias). */
+export function netAnnual(h: Pick<Holding, "indexer" | "rate" | "kind" | "incentivada">, days: number, cdi: number, ipca: number) {
+  const r = (h.rate ?? 0) / 100;
+  let gross: number;
+  if (h.kind === "poupanca") gross = cdi > 0.085 ? Math.pow(1.005, 12) - 1 : cdi * 0.7; // regra da poupança (Selic > 8,5%: 0,5% a.m. + TR; TR não incluída)
+  else switch (h.indexer) {
+    case "cdi": gross = cdi * r; break;
+    case "cdi+": gross = (1 + cdi) * (1 + r) - 1; break;
+    case "ipca+": gross = (1 + ipca) * (1 + r) - 1; break;
+    case "pre": gross = r; break;
+    case "selic": gross = cdi + 0.001 + r; break;
+    default: return NaN;
+  }
+  const free = taxFree(h as Holding);
+  return free ? gross : gross * (1 - irRate(days));
+}
+
+export type Option = { id: string; title: string; where: string; rateText: string; gross: number; net: number; note: string; line: boolean };
+
+/**
+ * Opções reais de reinvestimento para um horizonte: Tesouro Direto (taxas do dia) e alvos mínimos
+ * para CDB/LCI/LCA na mesma linha do título que vence.
+ */
+export function reinvestOptions(h: Holding, horizonDays: number, tesouro: TesouroLite[], cdi: number, ipca: number, today = new Date()): Option[] {
+  const years = horizonDays / 365;
+  const target = new Date(today.getTime() + horizonDays * 86400000);
+  const custody = 0.002; // taxa da B3 no Tesouro Direto (0,20% a.a.; Tesouro Selic isento até R$ 10 mil)
+  const ir = irRate(horizonDays);
+  const closest = (ix: TesouroLite["indexer"]) => tesouro
+    .filter((b) => b.indexer === ix && !b.semiannualCoupons && !/renda|educa/i.test(b.name) && new Date(b.maturity) > today)
+    .sort((a, b) => Math.abs(+new Date(a.maturity) - +target) - Math.abs(+new Date(b.maturity) - +target))[0];
+  const opts: Option[] = [];
+  const selic = closest("Selic");
+  if (selic) {
+    const g = cdi + 0.001 + selic.buyRate / 100;
+    opts.push({ id: "selic", title: selic.name, where: "Tesouro Direto", rateText: `Selic + ${selic.buyRate.toFixed(4).replace(".", ",")}%`, gross: g, net: (g - custody) * (1 - ir), note: "Liquidez diária, risco soberano; acompanha a Selic", line: h.indexer === "cdi" || h.indexer === "selic" || h.indexer === "cdi+" });
+  }
+  const pre = closest("Prefixado");
+  if (pre) {
+    const g = pre.buyRate / 100;
+    opts.push({ id: "pre", title: pre.name, where: "Tesouro Direto", rateText: `${pre.buyRate.toFixed(2).replace(".", ",")}% a.a.`, gross: g, net: (g - custody) * (1 - irRate(Math.max(1, daysUntil(pre.maturity, today)))), note: `Trava a taxa até ${fmtDate(pre.maturity)}; vender antes paga o preço de mercado do dia`, line: h.indexer === "pre" });
+  }
+  const ip = closest("IPCA+");
+  if (ip) {
+    const g = (1 + ipca) * (1 + ip.buyRate / 100) - 1;
+    opts.push({ id: "ipca", title: ip.name, where: "Tesouro Direto", rateText: `IPCA + ${ip.buyRate.toFixed(2).replace(".", ",")}%`, gross: g, net: (g - custody) * (1 - irRate(Math.max(1, daysUntil(ip.maturity, today)))), note: `Protege da inflação até ${fmtDate(ip.maturity)} (projeção com IPCA de 12 meses de ${(ipca * 100).toFixed(2).replace(".", ",")}%)`, line: h.indexer === "ipca+" });
+  }
+  // Mesma linha do título que vence: a taxa mínima que uma nova oferta precisa ter para valer a pena
+  const best = opts.reduce((m, o) => Math.max(m, o.net), 0);
+  if (h.indexer === "cdi" && h.rate) {
+    const cur = netAnnual(h, horizonDays, cdi, ipca);
+    const free = taxFree(h);
+    opts.unshift({
+      id: "same", title: `${kindLabel(h.kind)} com pelo menos ${String(+h.rate.toFixed(1)).replace(".", ",")}% do CDI`, where: "Seus bancos e corretoras", rateText: rateLabel(h),
+      gross: cdi * h.rate / 100, net: cur,
+      note: free ? `Isento de IR. Um CDB precisaria pagar ${(h.rate / (1 - ir)).toFixed(1).replace(".", ",")}% do CDI para empatar` : `Uma LCI ou LCA empata pagando ${(h.rate * (1 - ir)).toFixed(1).replace(".", ",")}% do CDI`,
+      line: true,
+    });
+  }
+  if (best > 0) {
+    const cdbMin = (best / (1 - ir)) / cdi * 100, lciMin = best / cdi * 100;
+    opts.push({ id: "alvo", title: "Alvo mínimo para ofertas de banco", where: "Seus bancos e corretoras", rateText: `CDB ≥ ${cdbMin.toFixed(0)}% · LCI/LCA ≥ ${lciMin.toFixed(0)}% do CDI`, gross: best / (1 - ir), net: best,
+      note: "Abaixo disso, o Tesouro rende mais líquido no mesmo prazo, com risco soberano", line: false });
+  }
+  return opts.sort((a, b) => b.net - a.net);
+}
+
+/** Leitura da curva: prefixado do prazo × CDI de hoje indica se o mercado espera juros mais baixos ou mais altos. */
+export function curveRead(tesouro: TesouroLite[], cdi: number, horizonDays: number, today = new Date()) {
+  const target = +today + horizonDays * 86400000;
+  const pre = tesouro.filter((b) => b.indexer === "Prefixado" && !b.semiannualCoupons && new Date(b.maturity) > today)
+    .sort((a, b) => Math.abs(+new Date(a.maturity) - target) - Math.abs(+new Date(b.maturity) - target))[0];
+  if (!pre) return null;
+  const diff = pre.buyRate - cdi * 100;
+  const text = diff < -0.3 ? `O ${pre.name} paga ${pre.buyRate.toFixed(2).replace(".", ",")}% a.a., abaixo do CDI de hoje: o mercado espera queda de juros. Travar uma taxa (prefixado ou IPCA+) protege o rendimento se o CDI cair.`
+    : diff > 0.3 ? `O ${pre.name} paga ${pre.buyRate.toFixed(2).replace(".", ",")}% a.a., acima do CDI de hoje: o mercado espera juros mais altos. Pós-fixado acompanha uma eventual alta.`
+      : `O ${pre.name} paga ${pre.buyRate.toFixed(2).replace(".", ",")}% a.a., perto do CDI de hoje: o mercado não espera grande mudança de juros nesse prazo.`;
+  return { bond: pre, diff, text };
+}
+
+export const fmtDate = (isoDate: string) => { const [y, m, d] = isoDate.split("-"); return `${d}/${m}/${y}`; };
+
+// ───────────────────────── Bancos e corretoras ─────────────────────────
+
+export type Broker = { id: string; name: string; url: string; kind: "corretora" | "banco" | "outro" };
+export const BROKERS: Broker[] = [
+  { id: "xp", name: "XP Investimentos", url: "https://www.xpi.com.br", kind: "corretora" },
+  { id: "rico", name: "Rico", url: "https://www.rico.com.vc", kind: "corretora" },
+  { id: "clear", name: "Clear Corretora", url: "https://www.clear.com.br", kind: "corretora" },
+  { id: "btg", name: "BTG Pactual", url: "https://www.btgpactual.com", kind: "corretora" },
+  { id: "nuinvest", name: "Nubank / NuInvest", url: "https://nubank.com.br", kind: "banco" },
+  { id: "inter", name: "Inter Invest", url: "https://inter.co", kind: "banco" },
+  { id: "itau", name: "Itaú / íon", url: "https://www.itau.com.br", kind: "banco" },
+  { id: "bradesco", name: "Bradesco / Ágora", url: "https://banco.bradesco", kind: "banco" },
+  { id: "santander", name: "Santander", url: "https://www.santander.com.br", kind: "banco" },
+  { id: "bb", name: "Banco do Brasil", url: "https://www.bb.com.br", kind: "banco" },
+  { id: "caixa", name: "Caixa", url: "https://www.caixa.gov.br", kind: "banco" },
+  { id: "c6", name: "C6 Bank", url: "https://www.c6bank.com.br", kind: "banco" },
+  { id: "genial", name: "Genial Investimentos", url: "https://www.genialinvestimentos.com.br", kind: "corretora" },
+  { id: "orama", name: "Órama", url: "https://www.orama.com.br", kind: "corretora" },
+  { id: "warren", name: "Warren", url: "https://warren.com.br", kind: "corretora" },
+  { id: "toro", name: "Toro Investimentos", url: "https://www.toroinvestimentos.com.br", kind: "corretora" },
+  { id: "safra", name: "Safra", url: "https://www.safra.com.br", kind: "banco" },
+  { id: "daycoval", name: "Daycoval", url: "https://www.daycoval.com.br", kind: "banco" },
+  { id: "pan", name: "Banco Pan", url: "https://www.bancopan.com.br", kind: "banco" },
+  { id: "bv", name: "Banco BV", url: "https://www.bv.com.br", kind: "banco" },
+  { id: "pagbank", name: "PagBank", url: "https://pagbank.com.br", kind: "banco" },
+  { id: "mercadopago", name: "Mercado Pago", url: "https://www.mercadopago.com.br", kind: "banco" },
+  { id: "picpay", name: "PicPay", url: "https://picpay.com", kind: "banco" },
+  { id: "sicredi", name: "Sicredi", url: "https://www.sicredi.com.br", kind: "banco" },
+  { id: "sicoob", name: "Sicoob", url: "https://www.sicoob.com.br", kind: "banco" },
+  { id: "mirae", name: "Mirae Asset", url: "https://www.miraeasset.com.br", kind: "corretora" },
+  { id: "modal", name: "Modalmais", url: "https://www.modalmais.com.br", kind: "corretora" },
+  { id: "avenue", name: "Avenue (exterior)", url: "https://avenue.us", kind: "corretora" },
+  { id: "binance", name: "Binance", url: "https://www.binance.com/pt-BR", kind: "outro" },
+  { id: "mb", name: "Mercado Bitcoin", url: "https://www.mercadobitcoin.com.br", kind: "outro" },
+  { id: "tesouro", name: "Tesouro Direto (app oficial)", url: "https://www.tesourodireto.com.br", kind: "outro" },
+];
