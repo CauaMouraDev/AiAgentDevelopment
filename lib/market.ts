@@ -495,7 +495,14 @@ export async function getDollarSeries(): Promise<Result<SeriesPoint[]>> {
     if (data.length < 2) return { ok: false, error: "Série sem valores suficientes", source };
     return { ok: true, data, source, fetchedAt: stamp(json) };
   } catch (err) {
-    return { ok: false, error: `Falha ao consultar o BCB: ${errorMessage(err)}`, source };
+    // Reserva: dólar comercial (USD/BRL) no Yahoo Finance, quando o BCB está fora do ar
+    try {
+      const { data, fetchedAt } = await yahooDaily("BRL=X", "1mo", 10);
+      const pts = data.slice(-20).map((k) => ({ date: new Date(k.t).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" }), value: k.c }));
+      return { ok: true, data: pts, source: "Dólar comercial USD/BRL via Yahoo Finance (BCB fora do ar agora)", fetchedAt };
+    } catch {
+      return { ok: false, error: `Falha ao consultar o BCB: ${errorMessage(err)}`, source };
+    }
   }
 }
 
@@ -554,21 +561,31 @@ export async function getIpcaMonthly(): Promise<Result<MonthlyPoint[]>> {
 export type Candle = { t: number; o: number; h: number; l: number; c: number };
 
 /** Velas diárias do Ibovespa (1 ano). Dados da B3 distribuídos pelo Yahoo Finance; com reserva da última resposta real. */
-export async function getIbovDaily(): Promise<Result<Candle[]>> {
-  const source = "B3 · Ibovespa (^BVSP) via Yahoo Finance";
+/** Candles diários do Yahoo Finance (query1 e query2 como reserva). */
+async function yahooDaily(symbol: string, range: string, minPoints: number): Promise<{ data: Candle[]; fetchedAt: string }> {
   let lastErr: unknown;
   for (const host of ["query1", "query2"]) {
     try {
-      const json = (await getJson(`https://${host}.finance.yahoo.com/v8/finance/chart/%5EBVSP?range=1y&interval=1d`, 60 * 60)) as {
+      const json = (await getJson(`https://${host}.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=${range}&interval=1d`, 60 * 60)) as {
         chart?: { result?: Array<{ timestamp?: number[]; indicators?: { quote?: Array<Record<string, Array<number | null>>> } }> };
       };
       const r = json.chart?.result?.[0];
       const q = r?.indicators?.quote?.[0] ?? {};
       const data = (r?.timestamp ?? []).map((t, i) => ({ t: t * 1000, o: Number(q.open?.[i]), h: Number(q.high?.[i]), l: Number(q.low?.[i]), c: Number(q.close?.[i]) }))
         .filter((k) => [k.o, k.h, k.l, k.c].every((v) => Number.isFinite(v) && v > 0));
-      if (data.length > 100) return { ok: true, data, source, fetchedAt: stamp(json) };
+      if (data.length >= minPoints) return { data, fetchedAt: stamp(json) };
       lastErr = new Error("Série incompleta");
     } catch (err) { lastErr = err; }
   }
-  return { ok: false, error: `Ibovespa indisponível: ${errorMessage(lastErr)}`, source };
+  throw lastErr instanceof Error ? lastErr : new Error("Yahoo Finance indisponível");
+}
+
+export async function getIbovDaily(): Promise<Result<Candle[]>> {
+  const source = "B3 · Ibovespa (^BVSP) via Yahoo Finance";
+  try {
+    const { data, fetchedAt } = await yahooDaily("^BVSP", "1y", 100);
+    return { ok: true, data, source, fetchedAt };
+  } catch (err) {
+    return { ok: false, error: `Ibovespa indisponível: ${errorMessage(err)}`, source };
+  }
 }
