@@ -4,7 +4,16 @@ import { useMemo, useState } from "react";
 import { FALLBACK_RATES } from "@/lib/finance";
 
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
-const short = (v: number) => (v >= 1e6 ? `R$ ${(v / 1e6).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} mi` : `R$ ${Math.round(v / 1e3)} mil`);
+const short = (v: number) => (v >= 1e6 ? `R$ ${(v / 1e6).toLocaleString("pt-BR", { maximumFractionDigits: 2 })} mi` : v >= 1e3 ? `R$ ${(v / 1e3).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} mil` : brl(v));
+const MAX_GOAL = 1_000_000_000;
+/** "1.500.000", "1,5 mi", "300 mil", "2mi" → número */
+function parseGoal(raw: string) {
+  const t = raw.toLowerCase().replace(/r\$|\s/g, "");
+  const mult = /milh|mi$/.test(t) ? 1e6 : /(mil|k)$/.test(t) ? 1e3 : 1;
+  const n = t.replace(/[a-zçõ]+$/g, "");
+  const v = mult === 1 ? Number(n.replace(/\./g, "").replace(",", ".")) : Number(n.replace(",", "."));
+  return Number.isFinite(v) ? Math.round(v * mult) : NaN;
+}
 
 const GOALS = [100_000, 500_000, 1_000_000, 2_000_000];
 
@@ -14,6 +23,8 @@ const GOALS = [100_000, 500_000, 1_000_000, 2_000_000];
  */
 export function GoalSimulator({ cdi, ipca }: { cdi: number | null; ipca: number | null }) {
   const [goal, setGoal] = useState(1_000_000);
+  const [goalText, setGoalText] = useState("");
+  const custom = !GOALS.includes(goal);
   const [initial, setInitial] = useState(10_000);
   const [monthly, setMonthly] = useState(2_000);
   const [rate, setRate] = useState(Math.round((cdi ?? FALLBACK_RATES.cdi) * 10) / 10);
@@ -49,7 +60,21 @@ export function GoalSimulator({ cdi, ipca }: { cdi: number | null; ipca: number 
   return (
     <div className="goal">
       <div className="goal-goals" role="group" aria-label="Meta">
-        {GOALS.map((g) => <button key={g} type="button" className={g === goal ? "on" : ""} aria-pressed={g === goal} onClick={() => setGoal(g)}>{short(g)}</button>)}
+        {GOALS.map((g) => <button key={g} type="button" className={g === goal ? "on" : ""} aria-pressed={g === goal} onClick={() => { setGoal(g); setGoalText(""); }}>{short(g)}</button>)}
+        <label className={`goal-custom${custom ? " on" : ""}`}>
+          <span>Outra meta</span>
+          <span className="goal-custom-box">R$
+            <input inputMode="decimal" placeholder="ex.: 750.000" value={goalText} aria-describedby="goal-custom-h"
+              onChange={(e) => {
+                const raw = e.target.value.replace(/[^\d.,a-zA-Zç ]/g, "");
+                setGoalText(raw);
+                const v = parseGoal(raw);
+                if (v >= 1000 && v <= MAX_GOAL) setGoal(v);
+              }}
+              onBlur={() => { if (custom) setGoalText(goal.toLocaleString("pt-BR")); }} />
+          </span>
+          <small id="goal-custom-h" className="sr-only">Digite qualquer valor a partir de R$ 1.000. Aceita, por exemplo, 750.000, 1,5 mi ou 300 mil.</small>
+        </label>
       </div>
       <div className="goal-ctrls">
         <label><span>Aporte mensal <b>{brl(monthly)}</b></span>
@@ -78,7 +103,7 @@ export function GoalSimulator({ cdi, ipca }: { cdi: number | null; ipca: number 
           {marks.map((mk, i) => (
             <g key={mk.p} className="goal-mark" style={{ animationDelay: `${0.25 + (mk.k / n) * 0.9 + i * 0.02}s` }}>
               <circle cx={mk.x} cy={mk.y} r={mk.p === 1 ? 5 : 3.2} />
-              <text x={mk.x} y={mk.y - 9} textAnchor="middle" className="goal-ax">{mk.p * 100}%</text>
+              <text x={mk.x} y={mk.y - 9} textAnchor={mk.x > W - R - 24 ? "end" : "middle"} className="goal-ax">{mk.p * 100}%</text>
             </g>
           ))}
         </g>

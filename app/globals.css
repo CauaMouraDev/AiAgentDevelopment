@@ -1761,3 +1761,10 @@ html[data-motion="off"] .duel *, html[data-motion="off"] .duel *::before { anima
 @media (prefers-reduced-motion: reduce) { .duel *, .duel *::before { animation: none !important; transition: none !important; } }
 .tools > .tool.duel { display: grid; }
 .st-mk-tag { transform: translateX(var(--sh, 0px)); transition: background 200ms, color 200ms, transform 1.4s cubic-bezier(0.16, 1, 0.3, 1); }
+.goal-custom { display: inline-flex; align-items: center; gap: 8px; font-size: 0.82rem; color: var(--text-muted); }
+.goal-custom-box { display: inline-flex; align-items: center; gap: 4px; font: 0.82rem var(--font-mono); color: var(--text-dim); border: 1px solid var(--border); border-radius: 6px; padding: 0 10px; transition: border-color 150ms, box-shadow 150ms; }
+.goal-custom-box input { width: 12ch; font: inherit; color: var(--text); background: transparent; border: 0; padding: 6px 0; }
+.goal-custom-box input::placeholder { color: var(--text-dim); }
+.goal-custom-box input:focus { outline: none; }
+.goal-custom-box:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.18); }
+.goal-custom.on .goal-custom-box { border-color: var(--accent); box-shadow: 0 0 16px rgba(56, 189, 248, 0.35); color: var(--accent-2); }
