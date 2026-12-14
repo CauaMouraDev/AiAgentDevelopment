@@ -110,7 +110,9 @@ async function fetchTesouro(): Promise<Result<TesouroData>> {
   const base = csv.status === "fulfilled" && csv.value.ok ? csv.value.data.bonds : [];
   const key = (b: TesouroBond) => `${b.indexer}|${b.maturity}|${b.semiannualCoupons}|${/renda|educa/i.test(b.name)}`;
   const liveKeys = new Set(liveBonds.map(key));
-  const bonds = [...liveBonds, ...base.filter((b) => !liveKeys.has(key(b)))]
+  const liveNames = new Set(liveBonds.map((b) => b.name.toLowerCase()));
+  // Renda+ e Educa+ têm datas diferentes nas duas fontes (início x fim dos pagamentos): casa também pelo nome
+  const bonds = [...liveBonds, ...base.filter((b) => !liveKeys.has(key(b)) && !liveNames.has(b.name.toLowerCase()))]
     .filter((b) => b.maturity > new Date().toISOString().slice(0, 10))
     .sort((a, b) => a.indexer.localeCompare(b.indexer) || a.maturity.localeCompare(b.maturity));
   return {
