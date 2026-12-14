@@ -141,7 +141,7 @@ function NearCard({ h, tesouro, tesouroAsOf, cdi, ipca, brokers }: {
           <li><b>{addDays(h.maturity!, 0)}</b> O dinheiro cai na conta da corretora (D+0 ou D+1): reinvista no mesmo dia para não ficar parado</li>
         </ol>
       )}
-      <p className="mp-src dim">Taxas do Tesouro Direto: Tesouro Transparente{tesouroAsOf ? `, ${tesouroAsOf}` : ""}. Inclui taxa de custódia da B3 (0,20% a.a.) e IR regressivo. Educativo, não é recomendação.</p>
+      <p className="mp-src dim">Taxas do Tesouro Direto: vitrine oficial{tesouroAsOf ? `, ${tesouroAsOf}` : ""}. Inclui taxa de custódia da B3 (0,20% a.a.) e IR regressivo. Educativo, não é recomendação.</p>
     </article>
   );
 }

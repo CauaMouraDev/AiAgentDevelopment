@@ -52,7 +52,7 @@ export function Footer() {
             inteligência artificial) não constituem recomendação de compra ou venda de ativos nem consultoria ou análise de
             valores mobiliários (Resoluções CVM 19/2021 e 20/2021), e não substituem uma avaliação profissional. Investimentos
             envolvem riscos; rentabilidade passada não garante rentabilidade futura. Cotações e indicadores vêm de fontes
-            públicas e de terceiros (Banco Central do Brasil, Tesouro Transparente, brapi.dev, CoinGecko) e podem ter atraso.
+            públicas e de terceiros (Banco Central do Brasil, Tesouro Direto, Yahoo Finance, brapi.dev, CoinGecko). Câmbio e cripto atualizam a cada minuto; ações e índices da B3 têm atraso de 15 minutos, como a bolsa exige para dados gratuitos.
             As notícias pertencem aos seus veículos (InfoMoney, Bloomberg Línea e outros via Google News).
           </p>
           <p className="legal-data">

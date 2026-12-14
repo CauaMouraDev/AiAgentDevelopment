@@ -8,7 +8,7 @@ import { FALLBACK_RATES } from "@/lib/finance";
 import { getMacroIndicators } from "@/lib/market";
 import { PageFx } from "@/components/fx/PageFx";
 
-export const revalidate = 600;
+export const revalidate = 120;
 
 export const metadata: Metadata = {
   title: "Monte sua carteira",
@@ -18,7 +18,7 @@ export const metadata: Metadata = {
 export default async function CarteiraPage() {
   const [macro, td] = await Promise.all([getMacroIndicators(), getTesouroBonds().catch(() => null)]);
   const tesouro = td?.ok ? td.data.bonds.map((b) => ({ name: b.name, indexer: b.indexer, maturity: b.maturity, buyRate: b.buyRate, semiannualCoupons: b.semiannualCoupons })) : [];
-  const tdDate = td?.ok ? td.data.referenceDate.split("-").reverse().join("/") : null;
+  const tdDate = td?.ok ? td.data.referenceDate.split("-").reverse().join("/") + (td.data.liveTime ? ` às ${td.data.liveTime}` : "") : null;
   const cdi = macro.cdi.ok ? macro.cdi.data : null;
   const ipca = macro.ipca12m.ok ? macro.ipca12m.data : null;
   const rateSource = [

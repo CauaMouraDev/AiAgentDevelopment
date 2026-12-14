@@ -1,5 +1,5 @@
 import { getMacroIndicators, getPoupanca } from "@/lib/market";
-import { getTesouroBonds } from "@/lib/tesouro";
+import { getTesouroBonds, tesouroSource } from "@/lib/tesouro";
 import { MarketSessions } from "./MarketSessions";
 import { LiveMoney } from "./LiveMoney";
 import { YieldCurve } from "./YieldCurve";
@@ -31,7 +31,7 @@ export async function MarketPulse() {
       <Wg title="Seu dinheiro agora" className="w-live" source="CDI e IPCA 12m: Banco Central · poupança: rendimento do mês, anualizado">
         {rates.length ? <LiveMoney rates={rates} /> : <p className="dim">Taxas indisponíveis agora.</p>}
       </Wg>
-      <Wg title="Curva de juros do Tesouro" className="w-curve" source={tesouro.ok ? `Tesouro Transparente · taxas de compra de ${tesouro.data.referenceDate.split("-").reverse().join("/")}` : undefined}>
+      <Wg title="Curva de juros do Tesouro" className="w-curve" source={tesouro.ok ? tesouroSource(tesouro.data) : undefined}>
         {tesouro.ok ? (
           <>
             <YieldCurve bonds={tesouro.data.bonds} />

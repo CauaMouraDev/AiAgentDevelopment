@@ -2,8 +2,9 @@
  * Camada de dados de mercado.
  *
  * Fontes públicas:
- *  - Banco Central do Brasil (SGS): Selic, CDI, IPCA
- *  - brapi.dev: cotações e alguns indicadores de ações e FIIs da B3
+ *  - Banco Central do Brasil (SGS e PTAX): Selic, CDI, IPCA, poupança, dólar oficial
+ *  - Yahoo Finance: câmbio à vista em tempo real; ações e índices da B3 (atraso de 15 min exigido pela bolsa)
+ *  - brapi.dev: lista de ativos da B3 (mapa e termômetro) e reserva de cotações
  *  - CoinGecko: cotações de criptoativos em BRL
  *
  * Regra de ouro (mesma do FinAgent AI): nunca inventar números.
@@ -271,14 +272,19 @@ export async function getQuotes(tickers: string[]): Promise<Result<{ quotes: Quo
 
   // 1) Yahoo Finance em lote (dados da B3 com o atraso regulamentar de 15 min), com P/L e LPA do último balanço (Fundamentus)
   const live = await getLiveQuotes(clean).catch(() => ({} as Record<string, LiveQuote>));
-  const fund = Object.keys(live).length ? await import("./fundamentals").then((m) => m.getStockTable()).catch(() => null) : null;
+  const [fund, list] = Object.keys(live).length
+    ? await Promise.all([import("./fundamentals").then((m) => m.getStockTable()).catch(() => null), getListedAssets().catch(() => null)])
+    : [null, null];
   for (const t of clean) {
     const q = live[t];
     if (!q) continue;
     const f = fund?.[t];
     const lpa = f?.price && f.pl ? f.price / f.pl : null;
+    // Valor de mercado da lista da B3 (brapi), ajustado ao preço atual
+    const l = list?.ok ? list.data.find((a) => a.symbol === t) : undefined;
+    const mcap = l?.marketCap && l.price ? (l.marketCap * q.price) / l.price : null;
     quotes.push({
-      symbol: t, name: q.name, currency: "BRL", price: q.price, changePercent: q.changePercent, marketTime: q.time, marketCap: null,
+      symbol: t, name: q.name, currency: "BRL", price: q.price, changePercent: q.changePercent, marketTime: q.time, marketCap: mcap,
       priceEarnings: lpa ? q.price / lpa : null, earningsPerShare: lpa, fiftyTwoWeekLow: q.w52Low, fiftyTwoWeekHigh: q.w52High,
     });
   }
@@ -506,7 +512,7 @@ export async function getListedAssets(): Promise<Result<ListedAsset[]>> {
     queries.map((q) =>
       getJson(
         `https://brapi.dev/api/quote/list?type=${q.type}&sortBy=volume&sortOrder=desc&limit=${q.limit}`,
-        5 * 60,
+        3 * 60,
         headers,
       ),
     ),

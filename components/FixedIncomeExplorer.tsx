@@ -152,7 +152,7 @@ export function FixedIncomeExplorer({ catalog }: { catalog: FixedIncomeCatalog }
         <summary style={{ cursor: "pointer" }}>* Como as rentabilidades foram estimadas</summary>
         <ul style={{ paddingLeft: "1.2em" }}>
           {catalog.assumptions.map((a) => <li key={a}>{a}</li>)}
-          <li>Fontes: Tesouro Transparente (taxas do Tesouro Direto do último dia publicado), Banco Central (Selic, CDI, IPCA, poupança) e ofertas cadastradas pela Monixing com data e fonte.</li>
+          <li>Fontes: Tesouro Direto (taxas de compra de agora, da vitrine oficial; títulos fora da vitrine aparecem com o último fechamento do Tesouro Transparente), Banco Central (Selic, CDI, IPCA, poupança) e ofertas cadastradas pela Monixing com data e fonte.</li>
         </ul>
       </details>
 

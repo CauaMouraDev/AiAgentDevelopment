@@ -40,7 +40,7 @@ export async function Lab() {
       <section className="wg card lab-term" aria-label="Terminal FinAgent">
         <header className="wg-head"><h3>Terminal FinAgent</h3></header>
         <Terminal data={data} />
-        <footer className="wg-src">Banco Central · Tesouro Transparente · CoinGecko · contas feitas no seu navegador</footer>
+        <footer className="wg-src">Banco Central · Tesouro Direto · Yahoo Finance · CoinGecko · contas feitas no seu navegador</footer>
       </section>
       <section className="wg card lab-goal" aria-label="Simulador de metas">
         <header className="wg-head"><h3>Simulador de metas</h3></header>

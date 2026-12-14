@@ -4,7 +4,7 @@ import { ToolsBoard } from "@/components/tools/ToolsBoard";
 import { FALLBACK_RATES } from "@/lib/finance";
 import { getIbovDaily, getMacroIndicators } from "@/lib/market";
 
-export const revalidate = 600;
+export const revalidate = 120;
 
 export const metadata: Metadata = {
   title: "Ferramentas financeiras",

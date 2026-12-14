@@ -3,7 +3,7 @@ import { RADAR } from "@/content/radar";
 import { Seta } from "@/components/brand/Icons";
 import { fmtBRL, fmtDateTime, fmtNum, fmtPct } from "@/lib/format";
 import { getCryptoSparks, getDollarSeries, getListedAssets, getMacroIndicators, getPoupanca, getSpotDollar } from "@/lib/market";
-import { getTesouroBonds } from "@/lib/tesouro";
+import { getTesouroBonds, tesouroSource } from "@/lib/tesouro";
 
 /* ---------- peças gráficas ---------- */
 
@@ -211,7 +211,7 @@ export async function MarketDashboard() {
         )}
       </Widget>
 
-      <Widget title="Tesouro Direto hoje" className="w-tesouro" source={tesouro.ok ? `Tesouro Transparente · taxas de ${tesouro.data.referenceDate.split("-").reverse().join("/")}` : undefined}>
+      <Widget title="Tesouro Direto hoje" className="w-tesouro" source={tesouro.ok ? tesouroSource(tesouro.data) : undefined}>
         {!tesouro.ok ? (
           <Unavailable msg={tesouro.error} />
         ) : (

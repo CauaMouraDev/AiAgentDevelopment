@@ -5,7 +5,7 @@ import { INDICATOR_GROUPS } from "@/content/indicadores";
 import { PageFx } from "@/components/fx/PageFx";
 import { FearGreed } from "@/components/sentiment/FearGreed";
 
-export const revalidate = 900;
+export const revalidate = 120;
 
 export const metadata: Metadata = {
   title: "Indicadores financeiros",

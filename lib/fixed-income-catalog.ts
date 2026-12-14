@@ -105,9 +105,9 @@ export async function getFixedIncomeCatalog(): Promise<FixedIncomeCatalog> {
         taxExempt: false,
         guarantee: "Governo federal",
         liquidity: b.semiannualCoupons ? "Diária (paga juros semestrais)" : "Diária, a preço de mercado",
-        minimum: Math.max(30, Math.ceil(b.buyPrice * 0.01 * 100) / 100),
-        source: "Tesouro Transparente",
-        referenceDate: tesouro.data.referenceDate,
+        minimum: b.minimum ?? Math.max(30, Math.ceil(b.buyPrice * 0.01 * 100) / 100),
+        source: b.live ? `Tesouro Direto · taxa de agora (${b.asOf.slice(11, 16)})` : "Tesouro Transparente · último fechamento (fora da vitrine de compra agora)",
+        referenceDate: b.asOf.slice(0, 10),
       });
     }
   }

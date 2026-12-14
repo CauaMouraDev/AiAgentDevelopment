@@ -112,7 +112,7 @@ export default function PrivacidadePage() {
         <li><strong>Supabase Inc.</strong> (EUA): banco de dados e autenticação; armazena os dados e a foto da conta, o perfil de investidor e os espaços de gestão salvos e a lista da newsletter.</li>
         <li><strong>Google e Apple</strong>: só se você escolher entrar com eles; confirmam sua identidade e nos enviam nome, e-mail e foto.</li>
         <li>
-          <strong>Fontes de dados públicos</strong> (Banco Central, Tesouro Transparente, brapi.dev, CoinGecko, InfoMoney,
+          <strong>Fontes de dados públicos</strong> (Banco Central, Tesouro Direto, Tesouro Transparente, Yahoo Finance, Fundamentus, B3, brapi.dev, CoinGecko, InfoMoney,
           Bloomberg Línea, Google News): são consultadas pelo nosso servidor. Seu navegador não se conecta a elas e nenhum
           dado pessoal seu é enviado.
         </li>

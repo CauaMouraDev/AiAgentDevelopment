@@ -22,7 +22,18 @@ export type TesouroBond = {
   sellRate: number;
   buyPrice: number; // PU de compra, R$
   semiannualCoupons: boolean;
+  minimum?: number; // investimento mínimo informado pela vitrine
+  live: boolean; // true = taxa de agora, da vitrine do Tesouro Direto; false = último fechamento publicado
+  asOf: string; // ISO da taxa (com hora quando é a de agora)
 };
+
+export type TesouroData = { referenceDate: string; liveTime: string | null; bonds: TesouroBond[] };
+
+/** Rótulo de fonte para exibir junto das taxas. */
+export function tesouroSource(d: TesouroData) {
+  const date = d.referenceDate.split("-").reverse().join("/");
+  return d.liveTime ? `Tesouro Direto · taxas de ${date}, ${d.liveTime}` : `Tesouro Transparente · taxas de ${date}`;
+}
 
 function indexerOf(type: string): TesouroIndexer {
   if (type.includes("Selic")) return "Selic";
@@ -54,7 +65,63 @@ async function readHead(): Promise<string> {
   return text;
 }
 
-async function fetchTesouro(): Promise<Result<{ referenceDate: string; bonds: TesouroBond[] }>> {
+const LIVE_URL = "https://www.tesourodireto.com.br/o/rentabilidade/investir";
+const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36";
+
+/** Vitrine oficial do Tesouro Direto: taxas de compra de agora (atualizadas ao longo do dia). */
+async function fetchLive(): Promise<TesouroBond[]> {
+  const res = await fetch(LIVE_URL, { headers: { "User-Agent": UA, Accept: "application/json" }, signal: AbortSignal.timeout(10_000), cache: "no-store" });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const json = (await res.json()) as Record<string, Array<Record<string, unknown>>>;
+  const rate = (s: unknown) => {
+    const m = String(s ?? "").match(/(-?\d+(?:,\d+)?)\s*%/);
+    return m ? Number(m[1].replace(",", ".")) : NaN;
+  };
+  const out: TesouroBond[] = [];
+  for (const list of Object.values(json)) {
+    if (!Array.isArray(list)) continue;
+    for (const b of list) {
+      const name = String(b.treasuryBondName ?? "").trim();
+      const ix = String(b.investmentProfitabilityIndexerName ?? "").toUpperCase();
+      const maturity = String(b.maturityDate ?? "").slice(0, 10);
+      if (!name || !maturity || /RESERVA/i.test(name)) continue; // Tesouro Reserva: Selic sem ágio, produto à parte
+      const indexer: TesouroIndexer = ix.startsWith("SELIC") ? "Selic" : ix.startsWith("IPCA") ? "IPCA+" : ix.startsWith("IGP") ? "IGP-M+" : "Prefixado";
+      const buyRate = ix === "SELIC" ? 0 : rate(ix);
+      if (!Number.isFinite(buyRate)) continue;
+      out.push({
+        name, type: name.replace(/\s+\d{4}$/, ""), indexer, maturity, buyRate, sellRate: rate(b.redemptionProfitabilityFeeIndexerName),
+        buyPrice: Number(b.unitaryInvestmentValue) || 0, semiannualCoupons: /juros semestrais/i.test(name),
+        minimum: Number(b.investmentBondMinimumValue) || undefined,
+        live: true, asOf: String(b.lastMarketPricingDate ?? new Date().toISOString()),
+      });
+    }
+  }
+  if (!out.length) throw new Error("Vitrine vazia");
+  return out;
+}
+
+async function fetchTesouro(): Promise<Result<TesouroData>> {
+  const [csv, live] = await Promise.allSettled([fetchCsv(), fetchLive()]);
+  if (live.status === "rejected" && csv.status === "fulfilled") return csv.value;
+  if (live.status === "rejected") return csv.status === "fulfilled" ? csv.value : { ok: false, error: "Tesouro indisponível", source: "Tesouro Direto" };
+  const liveBonds = live.value;
+  const newest = liveBonds.map((b) => b.asOf).sort().at(-1)!;
+  // Títulos fora da vitrine agora (ex.: venda suspensa) ficam com a taxa do último fechamento, marcados como tal
+  const base = csv.status === "fulfilled" && csv.value.ok ? csv.value.data.bonds : [];
+  const key = (b: TesouroBond) => `${b.indexer}|${b.maturity}|${b.semiannualCoupons}|${/renda|educa/i.test(b.name)}`;
+  const liveKeys = new Set(liveBonds.map(key));
+  const bonds = [...liveBonds, ...base.filter((b) => !liveKeys.has(key(b)))]
+    .filter((b) => b.maturity > new Date().toISOString().slice(0, 10))
+    .sort((a, b) => a.indexer.localeCompare(b.indexer) || a.maturity.localeCompare(b.maturity));
+  return {
+    ok: true,
+    data: { referenceDate: newest.slice(0, 10), liveTime: newest.slice(11, 16), bonds },
+    source: "Tesouro Direto (vitrine oficial) e Tesouro Transparente",
+    fetchedAt: new Date().toISOString(),
+  };
+}
+
+async function fetchCsv(): Promise<Result<TesouroData>> {
   const source = "Tesouro Transparente - Taxas dos títulos ofertados pelo Tesouro Direto";
   try {
     const lines = (await readHead()).split(/\r?\n/);
@@ -88,17 +155,19 @@ async function fetchTesouro(): Promise<Result<{ referenceDate: string; bonds: Te
           sellRate: brNumber(r[iSell]),
           buyPrice: brNumber(r[iPu]),
           semiannualCoupons: type.includes("Juros Semestrais"),
+          live: false,
+          asOf: brDateToIso(r[iBase]),
         };
       })
       // Só títulos disponíveis para compra (taxa e preço de compra publicados) e ainda não vencidos.
       .filter((b) => b.buyPrice > 0 && Number.isFinite(b.buyRate) && b.maturity > today)
       .sort((a, b) => a.indexer.localeCompare(b.indexer) || a.maturity.localeCompare(b.maturity));
 
-    return { ok: true, data: { referenceDate: latest, bonds }, source, fetchedAt: new Date().toISOString() };
+    return { ok: true, data: { referenceDate: latest, liveTime: null, bonds }, source, fetchedAt: new Date().toISOString() };
   } catch (err) {
     return { ok: false, error: `Falha ao consultar o Tesouro: ${err instanceof Error ? err.message : String(err)}`, source };
   }
 }
 
-/** Títulos do Tesouro Direto do último dia publicado, em cache por 3 horas. */
-export const getTesouroBonds = unstable_cache(fetchTesouro, ["tesouro-direto"], { revalidate: 60 * 60 });
+/** Títulos do Tesouro Direto: taxas de agora da vitrine oficial (cache de 5 min) e o último fechamento como reserva. */
+export const getTesouroBonds = unstable_cache(fetchTesouro, ["tesouro-direto-v2"], { revalidate: 5 * 60 });

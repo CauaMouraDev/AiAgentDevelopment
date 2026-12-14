@@ -43,7 +43,7 @@ export default function TermosPage() {
       <h2>3. Dados de mercado e notícias</h2>
       <ul>
         <li>
-          Cotações e indicadores vêm de fontes públicas e de terceiros (Banco Central do Brasil, Tesouro Transparente,
+          Cotações e indicadores vêm de fontes públicas e de terceiros (Banco Central do Brasil, Tesouro Direto, Tesouro Transparente, Yahoo Finance, Fundamentus,
           brapi.dev, CoinGecko) e podem ter atraso, falhas ou indisponibilidade. Quando um dado falta, o site avisa em vez de estimar.
         </li>
         <li>
