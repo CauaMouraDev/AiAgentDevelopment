@@ -106,7 +106,7 @@ export async function MarketDashboard() {
 
   // Tesouro: maior taxa de compra por indexador
   const best = (pred: (name: string) => boolean) =>
-    tesouro.ok ? [...tesouro.data.bonds].filter((b) => pred(b.name)).sort((a, b) => b.buyRate - a.buyRate)[0] : undefined;
+    tesouro.ok ? [...tesouro.data.bonds].filter((b) => pred(b.name)).sort((a, b) => Number(b.live) - Number(a.live) || b.buyRate - a.buyRate)[0] : undefined;
   const tBonds = [
     { label: "IPCA+", b: best((n) => /^Tesouro IPCA\+ \d{4}$/.test(n)), fmt: (r: number) => `IPCA + ${fmtNum(r)}%` },
     { label: "Prefixado", b: best((n) => /^Tesouro Prefixado \d{4}$/.test(n)), fmt: (r: number) => `${fmtNum(r)}% a.a.` },
@@ -220,7 +220,7 @@ export async function MarketDashboard() {
               {tBonds.map(({ label, b, fmt }) => (
                 <li key={label}>
                   <span className="tag">{label}</span>
-                  {b ? (<><span>{b.name}</span><strong>{fmt(b.buyRate)}</strong></>) : <span className="dim">indisponível</span>}
+                  {b ? (<><span>{b.name}{!b.live && <small className="dim"> · último fechamento ({b.asOf.slice(0, 10).split("-").reverse().slice(0, 2).join("/")}), fora da vitrine agora</small>}</span><strong>{fmt(b.buyRate)}</strong></>) : <span className="dim">indisponível</span>}
                 </li>
               ))}
             </ul>

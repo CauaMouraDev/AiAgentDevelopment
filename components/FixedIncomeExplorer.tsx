@@ -125,7 +125,7 @@ export function FixedIncomeExplorer({ catalog }: { catalog: FixedIncomeCatalog }
                       <span className="tag">{r.kind}</span> {r.taxExempt && <span className="tag tag-good">Isento de IR</span>} {r.issuer}
                     </div>
                   </td>
-                  <td>{r.rateLabel}</td>
+                  <td>{r.rateLabel}{r.stale && <div className="dim">último fechamento ({fmtDate(r.referenceDate)}); fora da vitrine de compra agora</div>}</td>
                   <td>
                     {fmtDate(r.maturity)}
                     {r.years !== null && <div className="dim">{r.years < 1 ? (Math.max(1, Math.round(r.years * 12)) === 1 ? "1 mês" : `${Math.round(r.years * 12)} meses`) : `${r.years.toFixed(1).replace(".", ",")} anos`}</div>}

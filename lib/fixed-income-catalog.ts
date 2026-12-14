@@ -22,6 +22,7 @@ export type FixedIncomeRow = {
   minimum: number | null;
   source: string;
   referenceDate: string; // aaaa-mm-dd ou dd/mm/aaaa como publicado
+  stale?: boolean; // taxa do último fechamento (fora da vitrine de compra agora)
 };
 
 export type FixedIncomeCatalog = {
@@ -108,6 +109,7 @@ export async function getFixedIncomeCatalog(): Promise<FixedIncomeCatalog> {
         minimum: b.minimum ?? Math.max(30, Math.ceil(b.buyPrice * 0.01 * 100) / 100),
         source: b.live ? `Tesouro Direto · taxa de agora (${b.asOf.slice(11, 16)})` : "Tesouro Transparente · último fechamento (fora da vitrine de compra agora)",
         referenceDate: b.asOf.slice(0, 10),
+        stale: !b.live,
       });
     }
   }
