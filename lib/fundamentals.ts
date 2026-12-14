@@ -111,7 +111,7 @@ async function loadGovernance(): Promise<Record<string, { segment: string; name:
     for (const r of json.results ?? []) {
       const root = (r.issuingCompany ?? "").toUpperCase();
       if (!root) continue;
-      out[root] = { segment: segCode([r.segment, r.segmentEng].filter(Boolean).join(" ")), name: r.tradingName ?? r.companyName ?? "" };
+      out[root] = { segment: segCode([r.market, r.segment, r.segmentEng].filter(Boolean).join(" ")), name: r.tradingName ?? r.companyName ?? "" };
     }
     return json.page?.totalPages ?? 1;
   };
@@ -147,7 +147,7 @@ async function loadDetail(ticker: string) {
 
 const cachedStocks = unstable_cache(() => withReserve("fund:acoes", loadStocks), ["fund-acoes-v2"], { revalidate: 6 * 3600 });
 const cachedFiis = unstable_cache(() => withReserve("fund:fiis", loadFiis), ["fund-fiis-v1"], { revalidate: 6 * 3600 });
-const cachedGov = unstable_cache(() => withReserve("b3:governanca", loadGovernance), ["b3-gov-v2"], { revalidate: 24 * 3600 });
+const cachedGov = unstable_cache(() => withReserve("b3:governanca", loadGovernance), ["b3-gov-v3"], { revalidate: 24 * 3600 });
 const cachedDetail = (t: string) => unstable_cache(() => withReserve(`fund:det:${t}`, () => loadDetail(t)), ["fund-det-v1", t], { revalidate: 12 * 3600 })();
 
 export type FundamentalsResponse = {
