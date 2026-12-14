@@ -89,7 +89,7 @@ export default function PrivacidadePage() {
             <td>O texto que você digita</td>
             <td>Gerar a resposta da IA</td>
             <td>Execução do serviço que você solicitou (inciso V) e legítimo interesse (inciso IX)</td>
-            <td>O site não guarda as conversas; elas ficam só no seu navegador até você fechar a página</td>
+            <td>O site não guarda as conversas no servidor; elas ficam só no seu navegador (<code>mx-finagent-v1</code>) até você usar “Limpar conversa” no próprio chat</td>
           </tr>
           <tr>
             <td>Qualquer acesso</td>
@@ -136,7 +136,9 @@ export default function PrivacidadePage() {
         <li>o aceite dos Termos durante o login com Google ou Apple, apagado logo em seguida (<code>mx-terms-pending</code>);</li>
         <li>que você já viu o aviso de cookies (<code>mx-cookie-ok</code>);</li>
         <li>se você pausou as animações e a atualização automática (<code>mx-motion</code>);</li>
-        <li>o seu painel do modo de gestão, quando você usa sem login (<code>mx-gestao-v1</code>), e o modo escolhido nas calculadoras (<code>mx-tools-mode</code>).</li>
+        <li>o seu painel do modo de gestão, quando você usa sem login (<code>mx-gestao-v1</code>), e o modo escolhido nas calculadoras (<code>mx-tools-mode</code>);</li>
+        <li>as suas conversas com o FinAgent AI, para continuarem ao recarregar a página (<code>mx-finagent-v1</code>);</li>
+        <li>a carteira anexada, o perfil e as corretoras escolhidas em “Anexe sua carteira” (<code>mx-wallet-v1</code>, <code>mx-wallet-profile</code>, <code>mx-brokers-v1</code>). Só os códigos dos ativos (ex.: PETR4) são enviados ao servidor, para buscar cotações e indicadores.</li>
       </ul>
       <p>Você pode apagar esses dados a qualquer momento nas configurações do seu navegador.</p>
 

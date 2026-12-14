@@ -488,20 +488,23 @@ export function reinvestOptions(h: Holding, horizonDays: number, tesouro: Tesour
   }
   // Mesma linha do título que vence: a taxa mínima que uma nova oferta precisa ter para valer a pena
   const best = opts.reduce((m, o) => Math.max(m, o.net), 0);
+  // PL 6.155/2026 (enviado à sanção em 11/12/2026): IR de 5% para LCI/LCA/CRI/CRA emitidas a partir de 2027
+  const from2027 = (h.maturity ? new Date(h.maturity) : today) >= new Date("2027-01-01T00:00:00");
+  const plNote = (net: number) => from2027 ? ` Atenção: se o PL 6.155/2026 for sancionado, uma nova emitida a partir de 2027 paga 5% de IR (líquido ≈ ${(net * 95).toFixed(2).replace(".", ",")}% a.a.).` : "";
   if (h.indexer === "cdi" && h.rate) {
     const cur = netAnnual(h, horizonDays, cdi, ipca);
     const free = taxFree(h);
     opts.unshift({
       id: "same", title: `${kindLabel(h.kind)} com pelo menos ${String(+h.rate.toFixed(1)).replace(".", ",")}% do CDI`, where: "Seus bancos e corretoras", rateText: rateLabel(h),
       gross: cdi * h.rate / 100, net: cur,
-      note: free ? `Isento de IR. Um CDB precisaria pagar ${(h.rate / (1 - ir)).toFixed(1).replace(".", ",")}% do CDI para empatar` : `Uma LCI ou LCA empata pagando ${(h.rate * (1 - ir)).toFixed(1).replace(".", ",")}% do CDI`,
+      note: free ? `Isento de IR. Um CDB precisaria pagar ${(h.rate / (1 - ir)).toFixed(1).replace(".", ",")}% do CDI para empatar.${plNote(cur)}` : `Uma LCI ou LCA empata pagando ${(h.rate * (1 - ir)).toFixed(1).replace(".", ",")}% do CDI`,
       line: true,
     });
   }
   if (best > 0) {
     const cdbMin = (best / (1 - ir)) / cdi * 100, lciMin = best / cdi * 100;
     opts.push({ id: "alvo", title: "Alvo mínimo para ofertas de banco", where: "Seus bancos e corretoras", rateText: `CDB ≥ ${cdbMin.toFixed(0)}% · LCI/LCA ≥ ${lciMin.toFixed(0)}% do CDI`, gross: best / (1 - ir), net: best,
-      note: "Abaixo disso, o Tesouro rende mais líquido no mesmo prazo, com risco soberano", line: false });
+      note: `Abaixo disso, o Tesouro rende mais líquido no mesmo prazo, com risco soberano.${from2027 ? ` Se o PL 6.155/2026 for sancionado, LCI/LCA emitidas a partir de 2027 precisam de ${(lciMin / 0.95).toFixed(0)}% do CDI (IR de 5%).` : ""}`, line: false });
   }
   return opts.sort((a, b) => b.net - a.net);
 }

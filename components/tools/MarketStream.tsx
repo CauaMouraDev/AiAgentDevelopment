@@ -64,7 +64,7 @@ export function MarketStream({ candles }: { candles: Candle[] | null }) {
         const lc = vis[shown - 1], ly = y(lc.c);
         ctx.setLineDash([4, 4]); ctx.strokeStyle = "rgba(125, 249, 255, 0.45)";
         ctx.beginPath(); ctx.moveTo(0, ly); ctx.lineTo(chartW, ly); ctx.stroke(); ctx.setLineDash([]);
-        ctx.font = "11px 'IBM Plex Mono', monospace"; ctx.textAlign = "center";
+        ctx.font = "11px 'JetBrains Mono', monospace"; ctx.textAlign = "center";
         const label = fmt(lc.c), lw = ctx.measureText(label).width + 14;
         ctx.fillStyle = "rgba(4, 17, 29, 0.9)"; ctx.fillRect(chartW - lw - 4, ly - 9, lw, 18);
         ctx.strokeStyle = "rgba(125, 249, 255, 0.7)"; ctx.strokeRect(chartW - lw - 4, ly - 9, lw, 18);
@@ -81,10 +81,10 @@ export function MarketStream({ candles }: { candles: Candle[] | null }) {
           ctx.textAlign = "left";
           rows.forEach(([k, v, c], i) => {
             const yy = H * 0.14 + i * 24;
-            ctx.font = i === 0 ? "600 11px 'IBM Plex Mono', monospace" : "10px 'IBM Plex Mono', monospace";
+            ctx.font = i === 0 ? "600 11px 'JetBrains Mono', monospace" : "10px 'JetBrains Mono', monospace";
             ctx.fillStyle = i === 0 ? "rgba(125, 211, 252, 0.85)" : "rgba(159, 176, 201, 0.7)";
             ctx.fillText(k, chartW + 16, yy);
-            if (v) { ctx.textAlign = "right"; ctx.fillStyle = c ?? "rgba(226, 236, 248, 0.85)"; ctx.font = "11px 'IBM Plex Mono', monospace"; ctx.fillText(v, W - 14, yy); ctx.textAlign = "left"; }
+            if (v) { ctx.textAlign = "right"; ctx.fillStyle = c ?? "rgba(226, 236, 248, 0.85)"; ctx.font = "11px 'JetBrains Mono', monospace"; ctx.fillText(v, W - 14, yy); ctx.textAlign = "left"; }
           });
         }
       }

@@ -76,7 +76,7 @@ function curveScene(data?: FxData): Scene {
       ctx.fillStyle = g; ctx.fill(area);
       ctx.save(); ctx.shadowColor = "rgba(56, 189, 248, 0.9)"; ctx.shadowBlur = 12;
       ctx.strokeStyle = "rgba(125, 211, 252, 0.95)"; ctx.lineWidth = 2; ctx.stroke(path); ctx.restore();
-      ctx.font = "10px 'IBM Plex Mono', monospace"; ctx.textAlign = "center";
+      ctx.font = "10px 'JetBrains Mono', monospace"; ctx.textAlign = "center";
       const step = W > 900 ? 1 : 2;
       c.pts.forEach((p, j) => {
         const pulse = 0.5 + 0.5 * Math.sin(t / 600 - j * 0.7);
@@ -121,7 +121,7 @@ function rainScene(data?: FxData): Scene {
     init(W, H) { const n = Math.round((W * H) / (W > 760 ? 14000 : 9000)); drops = Array.from({ length: Math.min(90, n) }, () => make(W, H, rnd() * H)); },
     draw(ctx, W, H, t, dt) {
       ctx.clearRect(0, 0, W, H);
-      ctx.font = "11px 'IBM Plex Mono', monospace"; ctx.textAlign = "left";
+      ctx.font = "11px 'JetBrains Mono', monospace"; ctx.textAlign = "left";
       for (let k = 0; k < drops.length; k++) {
         const d = drops[k];
         d.y += d.v * dt;

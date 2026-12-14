@@ -5,6 +5,28 @@ import { Markdown } from "./Markdown";
 import { IconFerramenta } from "./brand/Icons";
 
 type ChatMessage = { role: "user" | "assistant"; content: string; tools?: string[]; error?: boolean };
+type Conversation = { id: string; title: string; updatedAt: number; messages: ChatMessage[] };
+type Store = { current: string | null; list: Conversation[] };
+
+// Conversas ficam só neste navegador; só somem pela própria interface (Limpar conversa)
+const KEY = "mx-finagent-v1";
+const MAX_CONVERSATIONS = 15;
+const newId = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+function readStore(): Store {
+  try {
+    const raw = JSON.parse(localStorage.getItem(KEY) ?? "null") as Store | null;
+    if (raw && Array.isArray(raw.list)) return raw;
+  } catch {}
+  return { current: null, list: [] };
+}
+function writeStore(st: Store) {
+  try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {}
+}
+const titleOf = (msgs: ChatMessage[]) => {
+  const first = msgs.find((m) => m.role === "user")?.content.trim() ?? "Nova conversa";
+  return first.length > 60 ? first.slice(0, 57) + "…" : first;
+};
+const when = (t: number) => new Date(t).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
 const SUGGESTIONS = [
   "Quanto rende R$ 10 mil em um CDB de 110% do CDI por 2 anos, líquido de IR?",
@@ -19,8 +41,79 @@ export function Chat({ compact = false }: { compact?: boolean }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
+  const [convId, setConvId] = useState<string | null>(null);
+  const [past, setPast] = useState<Conversation[]>([]);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const uid = compact ? "w" : "p";
+
+  // Restaura a conversa ao carregar a página e acompanha mudanças feitas em outra aba
+  useEffect(() => {
+    const load = () => {
+      const st = readStore();
+      const cur = st.list.find((c) => c.id === st.current);
+      setConvId(cur?.id ?? null);
+      setMessages(cur?.messages ?? []);
+      setPast(st.list);
+    };
+    load();
+    setLoaded(true);
+    const onStorage = (e: StorageEvent) => { if (e.key === KEY && !abortRef.current) load(); };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
+  // Salva a cada mudança (respostas interrompidas por recarregar ficam marcadas como incompletas)
+  const savedCount = useRef(-1);
+  useEffect(() => {
+    if (!loaded) return;
+    // Enquanto a resposta chega, grava só quando entra mensagem nova (não a cada pedaço de texto)
+    if (busy && messages.length === savedCount.current) return;
+    savedCount.current = messages.length;
+    const st = readStore();
+    if (!messages.length) { if (st.current !== null && !convId) writeStore({ ...st, current: null }); return; }
+    const id = convId ?? newId();
+    if (!convId) setConvId(id);
+    const clean = messages.filter((m) => m.content || m.role === "user");
+    const conv: Conversation = { id, title: titleOf(clean), updatedAt: Date.now(), messages: clean };
+    const list = [conv, ...st.list.filter((c) => c.id !== id)].slice(0, MAX_CONVERSATIONS);
+    writeStore({ current: id, list });
+    setPast(list);
+  }, [messages, convId, loaded, busy]);
+
+  function stop() { abortRef.current?.abort(); abortRef.current = null; setBusy(false); }
+
+  function newChat() {
+    stop();
+    setConfirmClear(false);
+    setMessages([]);
+    setConvId(null);
+    writeStore({ ...readStore(), current: null });
+    document.getElementById(compact ? "chat-input-w" : "chat-input")?.focus();
+  }
+
+  function openConversation(id: string) {
+    const c = readStore().list.find((x) => x.id === id);
+    if (!c) return;
+    stop();
+    setConfirmClear(false);
+    setConvId(c.id);
+    setMessages(c.messages);
+    writeStore({ ...readStore(), current: c.id });
+  }
+
+  function clearConversation() {
+    stop();
+    const st = readStore();
+    const list = st.list.filter((c) => c.id !== convId);
+    writeStore({ current: null, list });
+    setPast(list);
+    setMessages([]);
+    setConvId(null);
+    setConfirmClear(false);
+  }
 
   // Rolagem suave só quando entra uma mensagem nova; enquanto a resposta chega, acompanha sem animar
   const count = messages.length;
@@ -83,12 +176,36 @@ export function Chat({ compact = false }: { compact?: boolean }) {
         update((m) => ({ ...m, content: err instanceof Error ? err.message : "Erro inesperado.", error: true }));
       }
     } finally {
+      if (abortRef.current === controller) abortRef.current = null;
       setBusy(false);
     }
   }
 
   return (
     <div className="chat">
+      <div className="chat-bar">
+        <button type="button" className="chat-bar-btn" onClick={newChat} disabled={!messages.length && !busy}>
+          <span aria-hidden>+</span> Novo chat
+        </button>
+        {past.filter((c) => c.id !== convId).length > 0 && (
+          <>
+            <label htmlFor={`chat-hist-${uid}`} className="sr-only">Abrir conversa anterior</label>
+            <select id={`chat-hist-${uid}`} className="chat-bar-select" value="" onChange={(e) => e.target.value && openConversation(e.target.value)}>
+              <option value="">Conversas anteriores ({past.filter((c) => c.id !== convId).length})</option>
+              {past.filter((c) => c.id !== convId).map((c) => <option key={c.id} value={c.id}>{when(c.updatedAt)} · {c.title}</option>)}
+            </select>
+          </>
+        )}
+        {messages.length > 0 && (confirmClear ? (
+          <span className="chat-bar-confirm" role="group" aria-label="Confirmar limpeza">
+            Apagar esta conversa?
+            <button type="button" className="chat-bar-btn is-danger" onClick={clearConversation} autoFocus>Apagar</button>
+            <button type="button" className="chat-bar-btn" onClick={() => setConfirmClear(false)}>Manter</button>
+          </span>
+        ) : (
+          <button type="button" className="chat-bar-btn chat-bar-clear" onClick={() => setConfirmClear(true)}>Limpar conversa</button>
+        ))}
+      </div>
       <div className="chat-messages" ref={listRef} aria-live="polite">
         {messages.length === 0 && (
           <div className="msg msg-assistant">

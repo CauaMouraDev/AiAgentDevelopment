@@ -26,7 +26,7 @@ export function FixedIncomeTool({ cdi, ipca }: Rates) {
   return (
     <Tool id="renda-fixa" title="CDB × LCI/LCA" tag="Renda fixa"
       intro={pro ? "Rendimento líquido com IR regressivo e IOF, gross-up, taxa real e inflação implícita entre prefixado e IPCA+." : "Descubra se vale mais um CDB (paga IR) ou uma LCI/LCA (isenta de IR) para o seu prazo."}
-      foot={<>CDI {pct(cdiIn / 100)} (BCB) · IR {pct(r.ir, 1)} para {days} dias · LCI/LCA têm carência mínima (hoje 9 meses para novas emissões) e são isentas só para pessoa física</>}>
+      foot={<>CDI {pct(cdiIn / 100)} (BCB) · IR {pct(r.ir, 1)} para {days} dias · LCI/LCA têm prazo mínimo de 6 meses (CMN 5.215/2025) e são isentas só para pessoa física; o PL 6.155/2026, enviado à sanção, prevê IR de 5% para emissões a partir de 2027</>}>
       <div className="tool-grid">
         <Field label="Valor investido" prefix="R$" value={amount} onChange={setAmount} step={1000} />
         <Field label="Prazo" suffix="dias" value={days} onChange={(v) => setDays(Math.max(1, Math.round(v)))} step={30} min={1} max={3650} />
@@ -54,7 +54,7 @@ export function FixedIncomeTool({ cdi, ipca }: Rates) {
       <Verdict tone="good">
         {r.diff < 0.01 ? "Os dois rendem praticamente o mesmo." : <>Neste prazo, <strong>{r.winner}</strong> rende <strong>{R$(r.diff)}</strong> a mais. </>}
         {!pro && ` Para empatar com essa LCI, um CDB precisaria pagar ${num(r.cdbEquivalent * 100, 0)}% do CDI.`}
-        {days < 270 && " Atenção: LCI e LCA novas têm prazo mínimo de 9 meses, então para esse prazo a comparação é só teórica."}
+        {days < 180 && " Atenção: LCI e LCA novas têm prazo mínimo de 6 meses, então para esse prazo a comparação é só teórica."}
         {days < 30 && " CDB resgatado antes de 30 dias paga IOF sobre o rendimento."}
       </Verdict>
       {pro && (

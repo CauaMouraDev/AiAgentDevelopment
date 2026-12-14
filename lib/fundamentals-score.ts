@@ -73,7 +73,7 @@ export function scoreFii(d: FiiData, cdi: number) {
   const dyGood = Math.max(8, cdi * 100 * 0.75), dyBad = cdi * 100 * 0.5;
   const cells: Cell[] = [
     { key: "pvp", label: "P/VP", value: f(d.pvp, 2), dot: band(d.pvp, (x) => x >= 0.8 && x <= 1.0, (x) => x > 1.1 || x < 0.7), why: "Cota sobre valor patrimonial: entre 0,80 e 1,00 é preço justo; acima de 1,10 é ágio; abaixo de 0,70 pode sinalizar problema" },
-    { key: "dy", label: "Dividendos (DY)", value: f(d.dy, 1, "%"), dot: band(d.dy, (x) => x >= dyGood, (x) => x < dyBad), why: `Rendimento de 12 meses (isento de IR): ${dyGood.toFixed(1).replace(".", ",")}% ou mais é competitivo com o CDI líquido` },
+    { key: "dy", label: "Dividendos (DY)", value: f(d.dy, 1, "%"), dot: band(d.dy, (x) => x >= dyGood, (x) => x < dyBad), why: `Rendimento de 12 meses (isento de IR para pessoa física, nas condições da lei): ${dyGood.toFixed(1).replace(".", ",")}% ou mais é competitivo com o CDI líquido` },
     { key: "cover", label: "FFO / dividendos", value: cover == null ? "—" : f(cover, 2) + "x", dot: band(cover, (x) => x >= 0.95, (x) => x < 0.8), why: "Geração de caixa (FFO) sobre o que distribui: abaixo de 0,8x o fundo paga mais do que gera" },
     { key: "liq", label: "Liquidez diária", value: big(d.liquidity), dot: band(d.liquidity, (x) => x >= 1e6, (x) => x < 2e5), why: "Volume médio negociado: abaixo de R$ 200 mil por dia dificulta vender" },
     { key: "mcap", label: "Valor de mercado", value: big(d.marketCap), dot: band(d.marketCap, (x) => x >= 1e9, (x) => x < 3e8), why: "Tamanho do fundo: acima de R$ 1 bi tende a ter gestão e portfólio mais robustos" },
