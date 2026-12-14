@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { CompoundSimulator } from "@/components/CompoundSimulator";
 import { PortfolioBuilder } from "@/components/PortfolioBuilder";
+import { CashVsInstallmentsTool } from "@/components/tools/CashVsInstallments";
+import { FALLBACK_RATES } from "@/lib/finance";
 import { getMacroIndicators } from "@/lib/market";
 import { PageFx } from "@/components/fx/PageFx";
 
@@ -35,6 +37,16 @@ export default async function CarteiraPage() {
       </section>
       <section className="section-tight">
         <div className="container"><PortfolioBuilder cdi={cdi?.value ?? null} ipca={ipca?.value ?? null} /></div>
+      </section>
+      <section className="section-tight" aria-labelledby="compras-t">
+        <div className="container">
+          <span className="eyebrow">Carteira no dia a dia</span>
+          <h2 id="compras-t">À vista ou parcelado, com o dinheiro rendendo</h2>
+          <p className="muted" style={{ maxWidth: 760 }}>
+            Sua reserva aplicada pode pagar parte das compras. Compare o desconto à vista com o rendimento que o dinheiro teria até a última parcela.
+          </p>
+          <CashVsInstallmentsTool cdi={(cdi?.value ?? FALLBACK_RATES.cdi) / 100} cdiLive={!!cdi} cdiDate={cdi?.referenceDate} />
+        </div>
       </section>
       <section className="section">
         <div className="container">

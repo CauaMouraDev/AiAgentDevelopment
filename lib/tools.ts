@@ -234,3 +234,53 @@ export function performance(returns: number[], rfAnnual: number) {
     curve, ddCurve,
   };
 }
+
+// ───────────────────────── À vista × parcelado com o dinheiro aplicado ─────────────────────────
+
+/** Parcela de financiamento Price (juros compostos) para `n` parcelas a `i` ao mês. */
+export const pricePmt = (pv: number, i: number, n: number) => (n <= 0 ? NaN : i === 0 ? pv / n : (pv * i) / (1 - Math.pow(1 + i, -n)));
+
+/**
+ * Compara pagar à vista (com desconto) com parcelar deixando o dinheiro aplicado.
+ * Cada parcela é paga por uma "fatia" aplicada hoje que rende até o vencimento (30 dias por mês);
+ * o IR regressivo incide só sobre o rendimento de cada fatia, pelo prazo dela. Sem IOF: nenhuma fatia sai antes de 30 dias
+ * (a parcela "no ato" é paga com dinheiro que não chega a ser aplicado).
+ * Resultado positivo = parcelar sai mais barato, em reais de hoje.
+ */
+export function cashVsInstallments(p: {
+  price: number; discount: number; n: number; installment: number; firstNow: boolean; cdi: number; cdiPct: number; taxFree: boolean;
+}) {
+  const n = Math.max(1, Math.round(p.n));
+  const cash = p.price * (1 - p.discount);
+  const im = toMonthly(p.cdi * p.cdiPct);
+  const netFactor = (m: number) => (m <= 0 ? 1 : 1 + (Math.pow(1 + im, m) - 1) * (1 - (p.taxFree ? 0 : irRate(m * 30))));
+  const rows = Array.from({ length: n }, (_, k) => {
+    const month = k + (p.firstNow ? 0 : 1);
+    const need = p.installment / netFactor(month);
+    return { k: k + 1, month, need, earned: p.installment - need };
+  });
+  const pv = rows.reduce((s, r) => s + r.need, 0);
+  const earned = rows.reduce((s, r) => s + r.earned, 0);
+  const total = p.installment * n;
+  const saving = cash - pv;
+  const last = rows[rows.length - 1].month;
+  // Valor líquido (se resgatado) do dinheiro reservado para a compra, mês a mês, já pagando cada parcela no vencimento
+  const pot = Array.from({ length: last + 1 }, (_, t) =>
+    rows.filter((r) => r.month > t).reduce((s, r) => s + r.need * netFactor(t), 0) + Math.max(0, saving) * netFactor(t));
+  // Juro efetivo embutido no parcelado em relação ao preço à vista (TIR mensal)
+  const npv = (r: number) => rows.reduce((s, x) => s + p.installment / Math.pow(1 + r, x.month), 0) - cash;
+  let implied = NaN;
+  if (npv(-0.5) * npv(1) <= 0) {
+    let lo = -0.5, hi = 1;
+    for (let it = 0; it < 200; it++) { const mid = (lo + hi) / 2; if (npv(mid) > 0) lo = mid; else hi = mid; }
+    implied = (lo + hi) / 2;
+  }
+  // Rendimento líquido mensal equivalente no prazo médio das parcelas
+  const avgM = Math.max(1, Math.round(rows.reduce((s, r) => s + r.month, 0) / n));
+  const netMonthly = Math.pow(netFactor(avgM), 1 / avgM) - 1;
+  return {
+    cash, total, pv, earned, saving, savingPct: cash > 0 ? saving / cash : NaN,
+    futureSaving: saving * netFactor(last), lastMonth: last, extraCost: total - cash, implied, netMonthly, grossMonthly: im, rows, pot,
+    winner: Math.abs(saving) < 0.5 ? ("empate" as const) : saving > 0 ? ("parcelado" as const) : ("à vista" as const),
+  };
+}

@@ -10,21 +10,54 @@
  * Toda função devolve `ok: false` com o motivo quando o dado não está disponível.
  */
 
+import { loadSnapshot, restoredAt, saveSnapshot } from "./snapshots";
+
 export type Result<T> =
   | { ok: true; data: T; source: string; fetchedAt: string }
   | { ok: false; error: string; source: string };
 
 const TIMEOUT_MS = 8000;
+// Algumas fontes públicas (Banco Central) recusam requisições sem identificação do cliente
+const UA = "Mozilla/5.0 (compatible; Monixing/1.0; +https://monixing.vercel.app)";
 
-async function getJson(url: string, revalidateSeconds: number, headers?: Record<string, string>) {
+async function fetchOnce(url: string, revalidateSeconds: number, headers?: Record<string, string>) {
   const res = await fetch(url, {
-    headers: { Accept: "application/json", ...headers },
+    headers: { Accept: "application/json", "User-Agent": UA, ...headers },
     signal: AbortSignal.timeout(TIMEOUT_MS),
     next: { revalidate: revalidateSeconds },
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const type = res.headers.get("content-type") ?? "";
+  // O BCB às vezes responde 200 com uma página HTML de erro
+  if (!type.includes("json")) throw new Error(`Resposta inesperada (${type.split(";")[0] || "sem tipo"})`);
   return res.json();
 }
+
+/**
+ * Busca JSON com até 3 tentativas (fontes públicas oscilam). A cada sucesso guarda a resposta no Supabase;
+ * se todas as tentativas falharem, devolve a última resposta real guardada (ver restoredAt).
+ */
+async function getJson(url: string, revalidateSeconds: number, headers?: Record<string, string>) {
+  let last: unknown;
+  for (let i = 0; i < 3; i++) {
+    try {
+      const json = await fetchOnce(url, revalidateSeconds, headers);
+      await saveSnapshot(url, json);
+      return json;
+    } catch (err) {
+      last = err;
+      const m = errorMessage(err);
+      if (/HTTP 4\d\d/.test(m) && !m.includes("429")) break; // erro do pedido (cota, token): repetir não ajuda
+      if (i < 2) await new Promise((r) => setTimeout(r, 350 * (i + 1)));
+    }
+  }
+  const snap = await loadSnapshot(url);
+  if (snap) return snap;
+  throw last;
+}
+
+/** Data real da informação: a hora da busca, ou de quando a resposta guardada foi obtida. */
+const stamp = (...bodies: unknown[]) => bodies.map(restoredAt).find(Boolean) ?? new Date().toISOString();
 
 function errorMessage(err: unknown) {
   return err instanceof Error ? err.message : String(err);
@@ -259,7 +292,7 @@ export async function getCryptoQuotes(ids: string[]): Promise<Result<{ quotes: C
     if (quotes.length === 0) {
       return { ok: false, error: `Cotação indisponível para: ${missing.join(", ")}`, source };
     }
-    return { ok: true, data: { quotes, missing }, source, fetchedAt: new Date().toISOString() };
+    return { ok: true, data: { quotes, missing }, source, fetchedAt: stamp(json) };
   } catch (err) {
     return { ok: false, error: `Falha ao consultar a CoinGecko: ${errorMessage(err)}`, source };
   }
@@ -401,7 +434,7 @@ export async function getListedAssets(): Promise<Result<ListedAsset[]>> {
     const reason = settled.find((r): r is PromiseRejectedResult => r.status === "rejected")?.reason;
     return { ok: false, error: `Lista de ativos indisponível${reason ? `: ${errorMessage(reason)}` : ""}`, source };
   }
-  return { ok: true, data: assets, source, fetchedAt: new Date().toISOString() };
+  return { ok: true, data: assets, source, fetchedAt: stamp(...settled.map((r) => (r.status === "fulfilled" ? r.value : null))) };
 }
 
 /** Os 30 maiores criptoativos por valor de mercado, em reais (CoinGecko). */
@@ -430,7 +463,7 @@ export async function getCryptoMarkets(): Promise<Result<ListedAsset[]>> {
       ];
     });
     if (data.length === 0) return { ok: false, error: "Lista de criptoativos vazia", source };
-    return { ok: true, data, source, fetchedAt: new Date().toISOString() };
+    return { ok: true, data, source, fetchedAt: stamp(json) };
   } catch (err) {
     return { ok: false, error: `Falha ao consultar a CoinGecko: ${errorMessage(err)}`, source };
   }
@@ -460,7 +493,7 @@ export async function getDollarSeries(): Promise<Result<SeriesPoint[]>> {
       .filter((p) => Number.isFinite(p.value))
       .slice(-20);
     if (data.length < 2) return { ok: false, error: "Série sem valores suficientes", source };
-    return { ok: true, data, source, fetchedAt: new Date().toISOString() };
+    return { ok: true, data, source, fetchedAt: stamp(json) };
   } catch (err) {
     return { ok: false, error: `Falha ao consultar o BCB: ${errorMessage(err)}`, source };
   }
@@ -486,7 +519,7 @@ export async function getCryptoSparks(ids: string[]): Promise<Result<CryptoSpark
       return [{ id: String(c.id), symbol: (str(c.symbol) ?? "").toUpperCase(), name: str(c.name) ?? String(c.id), price, change24h: num(c.price_change_percentage_24h), spark }];
     });
     if (!data.length) return { ok: false, error: "Sem dados de cripto", source };
-    return { ok: true, data, source, fetchedAt: new Date().toISOString() };
+    return { ok: true, data, source, fetchedAt: stamp(json) };
   } catch (err) {
     return { ok: false, error: `Falha ao consultar a CoinGecko: ${errorMessage(err)}`, source };
   }
@@ -508,8 +541,34 @@ export async function getIpcaMonthly(): Promise<Result<MonthlyPoint[]>> {
       .map((p) => { const [, m, y] = p.data.split("/"); return { month: `${y}-${m}`, value: Number(p.valor.replace(",", ".")) }; })
       .filter((p) => Number.isFinite(p.value));
     if (data.length < 24) return { ok: false, error: "Série incompleta", source };
-    return { ok: true, data, source, fetchedAt: new Date().toISOString() };
+    return { ok: true, data, source, fetchedAt: stamp(json) };
   } catch (err) {
     return { ok: false, error: `Falha ao consultar o BCB: ${errorMessage(err)}`, source };
   }
+}
+
+/* ------------------------------------------------------------------ */
+/* Ibovespa diário (B3, via Yahoo Finance ^BVSP)                       */
+/* ------------------------------------------------------------------ */
+
+export type Candle = { t: number; o: number; h: number; l: number; c: number };
+
+/** Velas diárias do Ibovespa (1 ano). Dados da B3 distribuídos pelo Yahoo Finance; com reserva da última resposta real. */
+export async function getIbovDaily(): Promise<Result<Candle[]>> {
+  const source = "B3 · Ibovespa (^BVSP) via Yahoo Finance";
+  let lastErr: unknown;
+  for (const host of ["query1", "query2"]) {
+    try {
+      const json = (await getJson(`https://${host}.finance.yahoo.com/v8/finance/chart/%5EBVSP?range=1y&interval=1d`, 60 * 60)) as {
+        chart?: { result?: Array<{ timestamp?: number[]; indicators?: { quote?: Array<Record<string, Array<number | null>>> } }> };
+      };
+      const r = json.chart?.result?.[0];
+      const q = r?.indicators?.quote?.[0] ?? {};
+      const data = (r?.timestamp ?? []).map((t, i) => ({ t: t * 1000, o: Number(q.open?.[i]), h: Number(q.high?.[i]), l: Number(q.low?.[i]), c: Number(q.close?.[i]) }))
+        .filter((k) => [k.o, k.h, k.l, k.c].every((v) => Number.isFinite(v) && v > 0));
+      if (data.length > 100) return { ok: true, data, source, fetchedAt: stamp(json) };
+      lastErr = new Error("Série incompleta");
+    } catch (err) { lastErr = err; }
+  }
+  return { ok: false, error: `Ibovespa indisponível: ${errorMessage(lastErr)}`, source };
 }

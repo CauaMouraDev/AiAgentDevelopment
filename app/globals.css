@@ -1557,3 +1557,45 @@ body { font-feature-settings: "tnum" 1; }
 h1, h2, h3, h4 { font-weight: 600; letter-spacing: -0.015em; }
 h1 { letter-spacing: -0.025em; }
 .wordmark, .brand { font-family: var(--font-brand); }
+
+/* ---------- Medo e ganância ---------- */
+.fg-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.fg-card { display: grid; gap: 12px; padding: 20px; }
+.fg-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.fg-head > div { display: grid; gap: 2px; }
+.fg-title { font-weight: 600; font-size: 1.02rem; color: var(--silver); }
+.fg-sub { font-family: var(--font-mono); font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-dim); }
+.fg-badge { font-family: var(--font-mono); font-size: 0.7rem; color: var(--text-muted); padding: 3px 7px; box-shadow: inset 0 0 0 1px var(--border-strong); white-space: nowrap; }
+.fg-dial { position: relative; }
+.fg-dial svg { width: 100%; height: auto; display: block; overflow: visible; }
+.fg-zone { fill: none; stroke-width: 12; }
+.fg-tick { font: 7px var(--font-mono); fill: var(--text-dim); text-anchor: middle; }
+.fg-needle { stroke: var(--silver); stroke-width: 2.5; stroke-linecap: round; filter: drop-shadow(0 0 4px rgba(200, 220, 255, 0.5)); }
+.fg-hub { fill: var(--bg); stroke: var(--silver); stroke-width: 2; }
+.fg-read { display: grid; justify-items: center; margin-top: -4px; }
+.fg-read strong { font-family: var(--font-mono); font-size: 2.4rem; font-weight: 500; line-height: 1; }
+.fg-read span { font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.12em; margin-top: 4px; }
+.fg-prev { display: grid; grid-template-columns: repeat(auto-fit, minmax(70px, 1fr)); gap: 1px; margin: 0; background: var(--border); border: 1px solid var(--border); }
+.fg-prev div { background: var(--surface); padding: 8px 10px; }
+.fg-prev dt { font-size: 0.7rem; color: var(--text-dim); }
+.fg-prev dd { margin: 2px 0 0; font-family: var(--font-mono); font-size: 1rem; }
+.fg-hist { margin: 0; }
+.fg-hist svg { width: 100%; height: 44px; display: block; background: linear-gradient(180deg, rgba(16, 217, 138, 0.06), transparent 45%, transparent 55%, rgba(255, 107, 107, 0.06)); }
+.fg-mid { stroke: var(--border-strong); stroke-dasharray: 2 2; stroke-width: 0.4; }
+.fg-line { fill: none; stroke: var(--accent-2); stroke-width: 1.5; }
+.fg-hist figcaption { font-size: 0.72rem; margin-top: 4px; }
+.fg-more { font: inherit; font-size: 0.84rem; justify-self: start; background: none; border: 0; padding: 0; color: var(--accent-2); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.fg-comps { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.fg-comps[hidden] { display: none; }
+.fg-c-head { display: flex; justify-content: space-between; gap: 8px; font-size: 0.86rem; margin-bottom: 4px; }
+.fg-c-val { font-family: var(--font-mono); font-size: 0.78rem; color: var(--text-muted); text-align: right; }
+.fg-c-bar { height: 5px; background: rgba(125, 211, 252, 0.08); }
+.fg-c-bar span { display: block; height: 100%; }
+.fg-comps small { display: block; margin-top: 3px; font-size: 0.74rem; }
+.fg-src { margin: 0; font-size: 0.76rem; }
+.fg-off p { margin: 0; font-size: 0.88rem; }
+@media (max-width: 960px) { .fg-grid { grid-template-columns: minmax(0, 1fr); } }
+.fg-method { margin-top: 16px; padding: 18px 22px; }
+.fg-method summary { cursor: pointer; font-weight: 600; }
+.fg-method ol { padding-left: 20px; display: grid; gap: 8px; color: var(--text-muted); }
+.fg-method strong { color: var(--text); }

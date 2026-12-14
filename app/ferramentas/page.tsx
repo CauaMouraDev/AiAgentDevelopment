@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { MarketStream } from "@/components/tools/MarketStream";
 import { ToolsBoard } from "@/components/tools/ToolsBoard";
 import { FALLBACK_RATES } from "@/lib/finance";
-import { getMacroIndicators } from "@/lib/market";
+import { getIbovDaily, getMacroIndicators } from "@/lib/market";
 
 export const revalidate = 600;
 
@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 };
 
 export default async function FerramentasPage() {
-  const macro = await getMacroIndicators();
+  const [macro, ibov] = await Promise.all([getMacroIndicators(), getIbovDaily()]);
   const rates = {
     cdi: (macro.cdi.ok ? macro.cdi.data.value : FALLBACK_RATES.cdi) / 100,
     ipca: (macro.ipca12m.ok ? macro.ipca12m.data.value : FALLBACK_RATES.ipca) / 100,
@@ -21,7 +21,7 @@ export default async function FerramentasPage() {
   return (
     <>
       <section className="page-head tools-head">
-        <MarketStream />
+        <MarketStream candles={ibov.ok ? ibov.data : null} />
         <div className="container">
           <span className="eyebrow">Ferramentas</span>
           <h1>Mesa de ferramentas</h1>
@@ -37,7 +37,7 @@ export default async function FerramentasPage() {
       </section>
       <section className="section-tight">
         <div className="container">
-          <ToolsBoard {...rates} />
+          <ToolsBoard {...rates} live={macro.cdi.ok} cdiDate={macro.cdi.ok ? macro.cdi.data.referenceDate : undefined} />
           <p className="notice notice-info" style={{ marginTop: 28 }}>
             Ferramentas educacionais: as contas são feitas no seu navegador e nada do que você digita é enviado ou guardado. Os
             resultados dependem das premissas informadas e não são recomendação de investimento (Resolução CVM 19/2021).

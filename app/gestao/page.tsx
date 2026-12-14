@@ -1,13 +1,20 @@
 import type { Metadata } from "next";
 import { PageFx } from "@/components/fx/PageFx";
 import { Gestao } from "@/components/gestao/Gestao";
+import { CashVsInstallmentsTool } from "@/components/tools/CashVsInstallments";
+import { getMacroIndicators } from "@/lib/market";
+import { FALLBACK_RATES } from "@/lib/finance";
 
 export const metadata: Metadata = {
   title: "Gestão do bolso: pessoal, família e empresa",
   description: "Monte o raio-x das finanças pessoais, da família ou da empresa, receba o Índice FYP (Fix your pocket) de 0 a 100 e um plano de conserto com o ganho de cada passo.",
 };
 
-export default function GestaoPage() {
+export const revalidate = 900;
+
+export default async function GestaoPage() {
+  const macro = await getMacroIndicators();
+  const cdi = macro.cdi.ok ? macro.cdi.data : null;
   return (
     <>
       <section className="page-head fx-head">
@@ -24,6 +31,16 @@ export default function GestaoPage() {
       <div className="container section-tight">
         <Gestao />
       </div>
+      <section className="section-tight" aria-labelledby="compras-t">
+        <div className="container">
+          <span className="eyebrow">Dívidas · antes de comprar</span>
+          <h2 id="compras-t">Vai comprar algo? Veja se compensa parcelar</h2>
+          <p className="muted" style={{ maxWidth: 760 }}>
+            Parcela também é dívida. Se você já tem o dinheiro, compare o desconto à vista com o que esse dinheiro renderia aplicado até a última parcela.
+          </p>
+          <CashVsInstallmentsTool cdi={(cdi?.value ?? FALLBACK_RATES.cdi) / 100} cdiLive={!!cdi} cdiDate={cdi?.referenceDate} />
+        </div>
+      </section>
     </>
   );
 }

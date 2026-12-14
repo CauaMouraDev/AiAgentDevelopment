@@ -14,6 +14,7 @@ import { MarketPulse } from "@/components/pulse/MarketPulse";
 import { LogoShowcase } from "@/components/brand/LogoShowcase";
 import { Lab } from "@/components/lab/Lab";
 import { Learn } from "@/components/learn/Learn";
+import { FearGreed } from "@/components/sentiment/FearGreed";
 
 export const revalidate = 60;
 
@@ -113,6 +114,19 @@ export default async function Home() {
             <span className="dim mono">atualiza a cada 60 s</span>
           </div>
           <MarketDashboard />
+        </div>
+      </section>
+
+      <section className="section-tight" id="medo-e-ganancia">
+        <div className="container">
+          <div className="section-row">
+            <div>
+              <span className="eyebrow">Sentimento</span>
+              <h2>Medo ou ganância?</h2>
+            </div>
+            <span className="dim mono">0 = medo extremo · 100 = ganância extrema</span>
+          </div>
+          <FearGreed />
         </div>
       </section>
 
