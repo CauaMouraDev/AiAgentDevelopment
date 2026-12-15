@@ -17,7 +17,7 @@ const PATHS: Record<StudyIconName, React.ReactNode> = {
 
 export function StudyIcon({ name, className }: { name: StudyIconName; className?: string }) {
   return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="square" strokeLinejoin="miter" aria-hidden>
       {PATHS[name]}
     </svg>
   );

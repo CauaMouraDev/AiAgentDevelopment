@@ -19,7 +19,7 @@ export default async function NoticiasPage() {
   return (
     <>
       <section className="page-head fx-head">
-        <PageFx variant="rain" />
+        <PageFx variant="curve" />
         <div className="container">
           <span className="eyebrow">Notícias</span>
           <h1>O que está mexendo com o mercado</h1>

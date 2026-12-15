@@ -23,7 +23,7 @@ export default async function IndicadoresPage() {
   return (
     <>
       <section className="page-head fx-head">
-        <PageFx variant="rain" />
+        <PageFx variant="curve" />
         <div className="container">
           <span className="eyebrow">Estudos</span>
           <h1>Aprenda finanças do zero ao avançado</h1>

@@ -5,14 +5,16 @@ import { FixedIncomeTool, PassiveIncomeTool, ValuationTool } from "./InvestTools
 import { BondTool, LoanTool, PerformanceTool, RiskTool } from "./MarketTools";
 import { ModeProvider, ModeSwitch } from "./kit";
 import { CashVsInstallmentsTool } from "./CashVsInstallments";
+import { DcfTool, MonteCarloTool, TermStructureTool } from "./ProTools";
+import type { TesouroBond } from "@/lib/tesouro";
 
 const INDEX = [
-  ["renda-fixa", "CDB × LCI"], ["renda-passiva", "Renda passiva"], ["preco-justo", "Preço justo"], ["financiamento", "Financiamento"], ["avista-parcelado", "À vista × parcelado"],
+  ["renda-fixa", "CDB × LCI"], ["curva", "Curva de juros"], ["renda-passiva", "Renda passiva"], ["monte-carlo", "Monte Carlo"], ["preco-justo", "Preço justo"], ["dcf", "DCF"], ["financiamento", "Financiamento"], ["avista-parcelado", "À vista × parcelado"],
   ["risco", "Gestão de risco"], ["marcacao", "Marcação a mercado"], ["desempenho", "Raio-X de desempenho"],
 ] as const;
 
 /** Painel de ferramentas com alternância Simples / Avançado e entrada animada dos cartões. */
-export function ToolsBoard({ live, cdiDate, ...rates }: { cdi: number; ipca: number; selic: number; live: boolean; cdiDate?: string }) {
+export function ToolsBoard({ live, cdiDate, bonds, bondsSource, ...rates }: { cdi: number; ipca: number; selic: number; live: boolean; cdiDate?: string; bonds: TesouroBond[]; bondsSource: string | null }) {
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const els = root.current?.querySelectorAll(".tool");
@@ -32,8 +34,11 @@ export function ToolsBoard({ live, cdiDate, ...rates }: { cdi: number; ipca: num
       <h2 className="sr-only">Calculadoras</h2>
       <div className="tools" ref={root}>
         <FixedIncomeTool {...rates} />
+        <TermStructureTool bonds={bonds} source={bondsSource} ipca={rates.ipca} />
         <PassiveIncomeTool {...rates} />
+        <MonteCarloTool />
         <ValuationTool {...rates} />
+        <DcfTool {...rates} />
         <LoanTool />
         <CashVsInstallmentsTool cdi={rates.cdi} cdiLive={live} cdiDate={cdiDate} />
         <RiskTool />

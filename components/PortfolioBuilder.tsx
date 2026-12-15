@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useId, useMemo, useState } from "react";
+import { IconOk } from "@/components/brand/Icons";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { loadProfile, saveProfile } from "@/lib/investorProfile";
 import { fmtBRL, fmtBRLCompact } from "@/lib/format";
@@ -156,7 +157,7 @@ export function PortfolioBuilder({ cdi, ipca }: { cdi?: number | null; ipca?: nu
             <li key={s.title}>
               <button type="button" className={`pb-step${i === step ? " is-on" : ""}${stepDone(i) ? " is-done" : ""}`}
                 aria-current={i === step ? "step" : undefined} onClick={() => setStep(i)}>
-                <span className="pb-step-n">{stepDone(i) ? "✓" : i + 1}</span>{s.title}
+                <span className="pb-step-n">{stepDone(i) ? <IconOk className="ok-ico" /> : i + 1}</span>{s.title}
               </button>
             </li>
           ))}
@@ -182,7 +183,7 @@ export function PortfolioBuilder({ cdi, ipca }: { cdi?: number | null; ipca?: nu
                   {q.multi.map(([label], i) => {
                     const on = (Number(ans[q.key] ?? 0) & (1 << i)) !== 0;
                     return <button key={label} type="button" className="choice choice-multi" aria-pressed={on} onClick={() => toggle(q.key, i)}>
-                      <span className="choice-box" aria-hidden>{on ? "✓" : ""}</span>{label}</button>;
+                      <span className="choice-box" aria-hidden>{on ? <IconOk className="ok-ico" /> : null}</span>{label}</button>;
                   })}
                 </div>
               )}

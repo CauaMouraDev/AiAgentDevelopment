@@ -104,3 +104,12 @@ export function IconMenu({ className }: P) {
     </svg>
   );
 }
+
+/** Confirmação: visto em traço reto, no mesmo desenho dos demais ícones */
+export function IconOk({ className }: P) {
+  return (
+    <svg {...base} className={className} strokeWidth={2}>
+      <path d="M4.5 12.5l5 5L19.5 7" />
+    </svg>
+  );
+}

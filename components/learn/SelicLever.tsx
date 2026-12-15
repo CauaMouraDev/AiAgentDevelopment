@@ -56,7 +56,7 @@ export function SelicLever({ selic, ipca }: { selic: number | null; ipca: number
       </ul>
 
       <div className={`lever-rulebox ${high ? "is-high" : "is-low"}`}>
-        <strong>Regra da poupança agora:</strong> {high ? "Selic acima de 8,5% → poupança rende 0,5% ao mês (+TR), cerca de 6,17% ao ano." : "Selic até 8,5% → poupança rende 70% da Selic (+TR)."}
+        <strong>Regra da poupança agora:</strong> {high ? "Selic acima de 8,5%: poupança rende 0,5% ao mês (+TR), cerca de 6,17% ao ano." : "Selic até 8,5%: poupança rende 70% da Selic (+TR)."}
       </div>
       <p className="lever-cmp">
         R$ 10 mil por 1 ano: CDB 100% do CDI <b>{brl(cdbNet)}</b> líquido (IR 17,5%) contra <b>{brl(poupNet)}</b> na poupança.

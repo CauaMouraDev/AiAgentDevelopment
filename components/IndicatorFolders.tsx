@@ -8,6 +8,7 @@ import { useLive } from "@/components/brand/useLive";
 import { StudyIcon } from "@/components/learn/StudyIcon";
 import { QuizCard } from "@/components/learn/QuizCard";
 import { useLearned } from "@/components/learn/useLearned";
+import { IconOk } from "@/components/brand/Icons";
 
 /**
  * Trilha de indicadores organizada em pastas por tema financeiro, do zero ao avançado.
@@ -82,7 +83,7 @@ export function IndicatorFolders({ groups, live }: { groups: IndicatorGroup[]; l
     <div className="ifold">
       <div className="trail" role="group" aria-label="Filtrar por nível da trilha">
         <button type="button" className={`trail-step${level === 0 ? " is-on" : ""}`} aria-pressed={level === 0} onClick={() => setLevel(0)}>
-          <span className="trail-n">∑</span>
+          <span className="trail-n">0</span>
           <span className="trail-txt"><strong>Trilha completa</strong><small>{all.length} conceitos · {all.filter((i) => done.has(`ind:${i.id}`)).length} aprendidos</small></span>
         </button>
         {trail.map((l) => (
@@ -170,7 +171,7 @@ export function IndicatorFolders({ groups, live }: { groups: IndicatorGroup[]; l
                       <article key={i.id} id={i.id} className={`card glossary-item ind-card${learned ? " is-learned" : ""}`}>
                         <div className="ind-top">
                           <span className={`lvl lvl-${i.level}`}>{LEVELS[i.level - 1].short}</span>
-                          {learned && <span className="ind-done">✓ Aprendido</span>}
+                          {learned && <span className="ind-done"><IconOk className="ok-ico" />Aprendido</span>}
                         </div>
                         <h4>{i.name}</h4>
                         {lv && (

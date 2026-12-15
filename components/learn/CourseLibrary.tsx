@@ -6,6 +6,7 @@ import type { Course } from "@/content/cursos";
 import { StudyIcon } from "./StudyIcon";
 import { QuizCard } from "./QuizCard";
 import { useLearned } from "./useLearned";
+import { IconOk } from "@/components/brand/Icons";
 
 const KIND_LABEL = { livro: "Livro", "instituição": "Instituição", artigo: "Artigo acadêmico" } as const;
 
@@ -63,7 +64,7 @@ export function CourseLibrary({ courses }: { courses: Course[] }) {
               <span className="course-sum">{c.summary}</span>
               <span className="course-meta">{c.lessons.length} aulas · {totalMin(c)} min · {c.sources.length} referências</span>
               <span className="ifold-prog" aria-label={`${n} de ${c.lessons.length} aulas concluídas`}><i style={{ width: `${(n / c.lessons.length) * 100}%` }} /></span>
-              <span className="course-cta">{n === 0 ? "Começar curso" : n === c.lessons.length ? "Curso concluído · rever" : `Continuar (${n}/${c.lessons.length})`} →</span>
+              <span className="course-cta">{n === 0 ? "Começar curso" : n === c.lessons.length ? "Curso concluído · rever" : `Continuar (${n}/${c.lessons.length})`}</span>
             </button>
           );
         })}
@@ -93,7 +94,7 @@ export function CourseLibrary({ courses }: { courses: Course[] }) {
                       return (
                         <li key={l.id}>
                           <button type="button" aria-current={i === lesson ? "step" : undefined} className={`${i === lesson ? "is-on" : ""}${d ? " is-done" : ""}`} onClick={() => setLesson(i)}>
-                            <span className="cn-n" aria-hidden>{d ? "✓" : i + 1}</span>
+                            <span className="cn-n" aria-hidden>{d ? <IconOk className="ok-ico" /> : i + 1}</span>
                             <span>{l.title}<small>{l.minutes} min{d ? " · concluída" : ""}</small></span>
                           </button>
                         </li>
@@ -114,9 +115,9 @@ export function CourseLibrary({ courses }: { courses: Course[] }) {
                   {L.quiz && <QuizCard key={L.id} quiz={L.quiz} />}
                   {L.ref && <p className="lesson-ref"><span>Base:</span> {L.ref}</p>}
                   <div className="lesson-actions">
-                    <button type="button" className="btn btn-ghost" disabled={lesson === 0} onClick={() => setLesson(lesson - 1)}>← Aula anterior</button>
+                    <button type="button" className="btn btn-ghost" disabled={lesson === 0} onClick={() => setLesson(lesson - 1)}>Aula anterior</button>
                     <button type="button" className="btn btn-primary" onClick={() => { set(key(course, lesson), true); if (!last) setLesson(lesson + 1); }}>
-                      {last ? (isDone ? "Curso concluído ✓" : "Concluir curso") : isDone ? "Próxima aula →" : "Concluir aula e avançar →"}
+                      {last ? (isDone ? "Curso concluído" : "Concluir curso") : isDone ? "Próxima aula" : "Concluir aula e avançar"}
                     </button>
                   </div>
                 </article>

@@ -3,16 +3,17 @@ import { MarketStream } from "@/components/tools/MarketStream";
 import { ToolsBoard } from "@/components/tools/ToolsBoard";
 import { FALLBACK_RATES } from "@/lib/finance";
 import { getIbovDaily, getMacroIndicators } from "@/lib/market";
+import { getTesouroBonds, tesouroSource } from "@/lib/tesouro";
 
 export const revalidate = 120;
 
 export const metadata: Metadata = {
   title: "Ferramentas financeiras",
-  description: "Calculadoras de renda fixa, renda passiva, preço justo, financiamento SAC e Price, gestão de risco, marcação a mercado e desempenho. Modo simples e modo avançado.",
+  description: "Onze ferramentas: renda fixa, renda passiva, preço justo, DCF com WACC, Monte Carlo, curva de juros e inflação implícita do Tesouro, financiamento SAC e Price, gestão de risco, marcação a mercado e desempenho. Modo simples e avançado.",
 };
 
 export default async function FerramentasPage() {
-  const [macro, ibov] = await Promise.all([getMacroIndicators(), getIbovDaily()]);
+  const [macro, ibov, td] = await Promise.all([getMacroIndicators(), getIbovDaily(), getTesouroBonds()]);
   const rates = {
     cdi: (macro.cdi.ok ? macro.cdi.data.value : FALLBACK_RATES.cdi) / 100,
     ipca: (macro.ipca12m.ok ? macro.ipca12m.data.value : FALLBACK_RATES.ipca) / 100,
@@ -26,7 +27,7 @@ export default async function FerramentasPage() {
           <span className="eyebrow">Ferramentas</span>
           <h1>Mesa de ferramentas</h1>
           <p className="lead">
-            Sete calculadoras usadas por profissionais do mercado. No modo <strong>Simples</strong>, poucas perguntas e a resposta em
+            Onze ferramentas de análise usadas por profissionais do mercado, de calculadoras de renda fixa a valuation por DCF, simulação de Monte Carlo e curva de juros do Tesouro ao vivo. No modo <strong>Simples</strong>, poucas perguntas e a resposta em
             português claro. No modo <strong>Avançado</strong>, mais parâmetros, fórmulas e métricas técnicas.
           </p>
           <p className="dim tools-rates">
@@ -37,7 +38,7 @@ export default async function FerramentasPage() {
       </section>
       <section className="section-tight">
         <div className="container">
-          <ToolsBoard {...rates} live={macro.cdi.ok} cdiDate={macro.cdi.ok ? macro.cdi.data.referenceDate : undefined} />
+          <ToolsBoard {...rates} live={macro.cdi.ok} bonds={td.ok ? td.data.bonds : []} bondsSource={td.ok ? tesouroSource(td.data) : null} cdiDate={macro.cdi.ok ? macro.cdi.data.referenceDate : undefined} />
           <p className="notice notice-info" style={{ marginTop: 28 }}>
             Ferramentas educacionais: as contas são feitas no seu navegador e nada do que você digita é enviado ou guardado. Os
             resultados dependem das premissas informadas e não são recomendação de investimento (Resolução CVM 19/2021).

@@ -284,3 +284,87 @@ export function cashVsInstallments(p: {
     winner: Math.abs(saving) < 0.5 ? ("empate" as const) : saving > 0 ? ("parcelado" as const) : ("à vista" as const),
   };
 }
+
+// ───────────────────────── DCF em dois estágios (FCFF) ─────────────────────────
+
+/** WACC = E/V × Ke + D/V × Kd × (1 − IR). */
+export const wacc = (ke: number, kd: number, debtWeight: number, tax: number) => (1 - debtWeight) * ke + debtWeight * kd * (1 - tax);
+
+/**
+ * Valor da firma pelo fluxo de caixa livre para a firma: n anos crescendo g1 e perpetuidade crescendo g2 (Gordon).
+ * Retorna valor da firma, do acionista, por ação e o peso do valor terminal.
+ */
+export function dcf2(p: { fcf0: number; g1: number; years: number; g2: number; r: number; netDebt: number; shares: number }) {
+  if (p.r <= p.g2 || p.shares <= 0) return null;
+  let pv = 0, fcf = p.fcf0;
+  const flows: number[] = [];
+  for (let t = 1; t <= p.years; t++) {
+    fcf *= 1 + p.g1;
+    flows.push(fcf);
+    pv += fcf / Math.pow(1 + p.r, t);
+  }
+  const tv = (fcf * (1 + p.g2)) / (p.r - p.g2);
+  const pvTv = tv / Math.pow(1 + p.r, p.years);
+  const ev = pv + pvTv;
+  const equity = ev - p.netDebt;
+  return { ev, equity, perShare: equity / p.shares, pvExplicit: pv, pvTv, tvShare: pvTv / ev, flows, exitMultiple: tv / fcf };
+}
+
+// ───────────────────────── Monte Carlo de patrimônio ─────────────────────────
+
+/** Gerador pseudoaleatório com semente (resultados estáveis entre renderizações). */
+function mulberry32(seed: number) {
+  return () => {
+    seed |= 0; seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * Simula trajetórias mensais com retornos lognormais (retorno real esperado e volatilidade anuais).
+ * Devolve percentis por ano, probabilidade de atingir a meta e de terminar abaixo do total aportado.
+ */
+export function monteCarlo(p: { initial: number; monthly: number; years: number; mu: number; vol: number; goal: number; paths?: number; seed?: number }) {
+  const N = p.paths ?? 2000, months = Math.round(p.years * 12);
+  const rnd = mulberry32(p.seed ?? 42);
+  const m = Math.log(1 + p.mu) / 12, s = p.vol / Math.sqrt(12);
+  const drift = m - (s * s) / 2;
+  const byYear: number[][] = Array.from({ length: Math.ceil(months / 12) + 1 }, () => []);
+  const finals: number[] = [];
+  let worstDd: number[] = [];
+  for (let k = 0; k < N; k++) {
+    let v = p.initial, peak = v, dd = 0;
+    byYear[0].push(v);
+    for (let t = 1; t <= months; t++) {
+      const u1 = rnd() || 1e-12, u2 = rnd();
+      const z = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+      v = v * Math.exp(drift + s * z) + p.monthly;
+      if (v > peak) peak = v;
+      dd = Math.max(dd, peak > 0 ? 1 - v / peak : 0);
+      if (t % 12 === 0 || t === months) byYear[Math.ceil(t / 12)].push(v);
+    }
+    finals.push(v);
+    worstDd.push(dd);
+  }
+  const q = (arr: number[], x: number) => { const a = [...arr].sort((a, b) => a - b); return a[Math.min(a.length - 1, Math.max(0, Math.floor(x * (a.length - 1))))]; };
+  const invested = p.initial + p.monthly * months;
+  worstDd = worstDd.sort((a, b) => a - b);
+  return {
+    p5: q(finals, 0.05), p10: q(finals, 0.1), p50: q(finals, 0.5), p90: q(finals, 0.9),
+    bands: byYear.filter((y) => y.length).map((y) => ({ p10: q(y, 0.1), p50: q(y, 0.5), p90: q(y, 0.9) })),
+    probGoal: finals.filter((v) => v >= p.goal).length / N,
+    probLoss: finals.filter((v) => v < invested).length / N,
+    ddMedian: worstDd[Math.floor(N / 2)],
+    invested,
+    paths: N,
+  };
+}
+
+// ───────────────────────── Estrutura a termo (Tesouro) ─────────────────────────
+
+/** Taxa a termo entre dois vértices: ((1+r2)^t2 ÷ (1+r1)^t1)^(1/(t2−t1)) − 1. */
+export const forwardRate = (r1: number, t1: number, r2: number, t2: number) => Math.pow(Math.pow(1 + r2, t2) / Math.pow(1 + r1, t1), 1 / (t2 - t1)) - 1;
+/** Inflação implícita (breakeven) entre um prefixado e um IPCA+ de prazo parecido. */
+export const breakeven = (pre: number, real: number) => (1 + pre) / (1 + real) - 1;

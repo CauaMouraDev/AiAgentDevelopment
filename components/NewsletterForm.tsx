@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useId, useState } from "react";
+import { IconOk } from "@/components/brand/Icons";
 
 /** E-mail inscrito neste aparelho: só para oferecer o cancelamento quando a pessoa voltar. */
 const STORE = "mx-newsletter";
@@ -90,7 +91,7 @@ export function NewsletterForm({ mode = "subscribe" }: { mode?: "subscribe" | "u
     return (
       <div className="nl-form nl-done" role="region" aria-labelledby={`${id}-done`}>
         <p id={`${id}-done`} className="nl-done-title">
-          <span className="nl-check" aria-hidden>✓</span> Inscrição confirmada para <strong>{subscribed}</strong>
+          <span className="nl-check" aria-hidden><IconOk className="ok-ico" /></span> Inscrição confirmada para <strong>{subscribed}</strong>
         </p>
         <p className="muted nl-done-text">A Monixing Daily chega todo dia útil. Mudou de ideia? Você pode cancelar agora ou quando quiser.</p>
         {confirming ? (

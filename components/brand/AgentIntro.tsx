@@ -12,8 +12,8 @@ import { FinAgentLogo, type FinAgentLogoHandle } from "./FinAgentLogo";
  * Não bloqueia: um clique pula, e com movimento reduzido ela não aparece.
  * `short` toca uma versão rápida (para quem já viu a abertura nesta sessão).
  */
-const LOG_FULL = ["carregando modelo FinAgent", "conectando Banco Central · B3 · Cripto", "contexto pronto ✓"];
-const LOG_SHORT = ["retomando contexto ✓"];
+const LOG_FULL = ["carregando modelo FinAgent", "conectando Banco Central · B3 · Cripto", "contexto pronto [ok]"];
+const LOG_SHORT = ["retomando contexto [ok]"];
 const GLYPHS = "01<>/{}[]#$%&*+=?ΣΔλ";
 
 /** Texto que se "decodifica": cada letra passa por caracteres aleatórios até assentar. */

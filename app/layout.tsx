@@ -1,11 +1,12 @@
 import type { Metadata, Viewport } from "next";
 // Fontes hospedadas no próprio site (sem chamadas ao Google Fonts, que enviariam o IP do visitante a terceiros)
-// Fontes da identidade Monixing (as mesmas dos arquivos de logo da marca): Inter nos textos,
-// Space Grotesk no nome da marca e JetBrains Mono nos números e rótulos técnicos
-import "@fontsource/inter/latin-400.css";
-import "@fontsource/inter/latin-500.css";
-import "@fontsource/inter/latin-600.css";
-import "@fontsource/inter/latin-700.css";
+// Tipografia Monixing: Space Grotesk (marca e títulos), IBM Plex Sans (textos, da família técnica IBM Plex)
+// e JetBrains Mono (números, cotações e rótulos técnicos, da JetBrains)
+import "@fontsource/ibm-plex-sans/latin-400.css";
+import "@fontsource/ibm-plex-sans/latin-500.css";
+import "@fontsource/ibm-plex-sans/latin-600.css";
+import "@fontsource/ibm-plex-sans/latin-700.css";
+import "@fontsource/space-grotesk/latin-500.css";
 import "@fontsource/jetbrains-mono/latin-400.css";
 import "@fontsource/jetbrains-mono/latin-500.css";
 import "@fontsource/jetbrains-mono/latin-700.css";
