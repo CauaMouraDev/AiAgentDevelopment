@@ -276,6 +276,10 @@ export async function runTool(name: string, rawInput: unknown): Promise<ToolOutc
             valor_bruto: round2(r.grossValue),
             lucro_bruto: round2(r.grossProfit),
             imposto_de_renda: round2(r.tax),
+            aliquota_ir_efetiva_percentual: r.grossProfit > 0 ? round2((r.tax / r.grossProfit) * 100) : 0,
+            observacao_ir:
+              "Use aliquota_ir_efetiva_percentual ao citar a alíquota (tabela regressiva: 12 meses = 365 dias = 17,5%; " +
+              "com aportes mensais cada aporte tem seu prazo, por isso a alíquota efetiva pode ficar entre as faixas).",
             valor_liquido: round2(r.netValue),
             lucro_liquido: round2(r.netProfit),
             valor_liquido_real_em_reais_de_hoje: r.realNetValue === null ? null : round2(r.realNetValue),
