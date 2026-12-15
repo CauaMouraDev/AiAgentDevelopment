@@ -47,7 +47,10 @@ manchetes, escreva só: "Sem manchetes relevantes nas fontes hoje." e, se houver
 nem eventos que não estejam nas manchetes; se não houver, escreva "Sem eventos citados nas fontes de hoje."
 
 ## Conceito do dia
-Um conceito financeiro ligado a uma notícia do dia, explicado com um exemplo numérico simples.
+Um conceito financeiro ligado a uma notícia do dia, explicado com um exemplo numérico simples, em texto corrido
+(sem fórmulas LaTeX, sem colchetes). Se o exemplo tiver IR de renda fixa, use a tabela regressiva por dias corridos:
+até 180 dias 22,5%; 181 a 360 dias 20%; 361 a 720 dias 17,5%; acima de 720 dias 15% (1 ano = 365 dias = 17,5%).
+Compare sempre bruto com bruto ou líquido com líquido.
 
 Regras obrigatórias:
 - Cite as fontes SEMPRE no formato [Veículo](N12), usando o código da manchete entre parênteses (o site troca pelo link).
@@ -245,7 +248,18 @@ async function generate(date: string): Promise<Newsletter> {
     .replace(/\s*[(\[【]\s*(N\d+)\s*[)\]】]/g, (_m, code: string) => link(code))
     .replace(/\)\)\s*\(\[/g, "), [")
     .replace(/\)\)\s*([.,;])/g, "))$1")
-    .replace(/^#\s.*\n+/, "");
+    .replace(/^#\s.*\n+/, "")
+    // Fórmulas em LaTeX viram texto simples
+    .replace(/^\s*\\?[[\]]\s*$/gm, "")
+    .replace(/\\times/g, "×")
+    .replace(/\\frac\{([^}]*)\}\{([^}]*)\}/g, "$1 / $2")
+    .replace(/\\[ ,;]/g, " ")
+    // Junta fontes repetidas na mesma citação: ([A](x), [A](x), [B](y)) -> ([A](x), [B](y))
+    .replace(/\)\),\s*\(\[/g, "), [")
+    .replace(/\((\[[^\]]+\]\([^)]+\)(?:,\s*\[[^\]]+\]\([^)]+\))+)\)/g, (_m, group: string) => {
+      const parts = group.match(/\[[^\]]+\]\([^)]+\)/g) ?? [];
+      return `(${[...new Set(parts)].join(", ")})`;
+    });
 
   const title = new Intl.DateTimeFormat("pt-BR", { dateStyle: "full", timeZone: "America/Sao_Paulo" }).format(new Date(`${date}T12:00:00-03:00`));
   const markdown = `# Monixing Daily — ${title}\n\n${marketPanel(snap)}\n\n${body}`;
@@ -274,7 +288,7 @@ export function getDailyNewsletter(date = todayKeyBR()): Promise<Newsletter> {
   if (Date.now() - lastFailure < FAILURE_COOLDOWN_MS) {
     return Promise.reject(new Error("Geração da newsletter em espera após falha recente."));
   }
-  const p = unstable_cache(() => generate(date), ["monixing-newsletter-v4", date], {
+  const p = unstable_cache(() => generate(date), ["monixing-newsletter-v5", date], {
     revalidate: 60 * 60 * 24,
     tags: ["newsletter"],
   })()
