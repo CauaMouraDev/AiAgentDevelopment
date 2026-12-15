@@ -210,12 +210,18 @@ function sheetKind(name: string): Kind | null {
 }
 
 /** Converte linhas de uma planilha (primeira linha útil = cabeçalho) em posições. */
+/** Célula de cabeçalho reconhecida (Produto, Quantidade, Valor atualizado...). */
+export const isHeaderCell = (c: string) => HEADERS.some(([, re]) => re.test(strip(c)));
+
+/** Linha de cabeçalho: ao menos duas células reconhecidas (Produto, Quantidade, Valor...). */
+export const isHeaderRow = (r: unknown[]) => r.filter((c) => typeof c === "string" && HEADERS.some(([, re]) => re.test(strip(c)))).length >= 2;
+
 /** Abas do extrato da B3 que não são posição própria (empréstimo de ações, proventos, movimentações). */
 export const skipSheet = (name: string) => /emprestimo|provento|negociac|movimentac|reembolso|subscric|oferta/.test(strip(name));
 
 export function rowsToHoldings(rows: unknown[][], sheetName = ""): Holding[] {
   if (skipSheet(sheetName)) return [];
-  const hi = rows.findIndex((r) => r.filter((c) => typeof c === "string" && HEADERS.some(([, re]) => re.test(strip(c)))).length >= 2);
+  const hi = rows.findIndex(isHeaderRow);
   if (hi < 0) return [];
   const head = rows[hi].map((c) => (typeof c === "string" ? strip(c) : ""));
   const map: Partial<Record<Col, number>> = {};

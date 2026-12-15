@@ -140,7 +140,7 @@ export default function PrivacidadePage() {
         <li>as suas conversas com o FinAgent AI, para continuarem ao recarregar a página (<code>mx-finagent-v1</code>);</li>
         <li>o e-mail que você inscreveu na newsletter neste aparelho, só para mostrar o botão de cancelar a inscrição quando você voltar (<code>mx-newsletter</code>); ele é apagado ao cancelar;</li>
         <li>o progresso dos estudos (aulas concluídas e indicadores marcados como aprendidos), só para mostrar o seu avanço nos cursos (<code>mx-learn-v1</code>);</li>
-        <li>a carteira anexada, o perfil e as corretoras escolhidas em “Anexe sua carteira” (<code>mx-wallet-v1</code>, <code>mx-wallet-profile</code>, <code>mx-brokers-v1</code>). Só os códigos dos ativos (ex.: PETR4) são enviados ao servidor, para buscar cotações e indicadores.</li>
+        <li>a carteira anexada, o perfil e as corretoras escolhidas em “Anexe sua carteira” (<code>mx-wallet-v1</code>, <code>mx-wallet-profile</code>, <code>mx-brokers-v1</code>). Só os códigos dos ativos (ex.: PETR4) são enviados ao servidor, para buscar cotações e indicadores. Arquivos Excel, PDF e CSV são lidos só no seu navegador. Se você importar por link do Google Sheets, nosso servidor baixa a planilha do Google e a repassa ao seu navegador na hora, sem salvá-la nem registrar o conteúdo.</li>
       </ul>
       <p>
         No armazenamento da sessão (sessionStorage), que some ao fechar a aba, guardamos só se a animação de abertura do logo

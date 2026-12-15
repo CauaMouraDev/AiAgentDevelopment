@@ -47,6 +47,8 @@ export function WalletStudio({ cdi, ipca, cdiLive, tesouro, tesouroAsOf }: { cdi
   const [perfState, setPerfState] = useState<"idle" | "loading" | "error">("idle");
   const [perfTick, setPerfTick] = useState(0);
   const [drag, setDrag] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [gUrl, setGUrl] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
 
   // Carrega do navegador e, se houver conta com perfil salvo, usa o perfil do estudo
@@ -165,18 +167,40 @@ export function WalletStudio({ cdi, ipca, cdiLive, tesouro, tesouroAsOf }: { cdi
     setMsg({ ok: true, text: `${list.length} ${list.length > 1 ? "ativos lidos" : "ativo lido"} ${how}: ${kindSummary(list)}. ${parts}.${todo ? ` O extrato não traz ${todo}: complete em “Detalhes” na tabela abaixo.` : ""}` });
   };
 
+  const B3_SHEET = /^(acoes|renda fixa|tesouro direto|fundo de investimento)$/i;
+  const plain = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+  async function readSheets(f: Blob, origin: string) {
+    const { default: readXlsxFile } = await import("read-excel-file/browser");
+    const sheets = await readXlsxFile(f);
+    const b3 = sheets.some((s) => B3_SHEET.test(plain(s.sheet)));
+    addFile(sheets.flatMap((s) => rowsToHoldings(s.data as unknown[][], s.sheet)), b3 ? `do extrato da B3${origin}` : `da planilha${origin}`);
+  }
   async function readFile(f: File) {
     setMsg(null);
     try {
-      if (/\.(xlsx|xlsm)$/i.test(f.name)) {
-        const { default: readXlsxFile } = await import("read-excel-file/browser");
-        const sheets = await readXlsxFile(f);
-        const b3 = sheets.some((s) => /^(acoes|renda fixa|tesouro direto|fundo de investimento)$/i.test(s.sheet.normalize("NFD").replace(/[\u0300-\u036f]/g, "")));
-        addFile(sheets.flatMap((s) => rowsToHoldings(s.data as unknown[][], s.sheet)), b3 ? "do extrato da B3" : "da planilha");
+      if (/\.(xlsx|xlsm)$/i.test(f.name)) await readSheets(f, "");
+      else if (/\.pdf$/i.test(f.name)) {
+        setBusy(true);
+        const { readPdf } = await import("@/lib/pdf-tables");
+        const secs = await readPdf(f);
+        if (!secs.length) { setMsg({ ok: false, text: "Não encontrei tabelas nesse PDF. Se ele for uma imagem escaneada, baixe o extrato em Excel (.xlsx)." }); return; }
+        const b3 = secs.some((s) => B3_SHEET.test(plain(s.sheet)));
+        addFile(secs.flatMap((s) => rowsToHoldings(s.data, s.sheet)), b3 ? "do PDF da B3" : "do PDF");
       } else if (/\.(csv|txt|tsv)$/i.test(f.name)) {
         addFile(rowsToHoldings(parseCsv(await f.text())), "do arquivo");
-      } else setMsg({ ok: false, text: "Use um arquivo .xlsx (Excel) ou .csv." });
+      } else setMsg({ ok: false, text: "Use um arquivo .xlsx (Excel), .pdf ou .csv." });
     } catch { setMsg({ ok: false, text: "Não consegui ler esse arquivo. Tente exportar de novo ou use o modelo CSV." }); }
+    finally { setBusy(false); }
+  }
+  async function readGoogle() {
+    setMsg(null); setBusy(true);
+    try {
+      const r = await fetch(`/api/carteira/planilha?u=${encodeURIComponent(gUrl.trim())}`);
+      if (!r.ok) { const j = await r.json().catch(() => null); setMsg({ ok: false, text: j?.error ?? "Não consegui abrir a planilha." }); return; }
+      await readSheets(await r.blob(), " do Google Sheets");
+      setGUrl("");
+    } catch { setMsg({ ok: false, text: "Não consegui ler a planilha. Tente de novo ou baixe como .xlsx (Arquivo > Fazer download)." }); }
+    finally { setBusy(false); }
   }
   const onDrop = (e: DragEvent) => { e.preventDefault(); setDrag(false); const f = e.dataTransfer.files[0]; if (f) readFile(f); };
   const patch = (id: string, p: Partial<Holding>) => setHs((cur) => cur.map((h) => (h.id === id ? { ...h, ...p } : h)));
@@ -209,15 +233,23 @@ export function WalletStudio({ cdi, ipca, cdiLive, tesouro, tesouroAsOf }: { cdi
               <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden><path d="M12 16V4m0 0l-4 4m4-4l4 4M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
               <p><b>Arraste o arquivo aqui</b> ou</p>
               <button type="button" className="btn" onClick={() => fileRef.current?.click()}>Escolher arquivo</button>
-              <input ref={fileRef} type="file" accept=".xlsx,.xlsm,.csv,.tsv,.txt" className="sr-only" aria-label="Arquivo da carteira" onChange={(e) => { const f = e.target.files?.[0]; if (f) readFile(f); e.target.value = ""; }} />
-              <small className="dim">Aceita o extrato de posição da <b>Área do Investidor da B3</b> (.xlsx), planilhas da sua corretora e CSV. <button type="button" className="ws-link" onClick={template}>Baixar modelo CSV</button></small>
+              <input ref={fileRef} type="file" accept=".xlsx,.xlsm,.pdf,.csv,.tsv,.txt" className="sr-only" aria-label="Arquivo da carteira" onChange={(e) => { const f = e.target.files?.[0]; if (f) readFile(f); e.target.value = ""; }} />
+              <small className="dim">Aceita o extrato de posição da <b>Área do Investidor da B3</b> em Excel (.xlsx) ou PDF, planilhas da sua corretora e CSV.{busy && <span role="status"> Lendo o arquivo...</span>} <button type="button" className="ws-link" onClick={template}>Baixar modelo CSV</button></small>
             </div>
+            <form className="ws-gs" onSubmit={(e) => { e.preventDefault(); if (gUrl.trim()) readGoogle(); }}>
+              <label htmlFor="ws-gs-url">Ou cole o link de uma planilha do Google Sheets</label>
+              <div className="ws-row">
+                <input id="ws-gs-url" type="url" inputMode="url" value={gUrl} onChange={(e) => setGUrl(e.target.value)} placeholder="https://docs.google.com/spreadsheets/d/..." />
+                <button type="submit" className="btn" disabled={!gUrl.trim() || busy}>Importar planilha</button>
+              </div>
+              <small className="dim">A planilha precisa estar em “Compartilhar &gt; Qualquer pessoa com o link: leitor”. Ela passa pelo nosso servidor só para ser repassada ao seu navegador, sem ser salva; depois de importar, você pode voltar o compartilhamento para restrito. Funciona com o extrato da B3 aberto no Google Sheets e com planilhas no formato do modelo CSV.</small>
+            </form>
             <details className="ws-howto">
               <summary>Como baixar o extrato na B3</summary>
               <ol>
                 <li>Entre na Área do Investidor da B3 (investidor.b3.com.br) com sua conta gov.br ou login da B3.</li>
                 <li>No menu, abra <b>Extratos</b> e escolha <b>Posição</b> (os nomes podem mudar um pouco quando a B3 atualiza o site).</li>
-                <li>Escolha a data mais recente e clique em <b>Baixar</b>, no formato Excel (.xlsx).</li>
+                <li>Escolha a data mais recente e clique em <b>Baixar</b>, em Excel (.xlsx) ou PDF. O Excel é mais preciso; o PDF é lido pela posição do texto nas tabelas.</li>
                 <li>Arraste o arquivo para cá. Ele é lido só neste navegador: nome, CPF e valores não saem do seu aparelho.</li>
               </ol>
               <p className="dim">O extrato reúne ações, FIIs, ETFs, BDRs, Tesouro Direto e a renda fixa registrada na B3, de todas as corretoras. Não inclui poupança, cripto nem fundos que não são negociados em bolsa. Os empréstimos de ações são ignorados para não contar o mesmo papel duas vezes. Importar de novo atualiza as posições em vez de duplicar.</p>

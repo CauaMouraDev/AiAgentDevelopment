@@ -2255,3 +2255,8 @@ html[data-motion="off"] .ws *, html[data-motion="off"] .ws *::before { animation
 .ws-howto summary { cursor: pointer; font-size: .85rem; color: var(--accent); }
 .ws-howto ol { margin: 8px 0; padding-left: 20px; display: grid; gap: 4px; font-size: .85rem; }
 .ws-howto p { font-size: .8rem; margin: 0; }
+.ws-gs { display: grid; gap: 6px; margin-top: 12px; }
+.ws-gs label { font-size: .85rem; font-weight: 600; }
+.ws-gs .ws-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.ws-gs input { flex: 1 1 240px; min-width: 0; }
+.ws-gs small { font-size: .75rem; }
