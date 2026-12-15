@@ -21,7 +21,7 @@ function Range({ low, high, price }: { low: number | null; high: number | null; 
   if (low == null || high == null || high <= low) return <span className="dim">—</span>;
   const p = Math.min(100, Math.max(0, ((price - low) / (high - low)) * 100));
   return (
-    <span className="pf-range" title={`Mínima ${brl(low)} · máxima ${brl(high)} em 52 semanas`}>
+    <span className="pf-range" title={`Menor e maior fechamento em 52 semanas: ${brl(low)} e ${brl(high)}`}>
       <span className="pf-range-bar"><i style={{ left: `${p}%` }} /></span>
       <small>{brl(low)} – {brl(high)}</small>
     </span>

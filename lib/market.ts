@@ -726,7 +726,13 @@ export async function getIbovDaily(): Promise<Result<Candle[]>> {
 export async function getDailyCloses(ticker: string): Promise<{ closes: Array<{ t: number; c: number }>; fetchedAt: string } | null> {
   try {
     const { data, fetchedAt } = await yahooDaily(yahooSymbol(ticker), "1y", 15);
-    return { closes: data.map((k) => ({ t: k.t, c: k.c })), fetchedAt };
+    // Remove preços isolados errados (pico que se desfaz no pregão seguinte, comum em séries gratuitas)
+    const closes = data.map((k) => ({ t: k.t, c: k.c })).filter((k, i, a) => {
+      if (i === 0 || i === a.length - 1) return true;
+      const up = k.c / a[i - 1].c - 1, back = a[i + 1].c / k.c - 1;
+      return !(Math.abs(up) > 0.12 && Math.abs(back) > 0.1 && Math.sign(up) !== Math.sign(back));
+    });
+    return { closes, fetchedAt };
   } catch {
     return null;
   }

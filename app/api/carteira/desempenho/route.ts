@@ -66,8 +66,9 @@ export async function GET(req: Request) {
       day: q?.changePercent ?? null,
       m1: ret(closes, last, 30), m3: ret(closes, last, 91), m12: closes.length > 200 ? ret(closes, last, 365) : null,
       ytd: yBase ? (last / yBase.c - 1) * 100 : null,
-      w52High: q?.w52High ?? (closes.length ? Math.max(...closes.map((k) => k.c)) : null),
-      w52Low: q?.w52Low ?? (closes.length ? Math.min(...closes.map((k) => k.c)) : null),
+      // Faixa de 52 semanas pelos fechamentos (série já sem picos isolados), incluindo o preço atual
+      w52High: closes.length ? Math.max(last, ...closes.map((k) => k.c)) : q?.w52High ?? null,
+      w52Low: closes.length ? Math.min(last, ...closes.map((k) => k.c)) : q?.w52Low ?? null,
       vol,
       spark: closes.filter((_, j) => j % step === 0).map((k) => k.c).concat(q ? [q.price] : []),
     };
