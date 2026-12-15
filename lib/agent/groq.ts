@@ -82,7 +82,7 @@ async function post(body: Record<string, unknown>, signal?: AbortSignal) {
       await fail(res);
     } catch (err) {
       last = err as GroqError;
-      const retryable = last.status === 429 || last.status === 404 || last.status >= 500 ||
+      const retryable = last.status === 429 || last.status === 413 || last.status === 404 || last.status >= 500 ||
         (last.status === 400 && /decommission|not found|does not exist|not support/i.test(last.message));
       if (!retryable) throw last;
     }

@@ -13,7 +13,7 @@ export const maxDuration = 300;
 
 export const metadata: Metadata = {
   title: "Monixing Daily - newsletter diária",
-  description: "Juros, bolsa, FIIs, cripto e um conceito financeiro por dia.",
+  description: "Edição diária completa: números do mercado e todas as notícias de economia, juros, câmbio, bolsa, FIIs e cripto, com links para as fontes.",
 };
 
 export default async function NewsletterPage() {
@@ -35,7 +35,7 @@ export default async function NewsletterPage() {
           <span className="eyebrow">Newsletter diária</span>
           <h1>Monixing Daily</h1>
           <p className="lead" style={{ marginBottom: 24 }}>
-            Todo dia útil: juros, bolsa, FIIs, cripto e um conceito financeiro explicado. Gerada por inteligência artificial (FinAgent AI) com
+            Todo dia útil, uma edição completa: painel de números do mercado, economia e contas públicas, juros e renda fixa, câmbio e cenário internacional, bolsa e empresas, FIIs, cripto, o que acompanhar e um conceito financeiro. Gerada por inteligência artificial (FinAgent AI) com
             dados de fontes públicas e as maiores notícias do InfoMoney, da Bloomberg Línea e do Google News, sempre com link para a fonte.
           </p>
           <NewsletterForm />

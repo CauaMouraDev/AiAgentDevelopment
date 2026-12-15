@@ -1,11 +1,11 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { unstable_cache } from "next/cache";
-import { RADAR } from "@/content/radar";
 import { MODEL } from "@/lib/agent/run";
 import { groqComplete, hasGroq } from "@/lib/agent/groq";
-import { SYSTEM_PROMPT } from "@/lib/agent/system-prompt";
-import { getCryptoQuotes, getMacroIndicators, getQuotes } from "@/lib/market";
-import { getNews, pickHeadlines } from "@/lib/news";
+import { fmtPct } from "@/lib/format";
+import { getLiveSnapshot } from "@/lib/live-snapshot";
+import { fmtTape, type LiveSnapshot } from "@/lib/live-types";
+import { getNews, NEWS_TOPICS, type NewsItem } from "@/lib/news";
 
 export type Newsletter = {
   date: string; // aaaa-mm-dd (horário de Brasília)
@@ -19,43 +19,121 @@ export function todayKeyBR(d = new Date()) {
 }
 
 const NEWSLETTER_INSTRUCTIONS = `
-Você agora escreve a newsletter diária "Monixing Daily" para o site da Monixing ("Fix your pocket!").
+Você é o editor da "Monixing Daily", a newsletter diária da Monixing ("Fix your pocket!"), consultoria de educação financeira.
+Escreva em português do Brasil, tom jornalístico, claro e didático, para o investidor pessoa física.
 
-Formato (Markdown, entre 500 e 800 palavras):
-# Monixing Daily - <data por extenso>
-## Resumo do dia (3 a 5 bullets)
-## As maiores notícias (as 5 a 7 manchetes mais importantes do bloco MANCHETES, cada uma com 1 ou 2 frases
-   explicando por que importa para o investidor e o link no formato [Veículo](url))
-## Juros e inflação (Selic, CDI, IPCA e o que isso significa para a renda fixa)
-## Bolsa e FIIs (movimentos dos ativos do radar - variação de preço não é recomendação)
+Você recebe:
+- <manchetes>: todas as notícias de mercado das últimas horas, cada uma com um código [N1], [N2]... , veículo, tema, horário, título e resumo.
+- <dados>: números de mercado já conferidos (Banco Central, Tesouro Direto, Yahoo Finance, CoinGecko).
+
+Escreva SOMENTE o corpo abaixo, em Markdown, entre 1.300 e 1.900 palavras (o título e o painel de números são inseridos pelo site):
+
+## Resumo do dia
+5 a 7 bullets com os fatos que mais movem o mercado hoje, cada um com o link da fonte.
+
+## Brasil: economia e contas públicas
+## Juros, inflação e renda fixa
+## Câmbio e cenário internacional
+## Bolsa e empresas
+## Fundos imobiliários
 ## Cripto
-## Conceito do dia (um indicador financeiro explicado de forma simples, com exemplo numérico)
+Em cada uma dessas seções: cubra TODAS as manchetes do tema correspondente (agrupe as que tratam do mesmo assunto),
+com 2 a 4 frases por assunto explicando o fato e por que importa para quem investe. Use os números de <dados> quando
+ajudarem (ex.: Selic, CDI, dólar, Ibovespa, variação de ativos do radar, taxas do Tesouro). Se um tema não tiver
+manchetes, escreva só: "Sem manchetes relevantes nas fontes hoje." e, se houver, comente os números de <dados>.
 
-Regras adicionais:
-- Use APENAS os números do bloco DADOS DE MERCADO e os fatos do bloco MANCHETES (título e resumo); cite a fonte e a data.
-- Não acrescente às notícias fatos, números ou citações que não estejam no título ou no resumo. Se faltar contexto,
-  diga apenas o que a manchete informa.
-- Priorize manchetes sobre juros, inflação, bolsa, câmbio, fiscal e grandes empresas; ignore assuntos sem relação com investimentos.
-- Se um dado estiver indisponível, escreva "dado indisponível" - nunca estime.
-- Não faça recomendação de compra ou venda nem projeções de preço.
-- Termine com: "_Conteúdo educacional. Não constitui recomendação de investimento._"
-- Responda apenas com a newsletter, sem comentários antes ou depois.
+## O que acompanhar
+3 a 5 bullets com próximos passos citados nas próprias manchetes (votações, decisões, divulgações). Não invente datas
+nem eventos que não estejam nas manchetes; se não houver, escreva "Sem eventos citados nas fontes de hoje."
+
+## Conceito do dia
+Um conceito financeiro ligado a uma notícia do dia, explicado com um exemplo numérico simples.
+
+Regras obrigatórias:
+- Cite as fontes SEMPRE no formato [Veículo](N12), usando o código da manchete entre parênteses (o site troca pelo link).
+  Nunca escreva URLs.
+- Use apenas fatos do título e do resumo das manchetes e números de <dados>. Não acrescente números, citações, nomes
+  ou previsões que não estejam lá. Se faltar contexto, diga só o que a manchete informa.
+- Não faça recomendação de compra ou venda nem projeção de preço. Variação de preço não é recomendação.
+- Não repita o título da newsletter nem crie tabela com os números do painel (ele já é inserido pelo site).
+- Termine com a linha: "_Conteúdo educacional gerado por IA a partir de fontes públicas. Não constitui recomendação de investimento._"
 `.trim();
 
-async function generateGroq(userPrompt: string) {
+const TOPIC_SECTION: Record<string, string> = {
+  Economia: "Brasil: economia e contas públicas",
+  "Juros e inflação": "Juros, inflação e renda fixa",
+  "Câmbio e internacional": "Câmbio e cenário internacional",
+  "Bolsa e empresas": "Bolsa e empresas",
+  "Fundos imobiliários": "Fundos imobiliários",
+  Cripto: "Cripto",
+};
+
+/** Notícias das últimas 30h, até 9 por tema, na ordem de relevância de cada fonte. */
+function selectHeadlines(items: NewsItem[]): NewsItem[] {
+  const cutoff = Date.now() - 30 * 3600 * 1000;
+  const fresh = items.filter((n) => n.relevant && new Date(n.publishedAt).getTime() >= cutoff);
+  const out: NewsItem[] = [];
+  for (const topic of NEWS_TOPICS) {
+    out.push(
+      ...fresh
+        .filter((n) => n.topic === topic)
+        .sort((a, b) => a.rank - b.rank || b.publishedAt.localeCompare(a.publishedAt))
+        .slice(0, 9),
+    );
+  }
+  return out.slice(0, 54);
+}
+
+const hhmm = (iso: string) =>
+  new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
+
+const signed = (v: number | null) => (v === null ? "" : ` (${v > 0 ? "+" : ""}${fmtPct(v)})`);
+
+/** Painel de números montado pelo próprio site (sem passar pelo modelo), com fonte e horário. */
+function marketPanel(snap: LiveSnapshot): string {
+  const get = (k: string) => snap.tape.find((t) => t.k === k);
+  const row = (label: string, k: string, src: string) => {
+    const it = get(k);
+    return it ? `| ${label} | ${fmtTape(it)}${it.chg !== null ? signed(it.chg) : ""} | ${src} |` : null;
+  };
+  const rows = [
+    row("Selic meta", "SELIC", "Banco Central"),
+    row("CDI", "CDI", "Banco Central"),
+    row("IPCA 12 meses", "IPCA", "Banco Central (IBGE)"),
+    row("Dólar à vista", "USDBRL", "Yahoo Finance"),
+    row("Euro", "EURBRL", "Yahoo Finance"),
+    row("Ibovespa", "IBOV", "Yahoo Finance (atraso de 15 min)"),
+    ...snap.term.tesouro.map((t) => `| ${t.name} | ${t.label} | Tesouro Direto${t.live ? "" : " (último fechamento)"} |`),
+    ...snap.term.cripto.slice(0, 3).map((c) => {
+      const it = get(c.sym);
+      return it ? `| ${c.name} | ${fmtTape(it)}${signed(c.chg)} em 24h | CoinGecko |` : null;
+    }),
+  ].filter(Boolean);
+  if (!rows.length) return "";
+  return `## Painel do mercado\n\n| Indicador | Valor | Fonte |\n|---|---|---|\n${rows.join("\n")}\n\n_Valores de ${hhmm(snap.ts)} (horário de Brasília)._`;
+}
+
+/** Dados compactos para o modelo: só o que ele pode citar. */
+function dataBlock(snap: LiveSnapshot) {
+  const lines = snap.tape.map((t) => `${t.label}: ${fmtTape(t)}${t.chg !== null ? ` | variação ${t.chg > 0 ? "+" : ""}${fmtPct(t.chg)}` : ""}`);
+  const tesouro = snap.term.tesouro.map((t) => `${t.name}: ${t.label}`);
+  return [...lines, ...tesouro].join("\n");
+}
+
+async function generateGroq(prompt: string) {
   const out = await groqComplete({
     messages: [
-      { role: "system", content: `${SYSTEM_PROMPT}\n\n${NEWSLETTER_INSTRUCTIONS}` },
-      { role: "user", content: userPrompt },
+      { role: "system", content: NEWSLETTER_INSTRUCTIONS },
+      { role: "user", content: prompt },
     ],
-    max_tokens: 6000,
+    max_tokens: 6500,
     temperature: 0.3,
   });
   if (out.finishReason === "length") throw new Error("Newsletter cortada pelo limite de tamanho.");
   return out.text.trim();
 }
 
-async function generateAnthropic(userPrompt: string) {
+async function generateAnthropic(prompt: string) {
   const message = await new Anthropic().beta.messages
     .stream({
       model: MODEL,
@@ -63,11 +141,8 @@ async function generateAnthropic(userPrompt: string) {
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
       output_config: { effort: "medium" },
-      system: [
-        { type: "text", text: SYSTEM_PROMPT },
-        { type: "text", text: NEWSLETTER_INSTRUCTIONS },
-      ],
-      messages: [{ role: "user", content: userPrompt }],
+      system: [{ type: "text", text: NEWSLETTER_INSTRUCTIONS }],
+      messages: [{ role: "user", content: prompt }],
     })
     .finalMessage();
   if (message.stop_reason === "refusal") throw new Error("Geração da newsletter recusada pelo modelo.");
@@ -80,38 +155,51 @@ async function generateAnthropic(userPrompt: string) {
 }
 
 async function generate(date: string): Promise<Newsletter> {
-  const [news, macro, stocks, fiis, crypto] = await Promise.all([
-    getNews().catch(() => null),
-    getMacroIndicators(),
-    getQuotes(RADAR.acoes.map((a) => a.ticker)),
-    getQuotes(RADAR.fiis.map((a) => a.ticker)),
-    getCryptoQuotes(RADAR.cripto.map((c) => c.id)),
-  ]);
-  const marketData = JSON.stringify({ macro, acoes: stocks, fiis, cripto: crypto }, null, 1);
-  const headlines = news ? pickHeadlines(news.items, 20) : [];
+  const [news, snap] = await Promise.all([getNews().catch(() => null), getLiveSnapshot()]);
+  const headlines = news ? selectHeadlines(news.items) : [];
+  const codes = new Map(headlines.map((n, i) => [`N${i + 1}`, n]));
+
   const headlinesBlock = headlines.length
     ? headlines
-        .map((n, i) => `${i + 1}. [${n.publisher}] ${n.title}${n.summary ? ` — ${n.summary}` : ""} (${n.publishedAt}) ${n.link}`)
+        .map((n, i) => `[N${i + 1}] ${n.publisher} | ${TOPIC_SECTION[n.topic] ?? n.topic} | ${hhmm(n.publishedAt)} | ${n.title}${n.summary ? ` — ${n.summary.slice(0, 170)}` : ""}`)
         .join("\n")
-    : "Manchetes indisponíveis hoje: escreva 'notícias indisponíveis' na seção de notícias.";
+    : "Manchetes indisponíveis hoje: nas seções de notícias escreva 'Notícias indisponíveis nas fontes hoje.'";
 
-  const userPrompt =
-    `Escreva a newsletter de ${date}.\n\n` +
-    `<manchetes fontes="InfoMoney, Bloomberg Línea e Google News">\n${headlinesBlock}\n</manchetes>\n\n` +
-    `<dados_de_mercado>\n${marketData}\n</dados_de_mercado>`;
+  const prompt =
+    `Escreva a edição de ${date}.\n\n<manchetes>\n${headlinesBlock}\n</manchetes>\n\n<dados horario="${hhmm(snap.ts)}">\n${dataBlock(snap)}\n</dados>`;
 
-  const markdown = hasGroq() ? await generateGroq(userPrompt) : await generateAnthropic(userPrompt);
-  if (!markdown) throw new Error("Newsletter vazia.");
+  let body = hasGroq() ? await generateGroq(prompt) : await generateAnthropic(prompt);
+  if (!body) throw new Error("Newsletter vazia.");
 
-  // Fontes: as manchetes que a newsletter efetivamente linkou
-  const sources = new Map<string, string>();
-  for (const n of headlines) if (markdown.includes(n.link)) sources.set(n.link, `${n.publisher}: ${n.title}`);
+  // Troca os códigos [Veículo](N12) pelos links reais e remove links que não vieram das manchetes.
+  const cited = new Map<string, string>();
+  body = body
+    .replace(/\[([^\]]+)\]\(\s*\[?(N\d+)\]?\s*\)/g, (_m, label: string, code: string) => {
+      const n = codes.get(code);
+      if (!n) return label;
+      cited.set(n.link, `${n.publisher}: ${n.title}`);
+      // O nome do veículo vem sempre da própria manchete, não do texto do modelo.
+      return `[${n.publisher}](${n.link})`;
+    })
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, (m, label: string, url: string) =>
+      headlines.some((n) => n.link === url) ? m : label,
+    )
+    .replace(/\s*\[(N\d+)\]/g, (_m, code: string) => {
+      const n = codes.get(code);
+      if (!n) return "";
+      cited.set(n.link, `${n.publisher}: ${n.title}`);
+      return ` ([${n.publisher}](${n.link}))`;
+    })
+    .replace(/^#\s.*\n+/, "");
+
+  const title = new Intl.DateTimeFormat("pt-BR", { dateStyle: "full", timeZone: "America/Sao_Paulo" }).format(new Date(`${date}T12:00:00-03:00`));
+  const markdown = `# Monixing Daily — ${title}\n\n${marketPanel(snap)}\n\n${body}`;
 
   return {
     date,
     markdown,
     generatedAt: new Date().toISOString(),
-    sources: [...sources].slice(0, 12).map(([url, title]) => ({ url, title })),
+    sources: [...cited].slice(0, 60).map(([url, title]) => ({ url, title })),
   };
 }
 
@@ -131,7 +219,7 @@ export function getDailyNewsletter(date = todayKeyBR()): Promise<Newsletter> {
   if (Date.now() - lastFailure < FAILURE_COOLDOWN_MS) {
     return Promise.reject(new Error("Geração da newsletter em espera após falha recente."));
   }
-  const p = unstable_cache(() => generate(date), ["monixing-newsletter", date], {
+  const p = unstable_cache(() => generate(date), ["monixing-newsletter-v2", date], {
     revalidate: 60 * 60 * 24,
     tags: ["newsletter"],
   })()

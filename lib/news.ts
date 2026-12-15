@@ -20,6 +20,11 @@ const FEEDS: Feed[] = [
   // Editoria "Negócios" do Google News Brasil
   { url: GN("topics/CAAqJggKIiBDQkFTRWdvSUwyMHZNRGx6TVdZU0FuQjBHZ0pDVWlnQVAB"), source: "Google News" },
   { url: GN("search?q=" + encodeURIComponent('(Ibovespa OR Selic OR Copom OR IPCA OR dólar OR "Tesouro Direto") when:1d')), source: "Google News" },
+  // Cobertura ampliada para a newsletter: fiscal, cenário global, empresas, FIIs e cripto
+  { url: GN("search?q=" + encodeURIComponent('(arcabouço fiscal OR "Banco Central" OR Haddad OR PIB OR "contas públicas" OR arrecadação) when:1d')), source: "Google News" },
+  { url: GN("search?q=" + encodeURIComponent('(Fed OR "Wall Street" OR "S&P 500" OR petróleo OR China OR Treasuries) mercado when:1d')), source: "Google News" },
+  { url: GN("search?q=" + encodeURIComponent('(balanço OR lucro OR dividendos OR IPO OR "fato relevante") ações B3 when:1d')), source: "Google News" },
+  { url: GN("search?q=" + encodeURIComponent('("fundos imobiliários" OR FIIs OR IFIX OR bitcoin OR criptomoedas) when:1d')), source: "Google News" },
 ];
 
 const TOPIC_RULES: Array<[NewsTopic, RegExp]> = [
