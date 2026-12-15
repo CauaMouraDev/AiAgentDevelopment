@@ -2250,3 +2250,4 @@ html[data-motion="off"] .ws *, html[data-motion="off"] .ws *::before { animation
 .gx-ratio dd { margin: 0; font-family: var(--font-mono); font-size: .9rem; display: flex; align-items: center; gap: 6px; justify-content: flex-end; white-space: nowrap; }
 .gx-ratio small { grid-column: 1 / -1; font-size: .72rem; color: var(--text-dim); }
 .gx-ratio code { font-family: var(--font-mono); font-size: .7rem; }
+@media (max-width: 900px) { .as-row .as { width: calc(100vw - 40px); position: sticky; left: 0; box-sizing: border-box; } }
