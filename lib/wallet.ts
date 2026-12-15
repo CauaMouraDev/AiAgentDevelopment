@@ -179,7 +179,7 @@ const TICKER = /\b([A-Z]{4}(?:3|4|5|6|7|8|11|11B|3[2-5]|39))\b/;
 
 // ───────────────────────── Planilhas e CSV ─────────────────────────
 
-type Col = "ticker" | "product" | "qty" | "value" | "price" | "maturity" | "indexer" | "rate" | "issuer" | "broker" | "kind";
+type Col = "ticker" | "product" | "qty" | "value" | "price" | "maturity" | "indexer" | "rate" | "issuer" | "broker" | "kind" | "buyDate" | "invested";
 const HEADERS: Array<[Col, RegExp]> = [
   ["ticker", /^(codigo de negociacao|ticker|papel|ativo|codigo|simbolo)$/],
   ["product", /^(produto|nome|descricao|titulo|investimento)$/],
@@ -192,9 +192,12 @@ const HEADERS: Array<[Col, RegExp]> = [
   ["issuer", /^(emissor|instituicao emissora|banco emissor)$/],
   ["broker", /^(instituicao|corretora|custodiante|banco)$/],
   ["kind", /^(tipo|classe|categoria|tipo de ativo|tipo de investimento)$/],
+  ["buyDate", /^(data de emissao|data de aplicacao|data da aplicacao|data de compra|data da compra)$/],
+  ["invested", /^(valor aplicado|valor investido|valor da aplicacao)$/],
 ];
 /** Prioridade quando duas colunas casam com o mesmo campo (ex.: várias de "valor") */
-const VALUE_ORDER = ["valor atualizado curva", "valor liquido", "valor atualizado", "valor bruto", "saldo bruto", "saldo", "valor atual", "valor", "total", "posicao", "valor de mercado"];
+// Bruto antes de líquido: o site calcula o IR por conta própria e não pode descontá-lo duas vezes
+const VALUE_ORDER = ["valor atualizado curva", "valor atualizado", "valor bruto", "valor liquido", "saldo bruto", "saldo", "valor atual", "valor", "total", "posicao", "valor de mercado"];
 
 function sheetKind(name: string): Kind | null {
   const t = strip(name);
@@ -207,7 +210,11 @@ function sheetKind(name: string): Kind | null {
 }
 
 /** Converte linhas de uma planilha (primeira linha útil = cabeçalho) em posições. */
+/** Abas do extrato da B3 que não são posição própria (empréstimo de ações, proventos, movimentações). */
+export const skipSheet = (name: string) => /emprestimo|provento|negociac|movimentac|reembolso|subscric|oferta/.test(strip(name));
+
 export function rowsToHoldings(rows: unknown[][], sheetName = ""): Holding[] {
+  if (skipSheet(sheetName)) return [];
   const hi = rows.findIndex((r) => r.filter((c) => typeof c === "string" && HEADERS.some(([, re]) => re.test(strip(c)))).length >= 2);
   if (hi < 0) return [];
   const head = rows[hi].map((c) => (typeof c === "string" ? strip(c) : ""));
@@ -246,6 +253,8 @@ export function rowsToHoldings(rows: unknown[][], sheetName = ""): Holding[] {
       id: uid(), kind, name, qty: isRV(kind) ? qty : null, value: value != null && value > 0 ? value : isRV(kind) ? null : value,
       issuer: issuer || null, indexer, rate: rate != null && rate > 0 ? rate : null,
       maturity: toIsoDate(get("maturity")), broker: txt("broker") || null,
+      buyDate: isRF(kind) ? toIsoDate(get("buyDate")) : null,
+      invested: (() => { const v = brNum(get("invested")); return v != null && v > 0 ? v : null; })(),
     });
   }
   return out.filter((h) => (isRV(h.kind) ? (h.qty ?? 0) > 0 || (h.value ?? 0) > 0 : (h.value ?? 0) > 0));
@@ -630,4 +639,36 @@ export function missingInfo(h: Holding): string[] {
     if (!h.invested || !h.buyDate) m.push("valor aplicado e data");
   } else if (!h.value && !h.invested) m.push("valor");
   return m;
+}
+
+// ───────────────────────── Importação sem duplicar ─────────────────────────
+
+/** Mesma posição = mesmo tipo, nome, instituição e vencimento. */
+export const holdingKey = (h: Holding) => [h.kind, strip(h.name), strip(h.broker ?? ""), h.maturity ?? ""].join("|");
+
+/**
+ * Junta posições importadas com as que já existem: atualiza quantidade e valor das repetidas
+ * (mantendo o que a pessoa completou à mão, como taxa e preço médio) e acrescenta as novas.
+ */
+export function mergeHoldings(cur: Holding[], incoming: Holding[]) {
+  const out = [...cur];
+  let added = 0, updated = 0;
+  for (const h of incoming) {
+    const i = out.findIndex((x) => holdingKey(x) === holdingKey(h));
+    if (i < 0) { out.push(h); added++; continue; }
+    const old = out[i];
+    const pick = <K extends keyof Holding>(k: K) => (h[k] != null && h[k] !== "" ? h[k] : old[k]);
+    out[i] = { ...old, qty: pick("qty"), value: pick("value"), indexer: pick("indexer"), rate: pick("rate"), issuer: pick("issuer"),
+      buyDate: pick("buyDate"), invested: pick("invested"), avgPrice: old.avgPrice ?? h.avgPrice };
+    updated++;
+  }
+  return { list: out, added, updated };
+}
+
+/** Resumo por tipo para a mensagem de importação: "2 ações, 1 FII, 2 Tesouro Direto". */
+export function kindSummary(list: Holding[]) {
+  const n = new Map<Kind, number>();
+  list.forEach((h) => n.set(h.kind, (n.get(h.kind) ?? 0) + 1));
+  const short: Partial<Record<Kind, [string, string]>> = { acao: ["ação", "ações"], fii: ["FII", "FIIs"], etf: ["ETF", "ETFs"], bdr: ["BDR", "BDRs"], tesouro: ["Tesouro Direto", "Tesouro Direto"] };
+  return [...n].map(([k, c]) => `${c} ${short[k] ? short[k]![c > 1 ? 1 : 0] : kindLabel(k)}`).join(", ");
 }

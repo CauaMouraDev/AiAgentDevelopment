@@ -6,7 +6,7 @@ import { buildPortfolio, CLASSES, modelWeights, PROFILES, type ClassKey, type Pr
 import { loadProfile } from "@/lib/investorProfile";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import {
-  CSV_TEMPLATE, INDEXERS, KINDS, classOf, cryptoIdOf, fitReport, fitZone, isRF, isRV, kindLabel, missingInfo, parseCsv, rfEstimate, parseSentence, rowsToHoldings, uid,
+  CSV_TEMPLATE, INDEXERS, KINDS, classOf, cryptoIdOf, fitReport, fitZone, isRF, isRV, kindLabel, missingInfo, mergeHoldings, kindSummary, parseCsv, rfEstimate, parseSentence, rowsToHoldings, uid,
   type Holding, type Indexer, type Kind, type Quality, type TesouroLite, type Valued,
 } from "@/lib/wallet";
 import { AllocationRing } from "./AllocationRing";
@@ -153,15 +153,28 @@ export function WalletStudio({ cdi, ipca, cdiLive, tesouro, tesouroAsOf }: { cdi
     setMsg({ ok: true, text: `${list.length} ${list.length > 1 ? "ativos adicionados" : "ativo adicionado"} ${how}.` });
   };
 
+  /** Arquivos (B3, corretoras): reimportar atualiza as posições em vez de duplicar. */
+  const addFile = (list: Holding[], how: string) => {
+    if (!list.length) { setMsg({ ok: false, text: `Não encontrei ativos ${how}. Confira o formato ou use o modelo.` }); return; }
+    const { list: next, added, updated } = mergeHoldings(hs, list);
+    setHs(next);
+    const rf = list.filter((h) => isRF(h.kind) && h.kind !== "tesouro" && h.rate == null).length;
+    const rv = list.filter((h) => isRV(h.kind)).length;
+    const parts = [added && `${added} ${added > 1 ? "novos" : "novo"}`, updated && `${updated} ${updated > 1 ? "atualizados" : "atualizado"} (já estavam na carteira)`].filter(Boolean).join(" e ");
+    const todo = [rf && `a taxa contratada de ${rf} ${rf > 1 ? "títulos" : "título"} de renda fixa`, rv && "o preço médio das ações e fundos, se quiser ver o lucro"].filter(Boolean).join(" e ");
+    setMsg({ ok: true, text: `${list.length} ${list.length > 1 ? "ativos lidos" : "ativo lido"} ${how}: ${kindSummary(list)}. ${parts}.${todo ? ` O extrato não traz ${todo}: complete em “Detalhes” na tabela abaixo.` : ""}` });
+  };
+
   async function readFile(f: File) {
     setMsg(null);
     try {
       if (/\.(xlsx|xlsm)$/i.test(f.name)) {
         const { default: readXlsxFile } = await import("read-excel-file/browser");
         const sheets = await readXlsxFile(f);
-        add(sheets.flatMap((s) => rowsToHoldings(s.data as unknown[][], s.sheet)), "da planilha");
+        const b3 = sheets.some((s) => /^(acoes|renda fixa|tesouro direto|fundo de investimento)$/i.test(s.sheet.normalize("NFD").replace(/[\u0300-\u036f]/g, "")));
+        addFile(sheets.flatMap((s) => rowsToHoldings(s.data as unknown[][], s.sheet)), b3 ? "do extrato da B3" : "da planilha");
       } else if (/\.(csv|txt|tsv)$/i.test(f.name)) {
-        add(rowsToHoldings(parseCsv(await f.text())), "do arquivo");
+        addFile(rowsToHoldings(parseCsv(await f.text())), "do arquivo");
       } else setMsg({ ok: false, text: "Use um arquivo .xlsx (Excel) ou .csv." });
     } catch { setMsg({ ok: false, text: "Não consegui ler esse arquivo. Tente exportar de novo ou use o modelo CSV." }); }
   }
@@ -199,6 +212,16 @@ export function WalletStudio({ cdi, ipca, cdiLive, tesouro, tesouroAsOf }: { cdi
               <input ref={fileRef} type="file" accept=".xlsx,.xlsm,.csv,.tsv,.txt" className="sr-only" aria-label="Arquivo da carteira" onChange={(e) => { const f = e.target.files?.[0]; if (f) readFile(f); e.target.value = ""; }} />
               <small className="dim">Aceita o extrato de posição da <b>Área do Investidor da B3</b> (.xlsx), planilhas da sua corretora e CSV. <button type="button" className="ws-link" onClick={template}>Baixar modelo CSV</button></small>
             </div>
+            <details className="ws-howto">
+              <summary>Como baixar o extrato na B3</summary>
+              <ol>
+                <li>Entre na Área do Investidor da B3 (investidor.b3.com.br) com sua conta gov.br ou login da B3.</li>
+                <li>No menu, abra <b>Extratos</b> e escolha <b>Posição</b> (os nomes podem mudar um pouco quando a B3 atualiza o site).</li>
+                <li>Escolha a data mais recente e clique em <b>Baixar</b>, no formato Excel (.xlsx).</li>
+                <li>Arraste o arquivo para cá. Ele é lido só neste navegador: nome, CPF e valores não saem do seu aparelho.</li>
+              </ol>
+              <p className="dim">O extrato reúne ações, FIIs, ETFs, BDRs, Tesouro Direto e a renda fixa registrada na B3, de todas as corretoras. Não inclui poupança, cripto nem fundos que não são negociados em bolsa. Os empréstimos de ações são ignorados para não contar o mesmo papel duas vezes. Importar de novo atualiza as posições em vez de duplicar.</p>
+            </details>
           </div>
         )}
         {tab === "text" && (
