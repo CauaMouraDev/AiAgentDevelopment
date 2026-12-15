@@ -51,7 +51,10 @@ Um conceito financeiro ligado a uma notícia do dia, explicado com um exemplo nu
 
 Regras obrigatórias:
 - Cite as fontes SEMPRE no formato [Veículo](N12), usando o código da manchete entre parênteses (o site troca pelo link).
-  Nunca escreva URLs.
+  Toda frase com fato de notícia termina com a citação. Nunca escreva URLs.
+- O site confere o texto: frases com números, tickers ou siglas de ativos que não estejam nas manchetes ou nos dados são
+  apagadas automaticamente. Não arredonde, não converta moedas e não calcule números novos (exceto no Conceito do dia).
+- Não fale de ativos, empresas ou fundos que não apareçam nas manchetes ou nos dados.
 - Use apenas fatos do título e do resumo das manchetes e números de <dados>. Não acrescente números, citações, nomes
   ou previsões que não estejam lá. Se faltar contexto, diga só o que a manchete informa.
 - Não faça recomendação de compra ou venda nem projeção de preço. Variação de preço não é recomendação.
@@ -127,7 +130,7 @@ async function generateGroq(prompt: string) {
       { role: "user", content: prompt },
     ],
     max_tokens: 6500,
-    temperature: 0.3,
+    temperature: 0.1,
   });
   if (out.finishReason === "length") throw new Error("Newsletter cortada pelo limite de tamanho.");
   return out.text.trim();
@@ -154,6 +157,56 @@ async function generateAnthropic(prompt: string) {
     .trim();
 }
 
+const NUM = /\d+(?:[.,]\d+)*/g;
+const TICKER = /\b[A-Z]{4}\d{1,2}\b|\(([A-Z][A-Z0-9]{2,5})\)/g;
+const normNum = (n: string) => n.replace(/\.(?=\d{3}\b)/g, "").replace(",", ".").replace(/\.0+$/, "");
+
+/**
+ * Checagem automática: remove frases com números ou códigos de ativos que não aparecem nas manchetes
+ * nem nos dados enviados ao modelo. "Conceito do dia" fica de fora (o exemplo numérico é didático).
+ */
+function factCheck(body: string, allowedText: string): { text: string; removed: number } {
+  const allowedNums = new Set((allowedText.match(NUM) ?? []).map(normNum));
+  const okNum = (n: string) => {
+    const v = normNum(n);
+    if (allowedNums.has(v)) return true;
+    const i = Number(v);
+    return Number.isInteger(i) && (i <= 10 || (i >= 2020 && i <= 2030));
+  };
+  const okTicker = (t: string) => allowedText.includes(t);
+  const sentenceOk = (sentence: string) => {
+    const plain = sentence.replace(/\(\s*\[?N\d+\]?\s*\)|\[N\d+\]/g, "");
+    for (const n of plain.match(NUM) ?? []) if (!okNum(n)) return false;
+    for (const m of plain.matchAll(TICKER)) if (!okTicker(m[1] ?? m[0])) return false;
+    return true;
+  };
+
+  let removed = 0;
+  let inConcept = false;
+  const out: string[] = [];
+  for (const line of body.split("\n")) {
+    if (/^#{1,3}\s/.test(line)) {
+      inConcept = /conceito do dia/i.test(line);
+      out.push(line);
+      continue;
+    }
+    if (inConcept || !line.trim() || line.startsWith("|") || line.startsWith("_")) {
+      out.push(line);
+      continue;
+    }
+    const bullet = line.match(/^(\s*(?:[-*]|\d+\.)\s+)/)?.[1] ?? "";
+    const content = line.slice(bullet.length);
+    const sentences = content.split(/(?<=[.!?])\s+(?=[A-ZÁÉÍÓÚÂÊÔÃÕÇ"“(])/);
+    const kept = sentences.filter((x) => {
+      const ok = sentenceOk(x);
+      if (!ok) removed++;
+      return ok;
+    });
+    if (kept.length) out.push(bullet + kept.join(" "));
+  }
+  return { text: out.join("\n").replace(/\n{3,}/g, "\n\n"), removed };
+}
+
 async function generate(date: string): Promise<Newsletter> {
   const [news, snap] = await Promise.all([getNews().catch(() => null), getLiveSnapshot()]);
   const headlines = news ? selectHeadlines(news.items) : [];
@@ -170,6 +223,10 @@ async function generate(date: string): Promise<Newsletter> {
 
   let body = hasGroq() ? await generateGroq(prompt) : await generateAnthropic(prompt);
   if (!body) throw new Error("Newsletter vazia.");
+
+  const checked = factCheck(body, `${prompt}\n${marketPanel(snap)}`);
+  if (checked.removed) console.info(`Newsletter ${date}: ${checked.removed} frase(s) removida(s) pela checagem de números.`);
+  body = checked.text;
 
   // Troca os códigos [Veículo](N12) pelos links reais e remove links que não vieram das manchetes.
   const cited = new Map<string, string>();
@@ -219,7 +276,7 @@ export function getDailyNewsletter(date = todayKeyBR()): Promise<Newsletter> {
   if (Date.now() - lastFailure < FAILURE_COOLDOWN_MS) {
     return Promise.reject(new Error("Geração da newsletter em espera após falha recente."));
   }
-  const p = unstable_cache(() => generate(date), ["monixing-newsletter-v2", date], {
+  const p = unstable_cache(() => generate(date), ["monixing-newsletter-v3", date], {
     revalidate: 60 * 60 * 24,
     tags: ["newsletter"],
   })()
