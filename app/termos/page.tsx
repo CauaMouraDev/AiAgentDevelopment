@@ -43,8 +43,8 @@ export default function TermosPage() {
       <h2>3. Dados de mercado e notícias</h2>
       <ul>
         <li>
-          Cotações e indicadores vêm de fontes públicas e de terceiros (Banco Central do Brasil, Tesouro Direto, Tesouro Transparente, Yahoo Finance, Fundamentus,
-          brapi.dev, CoinGecko) e podem ter atraso, falhas ou indisponibilidade. Quando um dado falta, o site avisa em vez de estimar.
+          Cotações e indicadores vêm de fontes públicas e de terceiros (Banco Central do Brasil, Tesouro Direto, Tesouro Transparente, B3, Yahoo Finance, Fundamentus,
+          brapi.dev, CoinGecko, CNN Business e Alternative.me) e podem ter atraso, falhas ou indisponibilidade. Quando um dado falta, o site avisa em vez de estimar.
         </li>
         <li>
           As notícias pertencem aos respectivos veículos. Exibimos apenas título, um trecho curto e o link para a matéria

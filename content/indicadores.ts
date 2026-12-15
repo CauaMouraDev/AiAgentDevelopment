@@ -345,7 +345,7 @@ export const INDICATOR_GROUPS: IndicatorGroup[] = [
         name: "Debêntures, CRI e CRA",
         what: "Títulos de dívida de empresas (debêntures) ou ligados aos setores imobiliário (CRI) e do agronegócio (CRA). Pagam mais que títulos públicos em troca de risco de crédito.",
         read: "Debêntures incentivadas (infraestrutura), CRI e CRA são isentos de IR para pessoa física. Leia o emissor, as garantias e o rating.",
-        caveat: "Não têm FGC e podem ter pouca liquidez antes do vencimento.",
+        caveat: "Não têm FGC e podem ter pouca liquidez antes do vencimento. O PL 6.155/2026, enviado à sanção em 11/12/2026, prevê IR de 5% na fonte para LCI, LCA, CRI e CRA emitidas a partir de 2027; os títulos emitidos até 31/12/2026 continuam isentos.",
       },
       {
         id: "rating",
@@ -432,7 +432,7 @@ export const INDICATOR_GROUPS: IndicatorGroup[] = [
         what: "Proventos pagos nos últimos 12 meses em relação ao preço atual.",
         formula: "DY = Proventos por ação em 12 meses ÷ Preço atual",
         read: "Útil para quem busca renda, mas olhe a recorrência: um dividendo extraordinário infla o DY de um ano só.",
-        caveat: "DY alto pode vir de uma queda forte do preço: investigue o motivo.",
+        caveat: "DY alto pode vir de uma queda forte do preço: investigue o motivo. Desde jan/2026 (Lei 15.270/2025), dividendos acima de R$ 50 mil no mês pagos por uma mesma empresa à mesma pessoa física têm retenção de 10% na fonte; o DY publicado é bruto.",
       },
       {
         id: "pvp",

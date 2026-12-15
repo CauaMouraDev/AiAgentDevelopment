@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { RADAR } from "@/content/radar";
-import { compareFixedIncome } from "@/lib/finance";
+import { compareFixedIncome, FALLBACK_RATES } from "@/lib/finance";
 import { fmtBRL, fmtBRLCompact, fmtDateTime, fmtPct, trendClass } from "@/lib/format";
 import { getCryptoQuotes, getDailyCloses, getMacroIndicators, getQuotes, type Quote } from "@/lib/market";
 import { getFundamentals } from "@/lib/fundamentals";
@@ -172,7 +172,7 @@ export default async function OportunidadesPage() {
           <h2>Ações no radar</h2>
           {stocks.ok ? (
             <>
-              <ScoreTable kind="acao" fund={fund} hist={hist} cdi={cdi ?? 0.13} rows={stocks.data.quotes} meta={Object.fromEntries(RADAR.acoes.map((a) => [a.ticker, a.setor]))} metaLabel="Setor" />
+              <ScoreTable kind="acao" fund={fund} hist={hist} cdi={cdi ?? FALLBACK_RATES.cdi / 100} rows={stocks.data.quotes} meta={Object.fromEntries(RADAR.acoes.map((a) => [a.ticker, a.setor]))} metaLabel="Setor" />
               <p className="dim" style={{ marginTop: 8 }}>
                 Fonte: {stocks.source} · atualizado em {fmtDateTime(stocks.fetchedAt)}
                 {stocks.data.missing.length > 0 && ` · indisponível: ${stocks.data.missing.join(", ")}`}. Histórico: B3 via Yahoo Finance. Fundamentos: {fundSrc || "indisponíveis agora"}.
@@ -188,7 +188,7 @@ export default async function OportunidadesPage() {
           <h2>FIIs no radar</h2>
           {fiis.ok ? (
             <>
-              <ScoreTable kind="fii" fund={fund} hist={hist} cdi={cdi ?? 0.13} rows={fiis.data.quotes} meta={Object.fromEntries(RADAR.fiis.map((f) => [f.ticker, f.segmento]))} metaLabel="Segmento" />
+              <ScoreTable kind="fii" fund={fund} hist={hist} cdi={cdi ?? FALLBACK_RATES.cdi / 100} rows={fiis.data.quotes} meta={Object.fromEntries(RADAR.fiis.map((f) => [f.ticker, f.segmento]))} metaLabel="Segmento" />
               <p className="dim" style={{ marginTop: 8 }}>
                 Fonte: {fiis.source} · atualizado em {fmtDateTime(fiis.fetchedAt)}
                 {fiis.data.missing.length > 0 && ` · indisponível: ${fiis.data.missing.join(", ")}`}. Fundamentos: {fundSrc || "indisponíveis agora"}. FFO/div. mostra se o fundo gera o caixa que distribui. Veja os <a href="/indicadores#fiis">indicadores de FIIs</a>.

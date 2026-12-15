@@ -4,7 +4,7 @@
  */
 
 /** Taxas usadas só quando as fontes oficiais (BCB) estão fora do ar: mesmas em todo o site, para os números baterem. */
-export const FALLBACK_RATES = { selic: 14, cdi: 13.9, ipca: 4.5 } as const;
+export const FALLBACK_RATES = { selic: 13.75, cdi: 13.65, ipca: 4.82 } as const; // BCB, conferidas em 15/12/2026
 
 export const IR_TABLE = [
   { maxDays: 180, rate: 0.225 },

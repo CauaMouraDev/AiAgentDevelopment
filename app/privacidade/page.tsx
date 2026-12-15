@@ -112,7 +112,7 @@ export default function PrivacidadePage() {
         <li><strong>Supabase Inc.</strong> (EUA): banco de dados e autenticação; armazena os dados e a foto da conta, o perfil de investidor e os espaços de gestão salvos e a lista da newsletter.</li>
         <li><strong>Google e Apple</strong>: só se você escolher entrar com eles; confirmam sua identidade e nos enviam nome, e-mail e foto.</li>
         <li>
-          <strong>Fontes de dados públicos</strong> (Banco Central, Tesouro Direto, Tesouro Transparente, Yahoo Finance, Fundamentus, B3, brapi.dev, CoinGecko, InfoMoney,
+          <strong>Fontes de dados públicos</strong> (Banco Central, Tesouro Direto, Tesouro Transparente, Yahoo Finance, Fundamentus, B3, brapi.dev, CoinGecko, CNN Business, Alternative.me, InfoMoney,
           Bloomberg Línea, Google News): são consultadas pelo nosso servidor. Seu navegador não se conecta a elas e nenhum
           dado pessoal seu é enviado.
         </li>
@@ -142,6 +142,10 @@ export default function PrivacidadePage() {
         <li>o progresso dos estudos (aulas concluídas e indicadores marcados como aprendidos), só para mostrar o seu avanço nos cursos (<code>mx-learn-v1</code>);</li>
         <li>a carteira anexada, o perfil e as corretoras escolhidas em “Anexe sua carteira” (<code>mx-wallet-v1</code>, <code>mx-wallet-profile</code>, <code>mx-brokers-v1</code>). Só os códigos dos ativos (ex.: PETR4) são enviados ao servidor, para buscar cotações e indicadores.</li>
       </ul>
+      <p>
+        No armazenamento da sessão (sessionStorage), que some ao fechar a aba, guardamos só se a animação de abertura do logo
+        (<code>mx-logo-intro</code>) e a apresentação do FinAgent (<code>mx-agent-intro</code>) já foram exibidas, para não repeti-las.
+      </p>
       <p>Você pode apagar esses dados a qualquer momento nas configurações do seu navegador.</p>
 
       <h2>5. Seus direitos (LGPD, art. 18)</h2>

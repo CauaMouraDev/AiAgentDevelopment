@@ -1,5 +1,6 @@
 "use client";
 
+import { FALLBACK_RATES } from "@/lib/finance";
 import { useEffect, useState } from "react";
 import type { PerfResponse } from "@/app/api/carteira/desempenho/route";
 import { scoreFii, scoreStock, type Cell, type FiiData, type StockData } from "@/lib/fundamentals-score";
@@ -65,7 +66,7 @@ export function AssetSheet({ symbol }: { symbol: string }) {
 
   const a = perf?.assets[symbol];
   const s = fund?.stocks[symbol], f = fund?.fiis[symbol];
-  const cdi = (perf?.macro.cdi?.v ?? 13) / 100;
+  const cdi = (perf?.macro.cdi?.v ?? FALLBACK_RATES.cdi) / 100;
   const st = s ? scoreStock(s) : null, fi = f ? scoreFii(f, cdi) : null;
   const pos = a && a.w52High != null && a.w52Low != null && a.w52High > a.w52Low ? (a.price - a.w52Low) / (a.w52High - a.w52Low) : null;
 
