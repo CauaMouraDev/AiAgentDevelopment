@@ -228,25 +228,23 @@ async function generate(date: string): Promise<Newsletter> {
   if (checked.removed) console.info(`Newsletter ${date}: ${checked.removed} frase(s) removida(s) pela checagem de números.`);
   body = checked.text;
 
-  // Troca os códigos [Veículo](N12) pelos links reais e remove links que não vieram das manchetes.
+  // Troca os códigos de citação pelos links reais (aceita [Veículo](N12), 【Veículo】(N12), (N12) e [N12])
+  // e remove links que não vieram das manchetes. O nome do veículo vem sempre da própria manchete.
   const cited = new Map<string, string>();
+  const link = (code: string) => {
+    const n = codes.get(code);
+    if (!n) return "";
+    cited.set(n.link, `${n.publisher}: ${n.title}`);
+    return ` ([${n.publisher}](${n.link}))`;
+  };
   body = body
-    .replace(/\[([^\]]+)\]\(\s*\[?(N\d+)\]?\s*\)/g, (_m, label: string, code: string) => {
-      const n = codes.get(code);
-      if (!n) return label;
-      cited.set(n.link, `${n.publisher}: ${n.title}`);
-      // O nome do veículo vem sempre da própria manchete, não do texto do modelo.
-      return `[${n.publisher}](${n.link})`;
-    })
+    .replace(/\s*(?:\[[^\]\n]{1,60}\]|【[^】\n]{1,60}】)\s*\(\s*\[?(N\d+)\]?\s*\)/g, (_m, code: string) => link(code))
     .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, (m, label: string, url: string) =>
       headlines.some((n) => n.link === url) ? m : label,
     )
-    .replace(/\s*\[(N\d+)\]/g, (_m, code: string) => {
-      const n = codes.get(code);
-      if (!n) return "";
-      cited.set(n.link, `${n.publisher}: ${n.title}`);
-      return ` ([${n.publisher}](${n.link}))`;
-    })
+    .replace(/\s*[(\[【]\s*(N\d+)\s*[)\]】]/g, (_m, code: string) => link(code))
+    .replace(/\)\)\s*\(\[/g, "), [")
+    .replace(/\)\)\s*([.,;])/g, "))$1")
     .replace(/^#\s.*\n+/, "");
 
   const title = new Intl.DateTimeFormat("pt-BR", { dateStyle: "full", timeZone: "America/Sao_Paulo" }).format(new Date(`${date}T12:00:00-03:00`));
@@ -276,7 +274,7 @@ export function getDailyNewsletter(date = todayKeyBR()): Promise<Newsletter> {
   if (Date.now() - lastFailure < FAILURE_COOLDOWN_MS) {
     return Promise.reject(new Error("Geração da newsletter em espera após falha recente."));
   }
-  const p = unstable_cache(() => generate(date), ["monixing-newsletter-v3", date], {
+  const p = unstable_cache(() => generate(date), ["monixing-newsletter-v4", date], {
     revalidate: 60 * 60 * 24,
     tags: ["newsletter"],
   })()
