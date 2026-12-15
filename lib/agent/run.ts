@@ -125,7 +125,14 @@ const GROQ_TOOLS: GroqTool[] = CLIENT_TOOLS.map((t) => ({
 
 const GROQ_NOTE =
   "Neste ambiente a ferramenta web_search não está disponível: para fatos recentes use ultimas_noticias e, " +
-  "se não encontrar, diga que não conseguiu confirmar. Chame as ferramentas pelo mecanismo de função, nunca escreva a chamada no texto.";
+  "se não encontrar, diga que não conseguiu confirmar. Chame as ferramentas pelo mecanismo de função, nunca escreva a chamada no texto. " +
+  "OBRIGATÓRIO: qualquer valor de rendimento, IR, simulação, comparação, taxa ou cotação deve vir de uma ferramenta; " +
+  "nunca calcule de cabeça, mesmo que peçam resposta curta. Copie os números e a alíquota exatamente como a ferramenta devolveu. " +
+  "IR regressivo por dias corridos: até 180 = 22,5%; 181 a 360 = 20%; 361 a 720 = 17,5%; acima de 720 = 15% (1 ano = 365 dias = 17,5%).";
+
+/** Perguntas com números ou sobre mercado exigem ao menos uma ferramenta antes da resposta. */
+const NEEDS_TOOL =
+  /\d|selic|cdi|ipca|infla|poupan|rend|render|juros|simul|aplica|invest|cota|pre[çc]o|d[óo]lar|bitcoin|cripto|a[çc][ãa]o|fii|tesouro|cdb|lci|lca|ibov|not[íi]cia/i;
 
 /** Mesmo loop de ferramentas do FinAgent, usando o Groq. */
 async function runAgentGroq(
@@ -143,9 +150,18 @@ async function runAgentGroq(
     ),
   ];
 
+  const lastUser = history.at(-1);
+  const forceTool = typeof lastUser?.content === "string" && NEEDS_TOOL.test(lastUser.content);
+
   for (let iteration = 0; iteration < MAX_ITERATIONS; iteration++) {
     const out = await groqStream(
-      { messages, tools: GROQ_TOOLS, max_tokens: 8000, temperature: 0.3 },
+      {
+        messages,
+        tools: GROQ_TOOLS,
+        tool_choice: iteration === 0 && forceTool ? "required" : "auto",
+        max_tokens: 8000,
+        temperature: 0.2,
+      },
       (delta) => emit({ type: "text", text: delta }),
       signal,
     );

@@ -102,6 +102,7 @@ type Body = {
   tools?: GroqTool[];
   max_tokens?: number;
   temperature?: number;
+  tool_choice?: "auto" | "required" | "none";
 };
 
 /** Chamada sem streaming (newsletter). */
