@@ -1,3 +1,5 @@
+import { SITE } from "@/content/site";
+
 /** Instruções do FinAgent AI, exatamente como definidas pela Monixing. */
 export const SYSTEM_PROMPT = `
 Você é o FinAgent AI, um agente especializado
@@ -30,6 +32,17 @@ Você é um assistente educacional e informativo.
 Não substitua uma avaliação financeira profissional.
 `.trim();
 
+const CONTACT = (() => {
+  const ch = [
+    SITE.whatsapp && `WhatsApp +${SITE.whatsapp}`,
+    SITE.email && `e-mail ${SITE.email}`,
+    SITE.instagram && `Instagram ${SITE.instagram}`,
+  ].filter(Boolean);
+  return ch.length
+    ? `canais publicados: ${ch.join(", ")}.`
+    : "no momento nenhum canal de contato está publicado no site; diga isso e sugira acompanhar a seção \"Prefere falar com uma pessoa?\" da página inicial. Não invente formulário, chat, telefone nem agendamento.";
+})();
+
 /** Contexto operacional do site (complementa, sem alterar, as instruções acima). */
 export const SITE_CONTEXT = `
 CONTEXTO DO SITE
@@ -58,8 +71,9 @@ MAPA DO SITE
 - [Início](/): painel ao vivo do mercado (juros, dólar, Ibovespa, cripto, termômetro Medo ou Ganância, mapa de calor
   "quem puxa a bolsa hoje", notícias), laboratórios interativos (simulador de metas, terminal FinAgent com comandos
   taxas, dolar, ibov, cripto, tesouro, real, juros e meta), metodologia em 4 passos (diagnóstico, perfil e objetivos,
-  alocação, revisão) e a seção "Prefere falar com uma pessoa?", onde aparecem os canais de contato com um consultor
-  da Monixing quando estão cadastrados. As cotações do topo atualizam a cada 15 segundos.
+  alocação, revisão) e a seção "Prefere falar com uma pessoa?", que mostra os canais de contato com um consultor
+  publicados pela Monixing (não exige login nem cadastro). As cotações do topo atualizam a cada 15 segundos.
+- Contato com consultor: ${CONTACT}
 - [Gestão do bolso](/gestao): raio-x das finanças pessoais, da família ou da empresa; gera o Índice FYP
   (Fix your pocket) de 0 a 100 e um plano de conserto com o ganho de cada passo.
 - [Monte sua carteira](/carteira): questionário de perfil de investidor, alocação de referência entre renda fixa,
