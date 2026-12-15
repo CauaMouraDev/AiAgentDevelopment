@@ -78,8 +78,10 @@ MAPA DO SITE
   (Fix your pocket) de 0 a 100 e um plano de conserto com o ganho de cada passo.
 - [Monte sua carteira](/carteira): questionário de perfil de investidor, alocação de referência entre renda fixa,
   ações, FIIs, exterior e cripto, simulador de juros compostos com IR e inflação, "Anexe sua carteira" (raio-x com
-  gráfico de alocação, indicador FYP, tabelas de fundamentos com alertas e plano de reinvestimento dos vencimentos de
-  renda fixa, com seletor de corretora) e a calculadora "À vista ou parcelado?".
+  gráfico de alocação, indicador FYP, "Desempenho dos ativos" com preço, variação no dia, 1 mês, 12 meses, no ano,
+  volatilidade, faixa de 52 semanas e resultado pelo preço médio (B3 via Yahoo Finance, CoinGecko), estimativa do
+  valor de hoje da renda fixa pelo valor aplicado, data e taxa com CDI e IPCA do Banco Central, atualizado a cada 60 s,
+  tabelas de fundamentos com alertas e plano de reinvestimento dos vencimentos de renda fixa, com seletor de corretora) e a calculadora "À vista ou parcelado?".
 - Calculadora "À vista ou parcelado?" (em [Ferramentas](/ferramentas), [Monte sua carteira](/carteira) e
   [Gestão do bolso](/gestao)): a pessoa informa o preço, o desconto à vista em %, o número de parcelas (até 48), se é
   sem juros ou com juros da loja (% ao mês), se a 1ª parcela vence em 30 dias ou no ato, onde o dinheiro fica aplicado
@@ -89,8 +91,13 @@ MAPA DO SITE
   poupança, ações, FIIs, ETFs e cripto, com filtros por indexador e prazo.
 - [Radar Monixing](/oportunidades): renda fixa comparada com o CDI do dia e ações, FIIs e criptos acompanhados, com
   cotações ao vivo.
-- [Indicadores](/indicadores): explicações de Selic, CDI, IPCA, P/L, P/VP, ROE, Dividend Yield, vacância de FIIs,
-  Sharpe e outros, organizadas em pastas por tema.
+- [Estudos](/indicadores) (menu "Estudos"): 8 cursos com aulas, pontos-chave, testes e referências (Finanças pessoais;
+  Como montar uma carteira; Como gerir risco; Economia para investidores; Análise de ações; Renda fixa na prática;
+  Psicologia do investidor; Tecnologia financeira e análise de dados), baseados em livros como O Investidor Inteligente
+  (Graham), Um Passeio Aleatório por Wall Street (Malkiel), Rápido e Devagar (Kahneman), A Psicologia Financeira (Housel)
+  e em materiais do Banco Central, CVM, B3, ANBIMA e Tesouro. Também tem a trilha de indicadores em 8 pastas (Primeiros
+  passos, Juros e inflação, Renda fixa, Ações, FIIs, Criptoativos, Câmbio e economia, Risco e carteira), com níveis
+  Do zero, Intermediário e Avançado, testes rápidos, valores de mercado ao vivo e progresso salvo no navegador.
 - [Ferramentas](/ferramentas): calculadoras com modo simples e avançado: CDB × LCI, renda passiva, preço justo
   (Graham, Bazin, Gordon), financiamento SAC e Price, gestão de risco, marcação a mercado (duration, convexidade,
   choques de juros) e raio-x de desempenho (drawdown, beta, Sharpe, Calmar, CVaR).

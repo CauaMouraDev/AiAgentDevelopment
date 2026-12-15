@@ -6,13 +6,15 @@ import { buildPortfolio, CLASSES, modelWeights, PROFILES, type ClassKey, type Pr
 import { loadProfile } from "@/lib/investorProfile";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import {
-  CSV_TEMPLATE, INDEXERS, KINDS, classOf, fitReport, fitZone, isRF, isRV, kindLabel, parseCsv, parseSentence, rowsToHoldings, uid,
+  CSV_TEMPLATE, INDEXERS, KINDS, classOf, cryptoIdOf, fitReport, fitZone, isRF, isRV, kindLabel, missingInfo, parseCsv, rfEstimate, parseSentence, rowsToHoldings, uid,
   type Holding, type Indexer, type Kind, type Quality, type TesouroLite, type Valued,
 } from "@/lib/wallet";
 import { AllocationRing } from "./AllocationRing";
 import { BrokerPicker } from "./BrokerPicker";
 import { Criteria, FiiTable, StockTable } from "./FundamentalsTables";
 import { MaturityPlan } from "./MaturityPlan";
+import { Performance } from "./Performance";
+import type { PerfResponse } from "@/app/api/carteira/desempenho/route";
 
 type Quote = { price: number | null; kind: "acao" | "fii" | "etf" | "bdr" | null; name?: string | null; source: string };
 type Api = { stocks: Record<string, StockData>; fiis: Record<string, FiiData>; quotes: Record<string, Quote>; unknown: string[]; sources: Array<{ id: string; label: string; url: string; ok: boolean; restored?: boolean }>; asOf: string };
@@ -20,6 +22,10 @@ type Api = { stocks: Record<string, StockData>; fiis: Record<string, FiiData>; q
 const LS_H = "mx-wallet-v1", LS_B = "mx-brokers-v1", LS_P = "mx-wallet-profile";
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
 const pc = (v: number, d = 1) => `${v.toFixed(d).replace(".", ",")}%`;
+const num = (v: string) => { const n = Number(v.replace(/\./g, "").replace(",", ".")); return Number.isFinite(n) && v.trim() ? n : null; };
+const today = () => new Date().toISOString().slice(0, 10);
+type Draft = { qty: string; avgPrice: string; buyDate: string; broker: string; issuer: string; invested: string; value: string; indexer: Indexer | ""; rate: string; maturity: string; incentivada: boolean };
+const EMPTY_DRAFT: Draft = { qty: "", avgPrice: "", buyDate: "", broker: "", issuer: "", invested: "", value: "", indexer: "", rate: "", maturity: "", incentivada: false };
 const EXAMPLE = "Tenho um LCI de 95% do CDI que vence em 30 dias, R$ 20 mil no Banco Inter\n100 PETR4, 50 ITUB4, 30 HGLG11\nTesouro IPCA+ 2035 com R$ 15 mil\nCDB de 110% do CDI, R$ 10 mil, vence em 15/12/2027";
 
 export function WalletStudio({ cdi, ipca, cdiLive, tesouro, tesouroAsOf }: { cdi: number; ipca: number; cdiLive: boolean; tesouro: TesouroLite[]; tesouroAsOf: string | null }) {
@@ -35,6 +41,11 @@ export function WalletStudio({ cdi, ipca, cdiLive, tesouro, tesouroAsOf }: { cdi
   const [text, setText] = useState("");
   const [manualKind, setManualKind] = useState<Kind>("acao");
   const [manualName, setManualName] = useState("");
+  const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
+  const [openRow, setOpenRow] = useState<string | null>(null);
+  const [perf, setPerf] = useState<PerfResponse | null>(null);
+  const [perfState, setPerfState] = useState<"idle" | "loading" | "error">("idle");
+  const [perfTick, setPerfTick] = useState(0);
   const [drag, setDrag] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -78,6 +89,30 @@ export function WalletStudio({ cdi, ipca, cdiLive, tesouro, tesouroAsOf }: { cdi
     return () => { clearTimeout(t); ctl.abort(); };
   }, [tKey]);
 
+  // Desempenho com dados de mercado: renova a cada 60 s com a aba visível
+  const cryptoIds = useMemo(() => [...new Set(hs.filter((h) => h.kind === "cripto").map((h) => cryptoIdOf(h.name)).filter(Boolean) as string[])].sort(), [hs]);
+  const pKey = `${tKey}|${cryptoIds.join(",")}`;
+  useEffect(() => {
+    if (pKey === "|") { setPerf(null); return; }
+    const ctl = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    const pull = async () => {
+      if (document.visibilityState !== "visible") { timer = setTimeout(pull, 60_000); return; }
+      setPerfState("loading");
+      try {
+        const res = await fetch(`/api/carteira/desempenho?rv=${encodeURIComponent(tKey)}&cr=${encodeURIComponent(cryptoIds.join(","))}`, { signal: ctl.signal, cache: "no-store" });
+        if (!res.ok) throw new Error();
+        setPerf(await res.json()); setPerfState("idle");
+      } catch { if (!ctl.signal.aborted) setPerfState("error"); }
+      if (!ctl.signal.aborted) timer = setTimeout(pull, 60_000);
+    };
+    timer = setTimeout(pull, 400);
+    const onVis = () => { if (document.visibilityState === "visible") { clearTimeout(timer); pull(); } };
+    document.addEventListener("visibilitychange", onVis);
+    return () => { clearTimeout(timer); ctl.abort(); document.removeEventListener("visibilitychange", onVis); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pKey, perfTick]);
+
   const target = savedWeights ?? modelWeights(profile);
 
   // Valor e classe de cada posição (bolsa: quantidade × cotação do dia)
@@ -86,12 +121,19 @@ export function WalletStudio({ cdi, ipca, cdiLive, tesouro, tesouroAsOf }: { cdi
     let v = h.value ?? 0;
     if (isRV(h.kind)) {
       const q = api?.quotes[h.name.toUpperCase()];
+      const live = perf?.assets[h.name.toUpperCase()]?.price;
       if (q?.kind) kind = q.kind;
-      if (q?.price && h.qty) v = q.price * h.qty;
+      const price = live ?? q?.price;
+      if (price && h.qty) v = price * h.qty;
+    } else if (h.kind === "cripto" && h.qty) {
+      const id = cryptoIdOf(h.name);
+      const c = id ? perf?.crypto[id] : undefined;
+      if (c) v = c.price * h.qty;
     }
+    if (!v && h.invested) v = rfEstimate(h, perf?.macro.cdi ? perf.macro.cdi.v / 100 : cdi, perf?.macro.ipca ? perf.macro.ipca.v / 100 : ipca)?.gross ?? h.invested;
     const hh = { ...h, kind };
     return v > 0 ? [{ ...hh, cls: classOf(hh), v }] : [];
-  }), [hs, api]);
+  }), [hs, api, perf, cdi, ipca]);
   const missing = hs.filter((h) => !valued.some((v) => v.id === h.id));
 
   const stockRows = api ? Object.values(api.stocks).filter((s) => tickers.includes(s.ticker)) : [];
@@ -170,23 +212,84 @@ export function WalletStudio({ cdi, ipca, cdiLive, tesouro, tesouroAsOf }: { cdi
             </div>
           </div>
         )}
-        {tab === "manual" && (
-          <form id="ws-p-manual" role="tabpanel" aria-labelledby="ws-tab-manual" className="ws-manual" onSubmit={(e) => {
-            e.preventDefault();
-            const name = manualName.trim();
-            if (!name) return;
-            add([{ id: uid(), kind: manualKind, name: isRV(manualKind) ? name.toUpperCase() : name, qty: isRV(manualKind) ? 0 : null, value: isRV(manualKind) ? null : 0, indexer: manualKind === "tesouro" && /selic/i.test(name) ? "selic" : null }], "à tabela; complete os campos abaixo");
-            setManualName("");
-          }}>
-            <label><span>Tipo</span>
-              <select value={manualKind} onChange={(e) => setManualKind(e.target.value as Kind)}>
-                {KINDS.map((k) => <option key={k.k} value={k.k}>{k.label}</option>)}
-              </select></label>
-            <label><span>{isRV(manualKind) ? "Código (ex.: PETR4)" : "Nome (ex.: CDB Banco X)"}</span>
-              <input value={manualName} onChange={(e) => setManualName(e.target.value)} placeholder={isRV(manualKind) ? "PETR4" : manualKind === "tesouro" ? "Tesouro Selic 2029" : "CDB Banco X"} /></label>
-            <button type="submit" className="btn btn-primary" disabled={!manualName.trim()}>Adicionar</button>
-          </form>
-        )}
+        {tab === "manual" && (() => {
+          const rv = isRV(manualKind), cr = manualKind === "cripto", rf = isRF(manualKind), pp = manualKind === "poupanca";
+          const d = draft, setD = (p: Partial<Draft>) => setDraft((x) => ({ ...x, ...p }));
+          const valid = !!manualName.trim() && (rv || cr ? !!num(d.qty) : rf ? !!(num(d.invested) || num(d.value)) : !!num(d.value));
+          return (
+            <form id="ws-p-manual" role="tabpanel" aria-labelledby="ws-tab-manual" className="ws-manual ws-manual-x" onSubmit={(e) => {
+              e.preventDefault();
+              const name = manualName.trim();
+              if (!valid) return;
+              const h: Holding = {
+                id: uid(), kind: manualKind, name: rv || cr ? name.toUpperCase() : name,
+                qty: rv || cr ? num(d.qty) : null, avgPrice: rv || cr ? num(d.avgPrice) : null,
+                buyDate: d.buyDate || null, broker: d.broker.trim() || null,
+                invested: rf || !(rv || cr) ? num(d.invested) : null,
+                value: rf || !(rv || cr) ? num(d.value) : null,
+                issuer: rf ? d.issuer.trim() || null : null,
+                indexer: rf && !pp ? (d.indexer || (manualKind === "tesouro" && /selic/i.test(name) ? "selic" : null)) : null,
+                rate: rf && !pp && d.indexer !== "selic" ? num(d.rate) : null,
+                maturity: rf && !pp ? d.maturity || null : null,
+                incentivada: manualKind === "debenture" ? d.incentivada : undefined,
+              };
+              add([h], "à carteira");
+              setManualName(""); setDraft(EMPTY_DRAFT);
+            }}>
+              <fieldset className="wm-row">
+                <legend className="sr-only">Ativo</legend>
+                <label><span>Tipo</span>
+                  <select value={manualKind} onChange={(e) => setManualKind(e.target.value as Kind)}>
+                    {KINDS.map((k) => <option key={k.k} value={k.k}>{k.label}</option>)}
+                  </select></label>
+                <label><span>{rv ? "Código de negociação" : cr ? "Símbolo (ex.: BTC)" : "Nome do produto"}</span>
+                  <input required value={manualName} onChange={(e) => setManualName(e.target.value)} placeholder={rv ? "PETR4" : cr ? "BTC" : manualKind === "tesouro" ? "Tesouro IPCA+ 2035" : "CDB Banco X"} /></label>
+              </fieldset>
+              {(rv || cr) && (
+                <fieldset className="wm-row">
+                  <legend>Posição</legend>
+                  <label><span>Quantidade *</span><input inputMode="decimal" value={d.qty} onChange={(e) => setD({ qty: e.target.value })} placeholder={cr ? "0,015" : "100"} /></label>
+                  <label><span>Preço médio de compra (R$)</span><input inputMode="decimal" value={d.avgPrice} onChange={(e) => setD({ avgPrice: e.target.value })} placeholder={cr ? "350000" : "32,50"} /></label>
+                  <label><span>Data da primeira compra</span><input type="date" max={today()} value={d.buyDate} onChange={(e) => setD({ buyDate: e.target.value })} /></label>
+                  <label><span>Corretora</span><input value={d.broker} onChange={(e) => setD({ broker: e.target.value })} placeholder="opcional" /></label>
+                </fieldset>
+              )}
+              {rf && (
+                <fieldset className="wm-row">
+                  <legend>Aplicação</legend>
+                  {!pp && <label><span>Emissor</span><input value={d.issuer} onChange={(e) => setD({ issuer: e.target.value })} placeholder={manualKind === "tesouro" ? "Tesouro Nacional" : "Banco X"} /></label>}
+                  <label><span>Valor aplicado (R$) *</span><input inputMode="decimal" value={d.invested} onChange={(e) => setD({ invested: e.target.value })} placeholder="10000" /></label>
+                  <label><span>Data da aplicação</span><input type="date" max={today()} value={d.buyDate} onChange={(e) => setD({ buyDate: e.target.value })} /></label>
+                  <label><span>Valor atual no extrato (R$)</span><input inputMode="decimal" value={d.value} onChange={(e) => setD({ value: e.target.value })} placeholder="opcional" /></label>
+                </fieldset>
+              )}
+              {rf && !pp && (
+                <fieldset className="wm-row">
+                  <legend>Remuneração</legend>
+                  <label><span>Indexador</span>
+                    <select value={d.indexer} onChange={(e) => setD({ indexer: e.target.value as Indexer | "" })}>
+                      <option value="">escolha</option>{INDEXERS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+                    </select></label>
+                  {d.indexer !== "selic" && <label><span>{d.indexer === "cdi" ? "% do CDI" : d.indexer === "pre" ? "Taxa (% a.a.)" : "Taxa adicional (% a.a.)"}</span><input inputMode="decimal" value={d.rate} onChange={(e) => setD({ rate: e.target.value })} placeholder={d.indexer === "cdi" ? "110" : "6,2"} /></label>}
+                  <label><span>Vencimento</span><input type="date" value={d.maturity} onChange={(e) => setD({ maturity: e.target.value })} /></label>
+                  {manualKind === "debenture" && <label className="wm-check"><input type="checkbox" checked={d.incentivada} onChange={(e) => setD({ incentivada: e.target.checked })} /><span>Incentivada (isenta de IR)</span></label>}
+                </fieldset>
+              )}
+              {!rv && !cr && !rf && (
+                <fieldset className="wm-row">
+                  <legend>Posição</legend>
+                  <label><span>Valor atual (R$) *</span><input inputMode="decimal" value={d.value} onChange={(e) => setD({ value: e.target.value })} placeholder="5000" /></label>
+                  <label><span>Valor aplicado (R$)</span><input inputMode="decimal" value={d.invested} onChange={(e) => setD({ invested: e.target.value })} placeholder="opcional" /></label>
+                  <label><span>Data da aplicação</span><input type="date" max={today()} value={d.buyDate} onChange={(e) => setD({ buyDate: e.target.value })} /></label>
+                </fieldset>
+              )}
+              <div className="wm-foot">
+                <p className="dim">{rv || cr ? "Com preço médio e data, calculamos o seu resultado com a cotação de mercado." : rf ? "Com valor aplicado, data e taxa, estimamos o valor de hoje e o IR com o CDI e o IPCA oficiais." : "Informe o valor para entrar no cálculo da carteira."} * obrigatório</p>
+                <button type="submit" className="btn btn-primary" disabled={!valid}>Adicionar à carteira</button>
+              </div>
+            </form>
+          );
+        })()}
         {msg && <p className={`ws-msg ${msg.ok ? "ok" : "err"}`} role="status">{msg.text}</p>}
       </section>
 
@@ -206,16 +309,18 @@ export function WalletStudio({ cdi, ipca, cdiLive, tesouro, tesouroAsOf }: { cdi
                 {hs.map((h) => {
                   const val = valued.find((v) => v.id === h.id);
                   const q = api?.quotes[h.name.toUpperCase()];
-                  return (
+                  return [
                     <tr key={h.id} className={val ? "" : "is-missing"}>
                       <th scope="row">
                         <input className="ws-i ws-i-name" aria-label="Nome ou código" value={h.name} onChange={(e) => patch(h.id, { name: isRV(h.kind) ? e.target.value.toUpperCase() : e.target.value })} />
                         {q?.name && <small className="dim">{q.name}</small>}
                         {isRV(h.kind) && api && !q && apiState !== "loading" && <small className="down">código não encontrado</small>}
+                        {missingInfo(h).length > 0 && <small className="ws-miss">faltam: {missingInfo(h).join(", ")}</small>}
+                        <button type="button" className="ws-link ws-more" aria-expanded={openRow === h.id} onClick={() => setOpenRow(openRow === h.id ? null : h.id)}>{openRow === h.id ? "Fechar detalhes" : "Detalhes"}</button>
                       </th>
                       <td><select className="ws-i" aria-label={`Tipo de ${h.name}`} value={val?.kind ?? h.kind} onChange={(e) => patch(h.id, { kind: e.target.value as Kind })}>
                         {KINDS.map((k) => <option key={k.k} value={k.k}>{k.label}</option>)}</select></td>
-                      <td>{isRV(h.kind)
+                      <td>{isRV(h.kind) || h.kind === "cripto"
                         ? <input className="ws-i ws-i-num" inputMode="decimal" aria-label={`Quantidade de ${h.name}`} value={h.qty ?? ""} onChange={(e) => patch(h.id, { qty: Number(e.target.value.replace(/\./g, "").replace(",", ".")) || 0 })} />
                         : <span className="ws-money">R$<input className="ws-i ws-i-num" inputMode="decimal" aria-label={`Valor de ${h.name}`} value={h.value ?? ""} onChange={(e) => patch(h.id, { value: Number(e.target.value.replace(/\./g, "").replace(",", ".")) || 0 })} /></span>}</td>
                       <td>{isRF(h.kind) && h.kind !== "poupanca" ? (
@@ -228,8 +333,27 @@ export function WalletStudio({ cdi, ipca, cdiLive, tesouro, tesouroAsOf }: { cdi
                       <td>{isRF(h.kind) && h.kind !== "poupanca" ? <input type="date" className="ws-i" aria-label={`Vencimento de ${h.name}`} value={h.maturity ?? ""} onChange={(e) => patch(h.id, { maturity: e.target.value || null })} /> : <span className="dim">—</span>}</td>
                       <td className="ws-num">{val ? brl(val.v) : <span className="dim">{isRV(h.kind) ? (apiState === "loading" ? "buscando..." : "sem cotação") : "informe o valor"}</span>}</td>
                       <td><button type="button" className="ws-del" aria-label={`Remover ${h.name}`} onClick={() => setHs((c) => c.filter((x) => x.id !== h.id))}>×</button></td>
-                    </tr>
-                  );
+                    </tr>,
+                    openRow === h.id && (
+                      <tr key={`${h.id}-d`} className="ws-detail">
+                        <td colSpan={7}>
+                          <div className="ws-detail-grid">
+                            {(isRV(h.kind) || h.kind === "cripto") && <>
+                              <label><span>Preço médio (R$)</span><input className="ws-i" inputMode="decimal" defaultValue={h.avgPrice ?? ""} onBlur={(e) => patch(h.id, { avgPrice: num(e.target.value) })} /></label>
+                              <label><span>Data da primeira compra</span><input className="ws-i" type="date" max={today()} value={h.buyDate ?? ""} onChange={(e) => patch(h.id, { buyDate: e.target.value || null })} /></label>
+                            </>}
+                            {!isRV(h.kind) && h.kind !== "cripto" && <>
+                              <label><span>Valor aplicado (R$)</span><input className="ws-i" inputMode="decimal" defaultValue={h.invested ?? ""} onBlur={(e) => patch(h.id, { invested: num(e.target.value) })} /></label>
+                              <label><span>Data da aplicação</span><input className="ws-i" type="date" max={today()} value={h.buyDate ?? ""} onChange={(e) => patch(h.id, { buyDate: e.target.value || null })} /></label>
+                            </>}
+                            {isRF(h.kind) && h.kind !== "poupanca" && <label><span>Emissor</span><input className="ws-i" defaultValue={h.issuer ?? ""} onBlur={(e) => patch(h.id, { issuer: e.target.value.trim() || null })} /></label>}
+                            <label><span>Corretora ou banco</span><input className="ws-i" defaultValue={h.broker ?? ""} onBlur={(e) => patch(h.id, { broker: e.target.value.trim() || null })} /></label>
+                            {h.kind === "debenture" && <label className="wm-check"><input type="checkbox" checked={!!h.incentivada} onChange={(e) => patch(h.id, { incentivada: e.target.checked })} /><span>Incentivada (isenta de IR)</span></label>}
+                          </div>
+                        </td>
+                      </tr>
+                    ),
+                  ];
                 })}
               </tbody>
             </table>
@@ -238,10 +362,22 @@ export function WalletStudio({ cdi, ipca, cdiLive, tesouro, tesouroAsOf }: { cdi
         </section>
       )}
 
+      {/* 2b. Desempenho */}
+      {(tickers.length > 0 || hs.some((h) => h.kind === "cripto" || isRF(h.kind))) && (
+        <section className="ws-card" aria-labelledby="ws-pf-t">
+          <header className="ws-head">
+            <span className="ws-step">03</span>
+            <div><h3 id="ws-pf-t">Desempenho dos ativos</h3>
+              <p className="dim">Como cada ativo está se comportando, com preços da B3, da CoinGecko e taxas do Banco Central, e o seu resultado pelo preço médio ou valor aplicado.</p></div>
+          </header>
+          <Performance holdings={hs} perf={perf} state={perfState} cdi={cdi} ipca={ipca} onRefresh={() => setPerfTick((n) => n + 1)} />
+        </section>
+      )}
+
       {/* 3. Perfil e instituições */}
       <section className="ws-card ws-cfg" aria-labelledby="ws-cfg-t">
         <header className="ws-head">
-          <span className="ws-step">{hs.length ? "03" : "02"}</span>
+          <span className="ws-step">{hs.length ? "04" : "02"}</span>
           <div><h3 id="ws-cfg-t">Seu perfil e onde você investe</h3>
             <p className="dim">{savedWeights ? "Usando a carteira-modelo do perfil salvo na sua conta." : "Faça o estudo de perfil acima para uma carteira-modelo personalizada, ou escolha um perfil."}</p></div>
         </header>
@@ -258,7 +394,7 @@ export function WalletStudio({ cdi, ipca, cdiLive, tesouro, tesouroAsOf }: { cdi
       {report && (
         <section className="ws-card ws-x" aria-labelledby="ws-x-t">
           <header className="ws-head">
-            <span className="ws-step">{hs.length ? "04" : "03"}</span>
+            <span className="ws-step">{hs.length ? "05" : "03"}</span>
             <div><h3 id="ws-x-t">Raio-X da alocação</h3><p className="dim">Comparado com a carteira-modelo do perfil {PROFILES.find((p) => p.id === profile)?.label.toLowerCase()}.</p></div>
           </header>
           <div className="ws-x-grid">
@@ -329,7 +465,7 @@ export function WalletStudio({ cdi, ipca, cdiLive, tesouro, tesouroAsOf }: { cdi
       {tickers.length > 0 && (
         <section className="ws-card" aria-labelledby="ws-f-t">
           <header className="ws-head">
-            <span className="ws-step">{hs.length ? "05" : "04"}</span>
+            <span className="ws-step">{hs.length ? "06" : "04"}</span>
             <div><h3 id="ws-f-t">Ações e FIIs: indicadores fundamentalistas</h3>
               <p className="dim">Valuation, rentabilidade, endividamento, balanço e governança de cada ativo. Passe o mouse no cabeçalho para ver o critério.</p></div>
           </header>
@@ -349,7 +485,7 @@ export function WalletStudio({ cdi, ipca, cdiLive, tesouro, tesouroAsOf }: { cdi
       {hs.some((h) => isRF(h.kind)) && (
         <section className="ws-card" aria-labelledby="ws-rf-t">
           <header className="ws-head">
-            <span className="ws-step">{hs.length ? "06" : "05"}</span>
+            <span className="ws-step">{hs.length ? "07" : "05"}</span>
             <div><h3 id="ws-rf-t">Renda fixa: vencimentos e reinvestimento</h3>
               <p className="dim">Títulos que vencem em até 90 dias ganham um plano para continuar rendendo, com as taxas de hoje do Tesouro Direto e o alvo mínimo para ofertas de banco.</p></div>
           </header>

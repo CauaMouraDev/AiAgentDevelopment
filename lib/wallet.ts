@@ -26,6 +26,9 @@ export type Holding = {
   maturity?: string | null; // ISO aaaa-mm-dd
   broker?: string | null;
   incentivada?: boolean; // debênture incentivada (isenta de IR para pessoa física)
+  avgPrice?: number | null; // preço médio de compra (bolsa e cripto)
+  buyDate?: string | null; // ISO aaaa-mm-dd: data da compra ou da aplicação
+  invested?: number | null; // valor aplicado (renda fixa, fundos)
 };
 
 export const KINDS: Array<{ k: Kind; label: string; group: "rv" | "rf" | "outros" }> = [
@@ -560,3 +563,71 @@ export const BROKERS: Broker[] = [
   { id: "mb", name: "Mercado Bitcoin", url: "https://www.mercadobitcoin.com.br", kind: "outro" },
   { id: "tesouro", name: "Tesouro Direto (app oficial)", url: "https://www.tesourodireto.com.br", kind: "outro" },
 ];
+
+
+// ───────────────────────── Desempenho: cripto, renda fixa estimada e dados faltantes ─────────────────────────
+
+/** Símbolo → identificador da CoinGecko (os mais negociados no Brasil). Aceita também o id direto. */
+export const CRYPTO_IDS: Record<string, string> = {
+  BTC: "bitcoin", ETH: "ethereum", SOL: "solana", USDT: "tether", USDC: "usd-coin", BNB: "binancecoin", XRP: "ripple",
+  ADA: "cardano", DOGE: "dogecoin", AVAX: "avalanche-2", DOT: "polkadot", LINK: "chainlink", MATIC: "matic-network", POL: "polygon-ecosystem-token",
+  LTC: "litecoin", TRX: "tron", TON: "the-open-network", SHIB: "shiba-inu", UNI: "uniswap", ATOM: "cosmos", XLM: "stellar",
+  NEAR: "near", APT: "aptos", ARB: "arbitrum", OP: "optimism", SUI: "sui", PEPE: "pepe", BCH: "bitcoin-cash", AAVE: "aave",
+};
+export function cryptoIdOf(name: string): string | null {
+  const t = name.trim();
+  const sym = t.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (CRYPTO_IDS[sym]) return CRYPTO_IDS[sym];
+  const lower = t.toLowerCase();
+  if (Object.values(CRYPTO_IDS).includes(lower)) return lower;
+  const byName: Record<string, string> = { bitcoin: "bitcoin", ethereum: "ethereum", solana: "solana", cardano: "cardano", dogecoin: "dogecoin", ripple: "ripple", litecoin: "litecoin" };
+  return byName[lower] ?? (/^[a-z0-9-]{3,40}$/.test(lower) ? lower : null);
+}
+
+export type RfEstimate = { days: number; gross: number; ir: number; irRate: number; net: number; ret: number; toMaturity: number | null };
+
+/**
+ * Valor estimado hoje de uma aplicação de renda fixa a partir do valor aplicado, data e taxa,
+ * supondo CDI e IPCA constantes nos valores atuais (estimativa, não o extrato da instituição).
+ */
+export function rfEstimate(h: Holding, cdi: number, ipca: number, today = new Date()): RfEstimate | null {
+  if (!h.invested || !h.buyDate) return null;
+  const days = -daysUntil(h.buyDate, today);
+  if (days < 0) return null;
+  const r = (h.rate ?? 0) / 100;
+  let annual: number;
+  if (h.kind === "poupanca") annual = cdi > 0.085 ? Math.pow(1.005, 12) - 1 : cdi * 0.7;
+  else switch (h.indexer) {
+    case "cdi": annual = Math.pow(1 + (Math.pow(1 + cdi, 1 / 252) - 1) * r, 252) - 1; break;
+    case "cdi+": annual = (1 + cdi) * (1 + r) - 1; break;
+    case "ipca+": annual = (1 + ipca) * (1 + r) - 1; break;
+    case "pre": annual = r; break;
+    case "selic": annual = cdi + 0.001 + r; break;
+    default: return null;
+  }
+  const years = days / 365; // dias corridos em anos (aproximação de dias úteis)
+  const gross = h.invested * Math.pow(1 + annual, years);
+  const free = taxFree(h);
+  const rate = free ? 0 : irRate(days);
+  const ir = Math.max(0, gross - h.invested) * rate;
+  const net = gross - ir;
+  return { days, gross, ir, irRate: rate, net, ret: (net / h.invested - 1) * 100, toMaturity: h.maturity ? daysUntil(h.maturity, today) : null };
+}
+
+/** Informações que faltam para avaliar bem cada ativo. */
+export function missingInfo(h: Holding): string[] {
+  const m: string[] = [];
+  if (isRV(h.kind) || h.kind === "cripto") {
+    if (!h.qty) m.push("quantidade");
+    if (!h.avgPrice) m.push("preço médio");
+  } else if (isRF(h.kind)) {
+    if (!h.value && !h.invested) m.push("valor");
+    if (h.kind !== "poupanca") {
+      if (!h.indexer) m.push("indexador");
+      if (h.indexer && h.indexer !== "selic" && h.rate == null) m.push("taxa");
+      if (!h.maturity) m.push("vencimento");
+    }
+    if (!h.invested || !h.buyDate) m.push("valor aplicado e data");
+  } else if (!h.value && !h.invested) m.push("valor");
+  return m;
+}

@@ -721,3 +721,13 @@ export async function getIbovDaily(): Promise<Result<Candle[]>> {
     return { ok: false, error: `Ibovespa indisponível: ${errorMessage(err)}`, source };
   }
 }
+
+/** Fechamentos diários de um ativo da B3 (1 ano) para retornos e minigráfico. */
+export async function getDailyCloses(ticker: string): Promise<{ closes: Array<{ t: number; c: number }>; fetchedAt: string } | null> {
+  try {
+    const { data, fetchedAt } = await yahooDaily(yahooSymbol(ticker), "1y", 15);
+    return { closes: data.map((k) => ({ t: k.t, c: k.c })), fetchedAt };
+  } catch {
+    return null;
+  }
+}
