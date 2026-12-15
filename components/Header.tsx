@@ -13,7 +13,7 @@ const LINKS = [
   { href: "/carteira", label: "Carteira" },
   { href: "/investimentos", label: "Investimentos" },
   { href: "/noticias", label: "Notícias" },
-  { href: "/indicadores", label: "Indicadores" },
+  { href: "/indicadores", label: "Estudos" },
   { href: "/ferramentas", label: "Ferramentas" },
   { href: "/gestao", label: "Gestão" },
   { href: "/newsletter", label: "Newsletter" },

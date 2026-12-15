@@ -139,6 +139,7 @@ export default function PrivacidadePage() {
         <li>o seu painel do modo de gestão, quando você usa sem login (<code>mx-gestao-v1</code>), e o modo escolhido nas calculadoras (<code>mx-tools-mode</code>);</li>
         <li>as suas conversas com o FinAgent AI, para continuarem ao recarregar a página (<code>mx-finagent-v1</code>);</li>
         <li>o e-mail que você inscreveu na newsletter neste aparelho, só para mostrar o botão de cancelar a inscrição quando você voltar (<code>mx-newsletter</code>); ele é apagado ao cancelar;</li>
+        <li>o progresso dos estudos (aulas concluídas e indicadores marcados como aprendidos), só para mostrar o seu avanço nos cursos (<code>mx-learn-v1</code>);</li>
         <li>a carteira anexada, o perfil e as corretoras escolhidas em “Anexe sua carteira” (<code>mx-wallet-v1</code>, <code>mx-wallet-profile</code>, <code>mx-brokers-v1</code>). Só os códigos dos ativos (ex.: PETR4) são enviados ao servidor, para buscar cotações e indicadores.</li>
       </ul>
       <p>Você pode apagar esses dados a qualquer momento nas configurações do seu navegador.</p>

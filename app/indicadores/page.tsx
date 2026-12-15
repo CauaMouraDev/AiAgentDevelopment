@@ -4,26 +4,56 @@ import { IndicatorFolders } from "@/components/IndicatorFolders";
 import { INDICATOR_GROUPS } from "@/content/indicadores";
 import { PageFx } from "@/components/fx/PageFx";
 import { FearGreed } from "@/components/sentiment/FearGreed";
+import { CourseLibrary } from "@/components/learn/CourseLibrary";
+import { COURSES } from "@/content/cursos";
+import { getLiveSnapshot } from "@/lib/live-snapshot";
 
-export const revalidate = 120;
+export const revalidate = 30;
 
 export const metadata: Metadata = {
-  title: "Indicadores financeiros",
-  description: "Aprenda Selic, CDI, IPCA, P/L, P/VP, ROE, Dividend Yield, vacância de FIIs, Sharpe e outros indicadores.",
+  title: "Estudos: cursos e indicadores financeiros",
+  description:
+    "Cursos do zero ao avançado (finanças pessoais, montar carteira, gestão de risco, economia, análise de ações, renda fixa, psicologia do investidor e fintech) e trilha de indicadores com testes e dados ao vivo.",
 };
 
-export default function IndicadoresPage() {
+export default async function IndicadoresPage() {
+  const live = await getLiveSnapshot();
+  const lessons = COURSES.reduce((s, c) => s + c.lessons.length, 0);
+  const concepts = INDICATOR_GROUPS.reduce((s, g) => s + g.items.length, 0);
   return (
     <>
       <section className="page-head fx-head">
         <PageFx variant="rain" />
         <div className="container">
-          <span className="eyebrow">Aprenda</span>
-          <h1>Indicadores financeiros</h1>
+          <span className="eyebrow">Estudos</span>
+          <h1>Aprenda finanças do zero ao avançado</h1>
           <p className="lead">
-            O que cada indicador mede, como calcular e, principalmente, como interpretar. Nenhum indicador sozinho diz se
-            um investimento é bom: eles são peças de uma análise maior. Escolha uma pasta por tema financeiro e depois o assunto.
+            {COURSES.length} cursos com {lessons} aulas e uma trilha de {concepts} indicadores, com testes rápidos, progresso salvo no seu
+            navegador e valores de mercado atualizados ao vivo. O conteúdo se baseia em livros de referência, artigos acadêmicos e
+            materiais do Banco Central, da CVM, da B3, da ANBIMA e do Tesouro Nacional.
           </p>
+          <nav className="study-jump" aria-label="Seções de estudo">
+            <a href="#cursos">Cursos</a><a href="#trilha">Trilha de indicadores</a><a href="#termometro">Termômetro do mercado</a>
+          </nav>
+        </div>
+      </section>
+      <section className="section-tight" id="cursos">
+        <div className="container">
+          <span className="eyebrow">Cursos</span>
+          <h2>Cursos por tema</h2>
+          <p className="lead-sm dim">Cada curso tem aulas curtas, pontos-chave, testes e a lista de referências usadas. Comece pelo nível básico se estiver no início.</p>
+          <CourseLibrary courses={COURSES} />
+        </div>
+      </section>
+      <section className="section-tight" id="trilha">
+        <div className="container">
+          <span className="eyebrow">Trilha de indicadores</span>
+          <h2>Indicadores em pastas, por nível</h2>
+          <p className="lead-sm dim">
+            O que cada indicador mede, como calcular e como interpretar. Nenhum indicador sozinho diz se um investimento é bom.
+            Filtre pelo nível, abra uma pasta e marque o que já aprendeu.
+          </p>
+          <IndicatorFolders groups={INDICATOR_GROUPS} live={live} />
         </div>
       </section>
       <section className="section-tight" id="termometro">
@@ -52,7 +82,6 @@ export default function IndicadoresPage() {
       </section>
       <section className="section-tight">
         <div className="container">
-          <IndicatorFolders groups={INDICATOR_GROUPS} />
           <div className="cta">
             <h2>Ficou com dúvida?</h2>
             <p className="lead" style={{ marginBottom: 20 }}>Pergunte ao FinAgent AI: ele explica qualquer indicador com exemplos e dados atuais.</p>
