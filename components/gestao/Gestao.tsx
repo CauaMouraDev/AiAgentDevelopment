@@ -252,6 +252,7 @@ function Workspace({ mode, data, onChange, onReset }: {
             </>
           )}
         </div>
+        {!empty && <Ratios mode={mode} data={data} dx={dx} />}
         {!empty && <Plan actions={dx.actions} picked={picked} onToggle={(id) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]))}
           onApply={(a) => { onChange(a.apply); setPicked((p) => p.filter((x) => x !== a.id)); }} />}
         <p className="gx-legal dim">Ferramenta educacional. Os cálculos são estimativas a partir dos números que você digitou e não são recomendação de produto financeiro.</p>
@@ -557,5 +558,61 @@ function Bars({ items, total }: { items: Array<[string, number]>; total: number 
         <li key={k}><span>{k}</span><span className="gx-bars-track" aria-hidden><span style={{ width: `${(v / Math.max(1, items[0][1])) * 100}%` }} /></span><span>{R$(v)} <small className="dim">{P(v / Math.max(1, total))}</small></span></li>
       ))}
     </ul>
+  );
+}
+
+
+/** Indicadores financeiros técnicos com fórmula e referência de mercado. */
+function Ratios({ mode, data, dx }: { mode: Mode; data: WorkspaceData; dx: Diagnosis }) {
+  const t = dx.totals;
+  const brl = (v: number) => (Number.isFinite(v) ? v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 }) : "—");
+  const pc = (v: number, d = 1) => (Number.isFinite(v) ? `${(v * 100).toFixed(d).replace(".", ",")}%` : "—");
+  const debts = data.debts.filter((x) => x.balance > 0);
+  const bal = debts.reduce((s, x) => s + x.balance, 0);
+  const wRate = bal > 0 ? debts.reduce((s, x) => s + x.balance * x.rate, 0) / bal / 100 : NaN; // % a.m. ponderada pelo saldo
+  const wAnnual = Number.isFinite(wRate) ? Math.pow(1 + wRate, 12) - 1 : NaN;
+  type R = { k: string; v: string; f: string; ref: string; tone: "good" | "mid" | "bad" | "na" };
+  const band = (v: number, good: (x: number) => boolean, bad: (x: number) => boolean): R["tone"] => (!Number.isFinite(v) ? "na" : good(v) ? "good" : bad(v) ? "bad" : "mid");
+  let rows: R[];
+  if (mode === "empresa") {
+    const b = data.business;
+    const cm = 1 - b.variablePct / 100 - b.taxPct / 100;
+    const safety = b.revenue > 0 && Number.isFinite(t.breakeven) ? (b.revenue - t.breakeven) / b.revenue : NaN;
+    const dol = t.profit > 0 ? (b.revenue * cm) / t.profit : NaN; // grau de alavancagem operacional
+    rows = [
+      { k: "Margem de contribuição", v: pc(cm), f: "1 − custos variáveis % − impostos %", ref: "quanto sobra de cada venda para pagar a estrutura", tone: band(cm, (x) => x >= 0.4, (x) => x < 0.2) },
+      { k: "Ponto de equilíbrio", v: brl(t.breakeven), f: "estrutura fixa ÷ margem de contribuição", ref: "faturamento mínimo para não ter prejuízo", tone: band(safety, (x) => x >= 0.2, (x) => x < 0) },
+      { k: "Margem de segurança", v: pc(safety), f: "(faturamento − ponto de equilíbrio) ÷ faturamento", ref: "20% ou mais é confortável", tone: band(safety, (x) => x >= 0.2, (x) => x < 0.05) },
+      { k: "Margem operacional", v: pc(t.margin), f: "lucro ÷ faturamento", ref: "positiva e estável ao longo dos meses", tone: band(t.margin, (x) => x >= 0.1, (x) => x < 0) },
+      { k: "Alavancagem operacional (GAO)", v: Number.isFinite(dol) ? `${dol.toFixed(1).replace(".", ",")}x` : "—", f: "margem de contribuição total ÷ lucro", ref: "1% a mais de vendas muda o lucro em GAO%; acima de 5x é sensível", tone: band(dol, (x) => x <= 3, (x) => x > 5) },
+      { k: "Fôlego de caixa", v: Number.isFinite(t.runway) ? `${t.runway.toFixed(1).replace(".", ",")} meses` : "—", f: "caixa ÷ estrutura mensal", ref: "3 meses ou mais", tone: band(t.runway, (x) => x >= 3, (x) => x < 1) },
+      { k: "Ciclo financeiro", v: `${t.cycle} dias`, f: "prazo médio de recebimento − prazo médio de pagamento", ref: "quanto menor, menos capital de giro é preciso", tone: band(t.cycle, (x) => x <= 0, (x) => x > 30) },
+      { k: "Custo médio das dívidas", v: Number.isFinite(wRate) ? `${pc(wRate, 2)} a.m. (${pc(wAnnual)} a.a.)` : "sem dívidas", f: "média das taxas ponderada pelo saldo", ref: "compare com a margem operacional e o CDI", tone: band(wRate, (x) => x < 0.015, (x) => x >= 0.03) },
+    ];
+  } else {
+    const nw = data.reserve + data.goals.reduce((s, g) => s + g.saved, 0) - t.debtBal;
+    rows = [
+      { k: "Taxa de poupança", v: pc(t.savingsRate), f: "(renda − despesas − parcelas) ÷ renda", ref: "20% ou mais (regra 50/30/20)", tone: band(t.savingsRate, (x) => x >= 0.2, (x) => x < 0.05) },
+      { k: "Comprometimento com dívidas", v: pc(t.income > 0 ? t.debtPay / t.income : NaN), f: "parcelas ÷ renda", ref: "o Banco Central acompanha esse indicador; acima de 30% é risco", tone: band(t.income > 0 ? t.debtPay / t.income : NaN, (x) => x <= 0.15, (x) => x > 0.3) },
+      { k: "Custos fixos sobre a renda", v: pc(t.income > 0 ? t.fixed / t.income : NaN), f: "despesas fixas ÷ renda", ref: "até 50% dá flexibilidade", tone: band(t.income > 0 ? t.fixed / t.income : NaN, (x) => x <= 0.5, (x) => x > 0.7) },
+      { k: "Cobertura da reserva", v: Number.isFinite(t.reserveMonths) ? `${t.reserveMonths.toFixed(1).replace(".", ",")} meses` : "—", f: "reserva ÷ (despesas essenciais + parcelas)", ref: "6 meses ou mais", tone: band(t.reserveMonths, (x) => x >= 6, (x) => x < 3) },
+      { k: "Custo médio das dívidas", v: Number.isFinite(wRate) ? `${pc(wRate, 2)} a.m. (${pc(wAnnual)} a.a.)` : "sem dívidas", f: "média das taxas ponderada pelo saldo", ref: "acima do CDI, quitar rende mais que investir", tone: band(wRate, (x) => x < 0.015, (x) => x >= 0.04) },
+      { k: "Dívida sobre renda anual", v: pc(t.income > 0 ? t.debtBal / (t.income * 12) : NaN), f: "saldo devedor ÷ (renda × 12)", ref: "excluindo financiamento imobiliário, até 30%", tone: band(t.income > 0 ? t.debtBal / (t.income * 12) : NaN, (x) => x <= 0.3, (x) => x > 0.6) },
+      { k: "Patrimônio líquido informado", v: brl(nw), f: "reserva + guardado nas metas − dívidas", ref: "deve crescer mês a mês", tone: band(nw, (x) => x > 0, (x) => x < 0) },
+    ];
+  }
+  return (
+    <details className="card gx-ratios" open>
+      <summary><span className="eyebrow">Painel técnico</span> Indicadores financeiros</summary>
+      <dl>
+        {rows.map((r) => (
+          <div key={r.k} className={`gx-ratio is-${r.tone}`}>
+            <dt>{r.k}</dt>
+            <dd><i aria-hidden />{r.v}</dd>
+            <small><code>{r.f}</code> · {r.ref}</small>
+          </div>
+        ))}
+      </dl>
+    </details>
   );
 }

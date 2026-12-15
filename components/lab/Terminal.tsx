@@ -21,6 +21,7 @@ const HELP = [
   "  cripto                   BTC, ETH e SOL agora (R$)",
   "  tesouro                  taxas do Tesouro Direto agora",
   "  status                   fontes e horário de cada dado",
+  "  leituras                 juro real, spreads e inflação implícita",
   "  juros 10000 12 5         R$ 10 mil a 12% a.a. por 5 anos",
   "  real 12                  quanto 12% a.a. rende acima do IPCA",
   "  meta 1000000 2000        meses até a meta com aporte mensal (taxa: CDI)",
@@ -60,6 +61,26 @@ function run(input: string, d: TermData): Array<Omit<Line, "id">> {
     }
     case "tesouro":
       return d.tesouro.length ? d.tesouro.map((t) => ({ kind: t.live ? "ok" as const : "dim" as const, text: `${t.name.padEnd(24)} ${t.label}${t.live ? "" : "  (último fechamento)"}` })) : [{ kind: "err", text: "Tesouro indisponível agora" }];
+    case "leituras": case "spread": {
+      const out: Array<Omit<Line, "id">> = [{ kind: "out", text: "leitura                    valor        cálculo" }];
+      const row = (k: string, v: string, f: string, ok = true) => out.push({ kind: ok ? "ok" : "err", text: `${k.padEnd(26)} ${v.padEnd(12)} ${f}` });
+      const rate = (t?: { label: string }) => { const m = t?.label.match(/(\d+,\d+)%/); return m ? Number(m[1].replace(",", ".")) : NaN; };
+      if (d.selic && d.ipca) { const r = ((1 + d.selic.v / 100) / (1 + d.ipca.v / 100) - 1) * 100; row("juro real ex-post", pct(r), "(1+Selic)/(1+IPCA 12m)−1", r >= 0); }
+      if (d.cdi && d.selic) row("spread CDI − Selic", `${Math.round((d.cdi.v - d.selic.v) * 100)} bps`, "CDI over − Selic meta");
+      if (d.poupanca && d.cdi) row("poupança / CDI", `${((d.poupanca.v / d.cdi.v) * 100).toFixed(1).replace(".", ",")}%`, "rendimento anualizado ÷ CDI");
+      const pre = d.tesouro.find((t) => /Prefixado/i.test(t.name)), ip = d.tesouro.find((t) => /IPCA/i.test(t.name));
+      const [rp, ri] = [rate(pre), rate(ip)];
+      if (Number.isFinite(rp) && Number.isFinite(ri)) {
+        const be = ((1 + rp / 100) / (1 + ri / 100) - 1) * 100;
+        row("inflação implícita", pct(be), "(1+pré)/(1+IPCA+ real)−1");
+        const yr = (n: string) => n.match(/\d{4}/)?.[0];
+        out.push({ kind: "dim", text: `  ${pre!.name} × ${ip!.name}: ${yr(pre!.name) === yr(ip!.name) ? "mesmo vencimento" : "vencimentos diferentes, leitura aproximada"}` });
+        if (d.ipca) out.push({ kind: "dim", text: `  ${be > d.ipca.v ? "mercado precifica inflação acima" : "mercado precifica inflação abaixo"} do IPCA 12m (${pct(d.ipca.v)})` });
+      }
+      if (out.length === 1) return [{ kind: "err", text: "leituras indisponíveis agora" }];
+      out.push({ kind: "dim", text: "  fontes: BCB (SGS) e Tesouro Direto · não é recomendação" });
+      return out;
+    }
     case "juros": {
       const [v, r, y] = [num(args[0]), num(args[1]), num(args[2])];
       if (![v, r, y].every(Number.isFinite) || v <= 0 || y <= 0 || y > 100) return [{ kind: "err", text: "uso: juros <valor> <taxa % a.a.> <anos>   ex.: juros 10000 12 5" }];
@@ -105,7 +126,7 @@ function deckOf(d: TermData, snap: LiveSnapshot): Deck[] {
     { cmd: "ibov", title: "Ibovespa", value: d.ibov ? `${d.ibov.v.toLocaleString("pt-BR", { maximumFractionDigits: 0 })} pts` : "indisponível", chg: tape("IBOV")?.chg, live: true },
     { cmd: "cripto", title: "Cripto em R$", value: btc ? `BTC ${brlc(btc.price)}` : "BTC, ETH, SOL", chg: btc?.chg, live: true },
     { cmd: "tesouro", title: "Tesouro Direto", value: tIpca ? `${tIpca.label.replace("IPCA + ", "IPCA+ ")}` : "taxas de agora", live: !!tIpca?.live },
-    { cmd: "real 14", label: "real", title: "Ganho real", value: d.ipca ? `14% − ${pct(d.ipca.v)}` : "acima da inflação" },
+    { cmd: "leituras", title: "Juro real e spreads", value: d.selic && d.ipca ? `real ${pct(((1 + d.selic.v / 100) / (1 + d.ipca.v / 100) - 1) * 100)}` : "leituras derivadas" },
     { cmd: "juros 10000 12 5", label: "juros", title: "Juros compostos", value: "10 mil · 12% · 5 anos" },
     { cmd: "meta 1000000 2000", label: "meta", title: "Meta no CDI", value: "1 mi · 2 mil/mês" },
   ];

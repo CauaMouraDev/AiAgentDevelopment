@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import type { AssetClass, ListedAsset } from "@/lib/market";
 import { fmtBRL, fmtBRLCompact, fmtCompact, fmtPct, trendClass } from "@/lib/format";
+import { AssetSheet } from "./AssetSheet";
 
 const CLASSES: Array<{ id: AssetClass; hint: string }> = [
   { id: "Ações", hint: "Empresas listadas na B3" },
@@ -23,6 +24,7 @@ export function VariableIncomeExplorer({ assets, updatedAt }: { assets: ListedAs
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<Sort>("volume");
   const [limit, setLimit] = useState(PAGE);
+  const [open, setOpen] = useState<string | null>(null);
 
   const counts = useMemo(() => {
     const c = new Map<AssetClass, number>();
@@ -52,7 +54,21 @@ export function VariableIncomeExplorer({ assets, updatedAt }: { assets: ListedAs
     );
   }, [assets, cls, sector, query, sort]);
 
-  const pick = (c: AssetClass) => { setCls(c); setSector("todos"); setLimit(PAGE); };
+  const pick = (c: AssetClass) => { setCls(c); setSector("todos"); setLimit(PAGE); setOpen(null); };
+
+  // Amplitude do pregão na classe/setor filtrados
+  const breadth = useMemo(() => {
+    const ch = rows.map((a) => a.changePercent).filter((x): x is number => x != null && Number.isFinite(x));
+    const up = ch.filter((x) => x > 0.05).length, down = ch.filter((x) => x < -0.05).length;
+    const sorted = [...ch].sort((a, b) => a - b);
+    const median = sorted.length ? sorted[Math.floor(sorted.length / 2)] : null;
+    const fin = rows.reduce((s, a) => s + (a.volume != null ? (cls === "Cripto" ? a.volume : a.volume * (a.price ?? 0)) : 0), 0);
+    const capW = rows.filter((a) => a.marketCap && a.changePercent != null);
+    const capSum = capW.reduce((s, a) => s + a.marketCap!, 0);
+    const weighted = capSum ? capW.reduce((s, a) => s + a.changePercent! * a.marketCap!, 0) / capSum : null;
+    return { up, down, flat: ch.length - up - down, n: ch.length, median, fin, weighted };
+  }, [rows, cls]);
+  const canSheet = cls !== "Cripto";
   const showCap = cls === "Ações" || cls === "Cripto";
 
   return (
@@ -91,6 +107,19 @@ export function VariableIncomeExplorer({ assets, updatedAt }: { assets: ListedAs
         </div>
       </div>
 
+      {breadth.n > 0 && (
+        <div className="breadth" aria-label="Resumo do pregão nos ativos filtrados">
+          <div className="breadth-bar" aria-hidden>
+            <i className="b-up" style={{ flex: breadth.up }} /><i className="b-flat" style={{ flex: breadth.flat }} /><i className="b-down" style={{ flex: breadth.down }} />
+          </div>
+          <dl className="breadth-kpis">
+            <div><dt>Altas · estáveis · quedas</dt><dd><span className="up">{breadth.up}</span> · {breadth.flat} · <span className="down">{breadth.down}</span></dd></div>
+            <div><dt>Variação mediana</dt><dd className={trendClass(breadth.median)}>{fmtPct(breadth.median, true)}</dd></div>
+            {breadth.weighted != null && <div><dt>Ponderada por valor de mercado</dt><dd className={trendClass(breadth.weighted)}>{fmtPct(breadth.weighted, true)}</dd></div>}
+            <div><dt>Volume financeiro {cls === "Cripto" ? "24h" : "estimado"}</dt><dd>{fmtBRLCompact(breadth.fin)}</dd></div>
+          </dl>
+        </div>
+      )}
       <div className="table-wrap" tabIndex={0} role="region" aria-label="Tabela de renda variável" style={{ marginTop: 14 }}>
         <table>
           <thead>
@@ -105,14 +134,22 @@ export function VariableIncomeExplorer({ assets, updatedAt }: { assets: ListedAs
           </thead>
           <tbody>
             {rows.slice(0, limit).map((a) => (
-              <tr key={a.assetClass + a.symbol}>
-                <td><strong>{a.symbol}</strong><div className="dim" style={{ maxWidth: 320, overflow: "hidden", textOverflow: "ellipsis" }}>{a.name}</div></td>
+              <Fragment key={a.assetClass + a.symbol}>
+              <tr className={open === a.symbol ? "is-open" : ""}>
+                <td>{canSheet ? (
+                  <button type="button" className="as-toggle" aria-expanded={open === a.symbol} onClick={() => setOpen(open === a.symbol ? null : a.symbol)}>
+                    <strong>{a.symbol}</strong><span className="as-toggle-l">{open === a.symbol ? "Fechar ficha" : "Ver ficha"}</span>
+                  </button>) : <strong>{a.symbol}</strong>}<div className="dim" style={{ maxWidth: 320, overflow: "hidden", textOverflow: "ellipsis" }}>{a.name}</div></td>
                 {sectors.length > 0 && <td className="muted">{a.sector ?? "—"}</td>}
                 <td className="num">{fmtBRL(a.price)}</td>
                 <td className={`num ${trendClass(a.changePercent)}`}>{fmtPct(a.changePercent, true)}</td>
                 <td className="num">{a.volume === null ? "—" : cls === "Cripto" ? fmtBRLCompact(a.volume) : fmtCompact(a.volume)}</td>
                 {showCap && <td className="num">{fmtBRLCompact(a.marketCap)}</td>}
               </tr>
+              {open === a.symbol && (
+                <tr className="as-row"><td colSpan={6}><AssetSheet symbol={a.symbol} /></td></tr>
+              )}
+              </Fragment>
             ))}
             {rows.length === 0 && (
               <tr><td colSpan={6} className="muted">Nenhum ativo encontrado com esses filtros.</td></tr>
