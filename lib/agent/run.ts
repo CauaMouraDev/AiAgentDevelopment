@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { SITE_CONTEXT, SYSTEM_PROMPT } from "./system-prompt";
 import { CLIENT_TOOLS, TOOL_LABELS, isToolName, runTool } from "./tools";
+import { groqStream, hasGroq, type GroqMessage, type GroqTool } from "./groq";
 
 export const MODEL = "claude-opus-5-5";
 const MAX_ITERATIONS = 8;
@@ -30,6 +31,7 @@ export async function runAgent(
   emit: (event: AgentEvent) => void,
   signal?: AbortSignal,
 ) {
+  if (hasGroq()) return runAgentGroq(history, emit, signal);
   const messages: Anthropic.Beta.BetaMessageParam[] = [...history];
   let jsonRetries = 0;
 
@@ -107,6 +109,71 @@ export async function runAgent(
         }),
       ),
     });
+
+    if (iteration === MAX_ITERATIONS - 1) {
+      emit({ type: "text", text: "\n\n_(Limite de etapas atingido. Tente reformular a pergunta em partes menores.)_" });
+    }
+  }
+
+  emit({ type: "done" });
+}
+
+const GROQ_TOOLS: GroqTool[] = CLIENT_TOOLS.map((t) => ({
+  type: "function",
+  function: { name: t.name, description: t.description ?? "", parameters: t.input_schema },
+}));
+
+const GROQ_NOTE =
+  "Neste ambiente a ferramenta web_search não está disponível: para fatos recentes use ultimas_noticias e, " +
+  "se não encontrar, diga que não conseguiu confirmar. Chame as ferramentas pelo mecanismo de função, nunca escreva a chamada no texto.";
+
+/** Mesmo loop de ferramentas do FinAgent, usando o Groq. */
+async function runAgentGroq(
+  history: Anthropic.Beta.BetaMessageParam[],
+  emit: (event: AgentEvent) => void,
+  signal?: AbortSignal,
+) {
+  const messages: GroqMessage[] = [
+    { role: "system", content: `${SYSTEM_PROMPT}\n\n${SITE_CONTEXT}\n\nData de hoje: ${todayBR()}.\n\n${GROQ_NOTE}` },
+    ...history.map(
+      (m): GroqMessage =>
+        m.role === "user"
+          ? { role: "user", content: typeof m.content === "string" ? m.content : "" }
+          : { role: "assistant", content: typeof m.content === "string" ? m.content : "" },
+    ),
+  ];
+
+  for (let iteration = 0; iteration < MAX_ITERATIONS; iteration++) {
+    const out = await groqStream(
+      { messages, tools: GROQ_TOOLS, max_tokens: 8000, temperature: 0.3 },
+      (delta) => emit({ type: "text", text: delta }),
+      signal,
+    );
+
+    if (out.toolCalls.length === 0) {
+      if (out.finishReason === "length") emit({ type: "text", text: "\n\n_(Resposta cortada pelo limite de tamanho.)_" });
+      break;
+    }
+
+    messages.push({ role: "assistant", content: out.text || null, tool_calls: out.toolCalls });
+    for (const t of out.toolCalls) {
+      const name = t.function.name;
+      emit({ type: "tool", name, label: isToolName(name) ? TOOL_LABELS[name] : name });
+    }
+    const results = await Promise.all(
+      out.toolCalls.map((t) => {
+        let input: unknown = {};
+        try {
+          input = t.function.arguments ? JSON.parse(t.function.arguments) : {};
+        } catch {
+          return Promise.resolve({ content: "Argumentos da ferramenta em JSON inválido.", isError: true });
+        }
+        return runTool(t.function.name, input);
+      }),
+    );
+    out.toolCalls.forEach((t, i) =>
+      messages.push({ role: "tool", tool_call_id: t.id, content: (results[i].isError ? "ERRO: " : "") + results[i].content }),
+    );
 
     if (iteration === MAX_ITERATIONS - 1) {
       emit({ type: "text", text: "\n\n_(Limite de etapas atingido. Tente reformular a pergunta em partes menores.)_" });

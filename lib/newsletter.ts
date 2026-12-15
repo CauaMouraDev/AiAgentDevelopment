@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { unstable_cache } from "next/cache";
 import { RADAR } from "@/content/radar";
 import { MODEL } from "@/lib/agent/run";
+import { groqComplete, hasGroq } from "@/lib/agent/groq";
 import { SYSTEM_PROMPT } from "@/lib/agent/system-prompt";
 import { getCryptoQuotes, getMacroIndicators, getQuotes } from "@/lib/market";
 import { getNews, pickHeadlines } from "@/lib/news";
@@ -41,6 +42,43 @@ Regras adicionais:
 - Responda apenas com a newsletter, sem comentários antes ou depois.
 `.trim();
 
+async function generateGroq(userPrompt: string) {
+  const out = await groqComplete({
+    messages: [
+      { role: "system", content: `${SYSTEM_PROMPT}\n\n${NEWSLETTER_INSTRUCTIONS}` },
+      { role: "user", content: userPrompt },
+    ],
+    max_tokens: 6000,
+    temperature: 0.3,
+  });
+  if (out.finishReason === "length") throw new Error("Newsletter cortada pelo limite de tamanho.");
+  return out.text.trim();
+}
+
+async function generateAnthropic(userPrompt: string) {
+  const message = await new Anthropic().beta.messages
+    .stream({
+      model: MODEL,
+      max_tokens: 32000,
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      output_config: { effort: "medium" },
+      system: [
+        { type: "text", text: SYSTEM_PROMPT },
+        { type: "text", text: NEWSLETTER_INSTRUCTIONS },
+      ],
+      messages: [{ role: "user", content: userPrompt }],
+    })
+    .finalMessage();
+  if (message.stop_reason === "refusal") throw new Error("Geração da newsletter recusada pelo modelo.");
+  if (message.stop_reason === "max_tokens") throw new Error("Newsletter cortada pelo limite de tamanho.");
+  return message.content
+    .filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text")
+    .map((b) => b.text)
+    .join("")
+    .trim();
+}
+
 async function generate(date: string): Promise<Newsletter> {
   const [news, macro, stocks, fiis, crypto] = await Promise.all([
     getNews().catch(() => null),
@@ -57,42 +95,13 @@ async function generate(date: string): Promise<Newsletter> {
         .join("\n")
     : "Manchetes indisponíveis hoje: escreva 'notícias indisponíveis' na seção de notícias.";
 
-  const client = new Anthropic();
-  const convo: Anthropic.Beta.BetaMessageParam[] = [
-    {
-      role: "user",
-      content:
-        `Escreva a newsletter de ${date}.\n\n` +
-        `<manchetes fontes="InfoMoney, Bloomberg Línea e Google News">\n${headlinesBlock}\n</manchetes>\n\n` +
-        `<dados_de_mercado>\n${marketData}\n</dados_de_mercado>`,
-    },
-  ];
+  const userPrompt =
+    `Escreva a newsletter de ${date}.\n\n` +
+    `<manchetes fontes="InfoMoney, Bloomberg Línea e Google News">\n${headlinesBlock}\n</manchetes>\n\n` +
+    `<dados_de_mercado>\n${marketData}\n</dados_de_mercado>`;
 
-  const message = await client.beta.messages
-      .stream({
-        model: MODEL,
-        max_tokens: 32000,
-        betas: ["server-side-fallback-2026-07-01"],
-        fallbacks: "default",
-        output_config: { effort: "medium" },
-        system: [
-          { type: "text", text: SYSTEM_PROMPT },
-          { type: "text", text: NEWSLETTER_INSTRUCTIONS },
-        ],
-        messages: convo,
-      })
-      .finalMessage();
-
-  if (message.stop_reason === "refusal") throw new Error("Geração da newsletter recusada pelo modelo.");
-
-  const markdown = message.content
-    .filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text")
-    .map((b) => b.text)
-    .join("")
-    .trim();
+  const markdown = hasGroq() ? await generateGroq(userPrompt) : await generateAnthropic(userPrompt);
   if (!markdown) throw new Error("Newsletter vazia.");
-
-  if (message.stop_reason === "max_tokens") throw new Error("Newsletter cortada pelo limite de tamanho.");
 
   // Fontes: as manchetes que a newsletter efetivamente linkou
   const sources = new Map<string, string>();

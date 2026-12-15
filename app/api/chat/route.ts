@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { runAgent, type AgentEvent } from "@/lib/agent/run";
+import { GroqError, hasGroq } from "@/lib/agent/groq";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
@@ -15,8 +16,8 @@ const Body = z.object({
 });
 
 export async function POST(req: Request) {
-  if (!process.env.ANTHROPIC_API_KEY) {
-    return Response.json({ error: "O FinAgent AI ainda não foi configurado (ANTHROPIC_API_KEY ausente)." }, { status: 503 });
+  if (!hasGroq() && !process.env.ANTHROPIC_API_KEY) {
+    return Response.json({ error: "O FinAgent AI ainda não foi configurado (chave de IA ausente)." }, { status: 503 });
   }
   const limit = rateLimit(`chat:${clientIp(req)}`, 20, 10 * 60 * 1000);
   if (!limit.allowed) {
@@ -43,7 +44,9 @@ export async function POST(req: Request) {
       } catch (err) {
         console.error("FinAgent error", err);
         let message = "O FinAgent está indisponível no momento. Tente novamente em instantes.";
-        if (err instanceof Anthropic.AuthenticationError) message = "O FinAgent não está configurado (chave da API ausente ou inválida).";
+        if (err instanceof GroqError && (err.status === 401 || err.status === 403)) message = "O FinAgent não está configurado (chave da API ausente ou inválida).";
+        else if (err instanceof GroqError && err.status === 429) message = "O FinAgent está com muita demanda agora. Tente em instantes.";
+        else if (err instanceof Anthropic.AuthenticationError) message = "O FinAgent não está configurado (chave da API ausente ou inválida).";
         else if (err instanceof Anthropic.RateLimitError) message = "O FinAgent está com muita demanda agora. Tente em instantes.";
         if (!req.signal.aborted) send({ type: "error", message });
       } finally {

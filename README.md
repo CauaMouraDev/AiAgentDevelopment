@@ -53,7 +53,7 @@ Se o modelo recusar um pedido, a API tenta novamente em um modelo alternativo (`
 
 ```bash
 npm install
-cp .env.example .env.local   # preencha ANTHROPIC_API_KEY (e BRAPI_TOKEN para cotações completas)
+cp .env.example .env.local   # preencha GROQ_API_KEY (e BRAPI_TOKEN para cotações completas)
 npm run dev
 ```
 
@@ -63,7 +63,9 @@ Acesse http://localhost:3000.
 
 | Variável | Obrigatória | Uso |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | Sim | FinAgent AI e newsletter |
+| `GROQ_API_KEY` | Sim* | FinAgent AI e newsletter (Groq, prioridade) |
+| `GROQ_MODEL` | Não | Modelo do Groq (padrão: o melhor disponível na conta) |
+| `ANTHROPIC_API_KEY` | Sim* | Alternativa ao Groq (*basta uma das duas chaves) |
 | `BRAPI_TOKEN` | Recomendada | Cotações da B3. Sem token, a brapi só responde PETR4, VALE3, ITUB4 e MGLU3 |
 | `CRON_SECRET` | Para a newsletter | Protege `/api/newsletter`, chamado pelo agendamento diário |
 | `NEXT_PUBLIC_SITE_URL` | Não | URL pública, para imagens de compartilhamento |
