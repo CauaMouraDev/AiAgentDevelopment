@@ -1,14 +1,48 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
+
+/** E-mail inscrito neste aparelho: só para oferecer o cancelamento quando a pessoa voltar. */
+const STORE = "mx-newsletter";
+
+type Status = { kind: "idle" | "ok" | "error" | "busy"; msg?: string };
+
+async function post(url: string, body: unknown) {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  }).catch(() => null);
+  const data = await res?.json().catch(() => ({}));
+  return { ok: Boolean(res?.ok), error: (data?.error as string | undefined) ?? "Não foi possível concluir agora." };
+}
 
 export function NewsletterForm({ mode = "subscribe" }: { mode?: "subscribe" | "unsubscribe" }) {
   const id = useId();
   const [email, setEmail] = useState("");
   const [consent, setConsent] = useState(false);
-  const [status, setStatus] = useState<{ kind: "idle" | "ok" | "error" | "busy"; msg?: string }>({ kind: "idle" });
+  const [status, setStatus] = useState<Status>({ kind: "idle" });
+  // Inscrição feita neste aparelho (mostra a confirmação com a opção de cancelar)
+  const [subscribed, setSubscribed] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [cancelled, setCancelled] = useState(false);
   const sub = mode === "subscribe";
+
+  useEffect(() => {
+    if (!sub) return;
+    try {
+      const saved = localStorage.getItem(STORE);
+      if (saved) setSubscribed(saved);
+    } catch {}
+  }, [sub]);
+
+  function remember(value: string | null) {
+    try {
+      if (value) localStorage.setItem(STORE, value);
+      else localStorage.removeItem(STORE);
+    } catch {}
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -17,20 +51,68 @@ export function NewsletterForm({ mode = "subscribe" }: { mode?: "subscribe" | "u
       return;
     }
     setStatus({ kind: "busy" });
-    const res = await fetch(sub ? "/api/newsletter/subscribe" : "/api/newsletter/unsubscribe", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(sub ? { email, consent } : { email }),
-    }).catch(() => null);
-    const data = await res?.json().catch(() => ({}));
-    if (res?.ok) {
-      setStatus({
-        kind: "ok",
-        msg: sub ? "Inscrição registrada. Você pode cancelar quando quiser." : "Pronto: se este e-mail estava inscrito, ele foi removido da lista.",
-      });
-      setEmail("");
-      setConsent(false);
-    } else setStatus({ kind: "error", msg: data?.error ?? "Não foi possível concluir agora." });
+    const value = email.trim().toLowerCase();
+    const r = await post(sub ? "/api/newsletter/subscribe" : "/api/newsletter/unsubscribe", sub ? { email: value, consent } : { email: value });
+    if (!r.ok) {
+      setStatus({ kind: "error", msg: r.error });
+      return;
+    }
+    setEmail("");
+    setConsent(false);
+    if (sub) {
+      remember(value);
+      setSubscribed(value);
+      setCancelled(false);
+      setConfirming(false);
+      setStatus({ kind: "idle" });
+    } else {
+      remember(null);
+      setStatus({ kind: "ok", msg: "Pronto: se este e-mail estava inscrito, ele foi removido da lista." });
+    }
+  }
+
+  async function cancel() {
+    if (!subscribed) return;
+    setStatus({ kind: "busy" });
+    const r = await post("/api/newsletter/unsubscribe", { email: subscribed });
+    if (!r.ok) {
+      setStatus({ kind: "error", msg: r.error });
+      return;
+    }
+    remember(null);
+    setSubscribed(null);
+    setConfirming(false);
+    setCancelled(true);
+    setStatus({ kind: "ok", msg: "Inscrição cancelada. Você não vai mais receber a Monixing Daily." });
+  }
+
+  if (sub && subscribed) {
+    return (
+      <div className="nl-form nl-done" role="region" aria-labelledby={`${id}-done`}>
+        <p id={`${id}-done`} className="nl-done-title">
+          <span className="nl-check" aria-hidden>✓</span> Inscrição confirmada para <strong>{subscribed}</strong>
+        </p>
+        <p className="muted nl-done-text">A Monixing Daily chega todo dia útil. Mudou de ideia? Você pode cancelar agora ou quando quiser.</p>
+        {confirming ? (
+          <div className="nl-actions">
+            <span>Cancelar a inscrição de {subscribed}?</span>
+            <button type="button" className="btn btn-danger" onClick={cancel} disabled={status.kind === "busy"}>
+              Confirmar cancelamento
+            </button>
+            <button type="button" className="btn btn-ghost" onClick={() => setConfirming(false)} disabled={status.kind === "busy"}>
+              Manter inscrição
+            </button>
+          </div>
+        ) : (
+          <div className="nl-actions">
+            <button type="button" className="btn btn-ghost" onClick={() => setConfirming(true)}>
+              Cancelar inscrição
+            </button>
+          </div>
+        )}
+        <p role="status" aria-live="polite" className={status.kind === "error" ? "down" : "sr-only"}>{status.msg ?? ""}</p>
+      </div>
+    );
   }
 
   return (
@@ -57,6 +139,12 @@ export function NewsletterForm({ mode = "subscribe" }: { mode?: "subscribe" | "u
       <p id={`${id}-status`} role="status" aria-live="polite" className={status.kind === "ok" ? "up" : status.kind === "error" ? "down" : "sr-only"}>
         {status.msg ?? ""}
       </p>
+      {sub && cancelled && <p className="muted nl-again">Quer voltar a receber? É só se inscrever de novo acima.</p>}
+      {sub && !cancelled && (
+        <p className="muted nl-again">
+          Já é inscrito? <Link href="/newsletter/cancelar">Cancelar inscrição</Link>
+        </p>
+      )}
     </form>
   );
 }

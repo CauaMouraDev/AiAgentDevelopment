@@ -133,7 +133,7 @@ const GROQ_NOTE =
 
 /** Perguntas com números ou sobre mercado exigem ao menos uma ferramenta antes da resposta. */
 const NEEDS_TOOL =
-  /\d|selic|cdi|ipca|infla|poupan|rend|render|juros|simul|aplica|invest|cota|pre[çc]o|d[óo]lar|bitcoin|cripto|a[çc][ãa]o|fii|tesouro|cdb|lci|lca|ibov|not[íi]cia/i;
+  /selic|cdi|ipca|infla|poupan|rend[ea]|render|rentab|juros|simul|aplica|cota[çc]|pre[çc]o d|d[óo]lar|bitcoin|cripto|a[çc][õo]es|\ba[çc][ãa]o\b|\bfiis?\b|tesouro|\bcdb|\blci|\blca|ibov|not[íi]cia|\b[A-Z]{4}\d{1,2}\b/i;
 
 /** Mesmo loop de ferramentas do FinAgent, usando o Groq. */
 async function runAgentGroq(
