@@ -128,6 +128,7 @@ const GROQ_NOTE =
   "se não encontrar, diga que não conseguiu confirmar. Chame as ferramentas pelo mecanismo de função, nunca escreva a chamada no texto. " +
   "OBRIGATÓRIO: qualquer valor de rendimento, IR, simulação, comparação, taxa ou cotação deve vir de uma ferramenta; " +
   "nunca calcule de cabeça, mesmo que peçam resposta curta. Copie os números e a alíquota exatamente como a ferramenta devolveu. " +
+  "Não mostre ao usuário os nomes internos das ferramentas (ex.: calcular_juros_compostos); descreva o que faz em linguagem simples. " +
   "IR regressivo por dias corridos: até 180 = 22,5%; 181 a 360 = 20%; 361 a 720 = 17,5%; acima de 720 = 15% (1 ano = 365 dias = 17,5%).";
 
 /** Perguntas com números ou sobre mercado exigem ao menos uma ferramenta antes da resposta. */
