@@ -16,7 +16,7 @@ import { Lab } from "@/components/lab/Lab";
 import { Learn } from "@/components/learn/Learn";
 import { FearGreed } from "@/components/sentiment/FearGreed";
 
-export const revalidate = 60;
+export const revalidate = 30;
 
 const SERVICES = [
   {

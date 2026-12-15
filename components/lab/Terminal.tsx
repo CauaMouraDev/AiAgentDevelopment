@@ -1,17 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import type { Ind, LiveSnapshot } from "@/lib/live-types";
+import { useAgo, useLive } from "@/components/brand/useLive";
 
-type Ind = { v: number; ref: string } | null;
-export type TermData = {
-  selic: Ind; cdi: Ind; ipca: Ind; poupanca: Ind; dolar: Ind;
-  cripto: Array<{ sym: string; name: string; price: number; chg: number | null }>;
-  tesouro: Array<{ name: string; label: string }>;
-};
+export type TermData = LiveSnapshot["term"];
 
 type Line = { id: number; kind: "cmd" | "out" | "ok" | "err" | "dim"; text: string };
 
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const brl4 = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: 4, maximumFractionDigits: 4 });
 const pct = (v: number) => `${v.toFixed(2).replace(".", ",")}%`;
 const num = (s: string | undefined) => (s == null ? NaN : Number(s.replace(/\./g, "").replace(",", ".").replace(/[^\d.-]/g, "")));
 const calm = () => document.documentElement.dataset.motion === "off" || matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -19,20 +17,20 @@ const calm = () => document.documentElement.dataset.motion === "off" || matchMed
 const HELP = [
   "comandos disponíveis:",
   "  taxas                    Selic, CDI, IPCA e poupança de hoje",
-  "  selic | cdi | ipca | poupanca | dolar",
+  "  selic | cdi | ipca | poupanca | dolar | ibov",
   "  cripto                   BTC, ETH e SOL agora (R$)",
-  "  tesouro                  maiores taxas do Tesouro Direto",
+  "  tesouro                  taxas do Tesouro Direto agora",
+  "  status                   fontes e horário de cada dado",
   "  juros 10000 12 5         R$ 10 mil a 12% a.a. por 5 anos",
   "  real 12                  quanto 12% a.a. rende acima do IPCA",
   "  meta 1000000 2000        meses até a meta com aporte mensal (taxa: CDI)",
   "  limpar                   limpa a tela",
 ];
-const SUGGEST = ["taxas", "cripto", "tesouro", "juros 10000 12 5", "meta 1000000 2000", "real 14"];
 
 function run(input: string, d: TermData): Array<Omit<Line, "id">> {
   const [cmd, ...args] = input.trim().toLowerCase().split(/\s+/);
   const ind = (label: string, x: Ind, unit = "a.a.") =>
-    x ? [{ kind: "ok" as const, text: `${label.padEnd(10)} ${unit === "R$" ? brl(x.v) : pct(x.v) + " " + unit}` }, { kind: "dim" as const, text: `           referência ${x.ref}` }]
+    x ? [{ kind: "ok" as const, text: `${label.padEnd(10)} ${unit === "R$" ? brl4(x.v) : pct(x.v) + " " + unit}` }, { kind: "dim" as const, text: `           referência ${x.ref}` }]
       : [{ kind: "err" as const, text: `${label}: dado indisponível agora` }];
   switch (cmd) {
     case "": return [];
@@ -42,6 +40,18 @@ function run(input: string, d: TermData): Array<Omit<Line, "id">> {
     case "ipca": return ind("IPCA 12m", d.ipca, "em 12 meses");
     case "poupanca": case "poupança": return ind("Poupança", d.poupanca, "a.a. (rendimento do mês, anualizado)");
     case "dolar": case "dólar": case "usd": return ind("Dólar", d.dolar, "R$");
+    case "ibov": case "ibovespa": return d.ibov
+      ? [{ kind: "ok", text: `Ibovespa  ${d.ibov.v.toLocaleString("pt-BR", { maximumFractionDigits: 0 })} pts` }, { kind: "dim", text: `          ${d.ibov.ref}` }]
+      : [{ kind: "err", text: "Ibovespa: dado indisponível agora" }];
+    case "status": return [
+      { kind: "out", text: "fonte                     dado                        atualização" },
+      { kind: "dim", text: "Banco Central (SGS/PTAX)  Selic, CDI, IPCA, poupança  quando o BCB publica" },
+      { kind: "dim", text: "Yahoo Finance             dólar e euro à vista        a cada minuto" },
+      { kind: "dim", text: "B3 via Yahoo Finance      Ibovespa e ações            atraso de 15 min (regra da B3)" },
+      { kind: "dim", text: "CoinGecko                 BTC, ETH, SOL               a cada minuto" },
+      { kind: "dim", text: "Tesouro Direto            taxas dos títulos           vitrine oficial, ao longo do dia" },
+      { kind: "ok", text: "este terminal sincroniza com as fontes a cada 15 s" },
+    ];
     case "taxas": return [...ind("Selic", d.selic), ...ind("CDI", d.cdi), ...ind("IPCA 12m", d.ipca, "em 12 meses"), ...ind("Poupança", d.poupanca, "a.a. (mês anualizado)")].filter((l) => l.kind !== "dim");
     case "cripto": case "btc": case "eth": case "sol": {
       const list = cmd === "cripto" ? d.cripto : d.cripto.filter((c) => c.sym.toLowerCase() === cmd);
@@ -49,7 +59,7 @@ function run(input: string, d: TermData): Array<Omit<Line, "id">> {
       return list.map((c) => ({ kind: (c.chg ?? 0) >= 0 ? "ok" : "err", text: `${c.sym.padEnd(5)} ${brl(c.price).padStart(16)}   ${c.chg == null ? "—" : (c.chg > 0 ? "▲ " : "▼ ") + pct(Math.abs(c.chg))} 24h` }));
     }
     case "tesouro":
-      return d.tesouro.length ? d.tesouro.map((t) => ({ kind: "ok", text: `${t.name.padEnd(24)} ${t.label}` })) : [{ kind: "err", text: "Tesouro indisponível agora" }];
+      return d.tesouro.length ? d.tesouro.map((t) => ({ kind: t.live ? "ok" as const : "dim" as const, text: `${t.name.padEnd(24)} ${t.label}${t.live ? "" : "  (último fechamento)"}` })) : [{ kind: "err", text: "Tesouro indisponível agora" }];
     case "juros": {
       const [v, r, y] = [num(args[0]), num(args[1]), num(args[2])];
       if (![v, r, y].every(Number.isFinite) || v <= 0 || y <= 0 || y > 100) return [{ kind: "err", text: "uso: juros <valor> <taxa % a.a.> <anos>   ex.: juros 10000 12 5" }];
@@ -81,9 +91,33 @@ function run(input: string, d: TermData): Array<Omit<Line, "id">> {
   }
 }
 
+const brlc = (v: number) => v >= 1e6 ? `R$ ${(v / 1e6).toFixed(2).replace(".", ",")} mi` : v >= 1e3 ? `R$ ${(v / 1e3).toFixed(1).replace(".", ",")} mil` : brl(v);
+const chgText = (c: number | null | undefined) => (c == null ? null : `${c >= 0 ? "▲" : "▼"} ${pct(Math.abs(c))}`);
+
+type Deck = { cmd: string; label?: string; title: string; value: string; chg?: number | null; live?: boolean };
+function deckOf(d: TermData, snap: LiveSnapshot): Deck[] {
+  const tape = (k: string) => snap.tape.find((t) => t.k === k);
+  const btc = d.cripto.find((c) => c.sym === "BTC");
+  const tIpca = d.tesouro.find((t) => /IPCA/.test(t.name));
+  return [
+    { cmd: "taxas", title: "Juros e inflação", value: d.selic ? `Selic ${pct(d.selic.v)}` : "Selic, CDI, IPCA" },
+    { cmd: "dolar", title: "Dólar à vista", value: d.dolar ? brl4(d.dolar.v) : "indisponível", chg: tape("USDBRL")?.chg, live: true },
+    { cmd: "ibov", title: "Ibovespa", value: d.ibov ? `${d.ibov.v.toLocaleString("pt-BR", { maximumFractionDigits: 0 })} pts` : "indisponível", chg: tape("IBOV")?.chg, live: true },
+    { cmd: "cripto", title: "Cripto em R$", value: btc ? `BTC ${brlc(btc.price)}` : "BTC, ETH, SOL", chg: btc?.chg, live: true },
+    { cmd: "tesouro", title: "Tesouro Direto", value: tIpca ? `${tIpca.label.replace("IPCA + ", "IPCA+ ")}` : "taxas de agora", live: !!tIpca?.live },
+    { cmd: "real 14", label: "real", title: "Ganho real", value: d.ipca ? `14% − ${pct(d.ipca.v)}` : "acima da inflação" },
+    { cmd: "juros 10000 12 5", label: "juros", title: "Juros compostos", value: "10 mil · 12% · 5 anos" },
+    { cmd: "meta 1000000 2000", label: "meta", title: "Meta no CDI", value: "1 mi · 2 mil/mês" },
+  ];
+}
+
 /** Terminal de comandos: respostas com dados reais, digitadas na tela como num console. */
-export function Terminal({ data }: { data: TermData }) {
-  const [lines, setLines] = useState<Line[]>([{ id: 0, kind: "dim", text: 'FinAgent terminal v1 · digite "ajuda" ou toque num comando abaixo' }]);
+export function Terminal({ initial }: { initial: LiveSnapshot }) {
+  const { snap, syncedAt, status, moves, rev } = useLive(initial);
+  const data = snap.term;
+  const ago = useAgo(syncedAt);
+  const deck = deckOf(data, snap);
+  const [lines, setLines] = useState<Line[]>([{ id: 0, kind: "dim", text: 'FinAgent terminal v2 · dados sincronizados com as fontes · digite "ajuda" ou escolha um comando abaixo' }]);
   const [value, setValue] = useState("");
   const [typing, setTyping] = useState(false);
   const hist = useRef<string[]>([]);
@@ -144,7 +178,15 @@ export function Terminal({ data }: { data: TermData }) {
 
   return (
     <div className="term" ref={box} onClick={() => input.current?.focus({ preventScroll: true })}>
-      <div className="term-bar" aria-hidden><i /><i /><i /><span>finagent@monixing: ~</span></div>
+      <div className="term-bar">
+        <span aria-hidden className="term-dots"><i /><i /><i /></span>
+        <span className="term-path" aria-hidden>finagent@monixing: ~</span>
+        <span className={`term-sync is-${status}`} role="status" aria-live="off">
+          <i aria-hidden />
+          {status === "error" ? "reconectando" : status === "sync" ? "sincronizando" : "ao vivo"}
+          {ago != null && status !== "sync" && <b>{ago < 2 ? "agora" : `há ${ago}s`}</b>}
+        </span>
+      </div>
       <div className="term-screen" ref={screen} role="log" aria-live="polite" aria-label="Saída do terminal">
         {lines.map((l) => (
           <div key={l.id} className={`term-l term-${l.kind}`}>{l.kind === "cmd" ? <><b>$</b> {l.text}</> : l.text || " "}</div>
@@ -162,8 +204,26 @@ export function Terminal({ data }: { data: TermData }) {
           <span className="term-caret" aria-hidden />
         </form>
       </div>
-      <div className="term-chips">
-        {SUGGEST.map((s) => <button key={s} type="button" onClick={(e) => { e.stopPropagation(); if (!typing) exec(s); }}>{s}</button>)}
+      <div className="term-deck" role="group" aria-label="Comandos rápidos">
+        {deck.map((c, i) => {
+          const key = c.cmd === "dolar" ? "USDBRL" : c.cmd === "ibov" ? "IBOV" : c.cmd === "cripto" ? "BTC" : "";
+          const mv = key ? moves[key] : undefined;
+          return (
+            <button key={c.cmd} type="button" className={`td-card${c.live ? " is-live" : ""}`} onClick={(e) => { e.stopPropagation(); if (!typing) exec(c.cmd); }}
+              aria-label={`Executar ${c.cmd}: ${c.title}, ${c.value}`}>
+              <span className="td-top">
+                <span className="td-n" aria-hidden>{String(i + 1).padStart(2, "0")}</span>
+                <span className="td-cmd" title={c.cmd}><b aria-hidden>›</b> {c.label ?? c.cmd}</span>
+                {c.live && <i className="td-dot" aria-hidden />}
+              </span>
+              <span className="td-title">{c.title}</span>
+              <span className="td-val">
+                <span key={mv ? `${c.cmd}-${rev}` : c.cmd} className={mv ? (mv > 0 ? "flash-up" : "flash-down") : undefined}>{c.value}</span>
+                {chgText(c.chg) && <em className={(c.chg ?? 0) >= 0 ? "up" : "down"}>{chgText(c.chg)}</em>}
+              </span>
+            </button>
+          );
+        })}
       </div>
     </div>
   );

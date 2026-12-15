@@ -3,10 +3,10 @@
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
-const INTERVAL_MS = 60_000;
+const INTERVAL_MS = 30_000;
 
 /**
- * Mantém a página aberta em dia: a cada minuto (com a aba visível) pede ao servidor os dados novos
+ * Mantém a página aberta em dia: a cada 30 s (com a aba visível) pede ao servidor os dados novos
  * sem recarregar a página, preservando filtros, rolagem e a conversa com o FinAgent.
  * Ao voltar para a aba depois de um tempo, atualiza na hora.
  */
