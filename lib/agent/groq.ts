@@ -8,10 +8,11 @@ const BASE = process.env.GROQ_BASE_URL ?? "https://api.groq.com/openai/v1";
 /** Ordem de preferência; GROQ_MODEL (opcional) tem prioridade. */
 const PREFERRED = [
   "openai/gpt-oss-120b",
+  "meta-llama/llama-4-scout-17b-16e-instruct",
   "moonshotai/kimi-k2-instruct-0905",
-  "moonshotai/kimi-k2-instruct",
   "llama-3.3-70b-versatile",
   "openai/gpt-oss-20b",
+  "meta-llama/llama-4-maverick-17b-128e-instruct",
 ];
 
 export class GroqError extends Error {
@@ -37,26 +38,56 @@ async function fail(res: Response): Promise<never> {
   throw new GroqError(res.status, `Groq ${res.status}: ${msg}`);
 }
 
-let modelCache: { id: string; at: number } | null = null;
+let modelCache: { ids: string[]; at: number } | null = null;
 
-/** Escolhe o modelo: GROQ_MODEL, ou o primeiro da lista de preferência disponível na conta. */
-export async function groqModel(): Promise<string> {
-  if (process.env.GROQ_MODEL) return process.env.GROQ_MODEL;
-  if (modelCache && Date.now() - modelCache.at < 6 * 60 * 60 * 1000) return modelCache.id;
-  let id = PREFERRED[0];
+/**
+ * Modelos candidatos, em ordem: GROQ_MODEL (se houver) e depois os da lista de preferência
+ * disponíveis na conta. Cada modelo tem sua própria cota por minuto no Groq, então quando um
+ * bate no limite a chamada segue para o próximo.
+ */
+export async function groqModels(): Promise<string[]> {
+  const forced = process.env.GROQ_MODEL ? [process.env.GROQ_MODEL] : [];
+  if (modelCache && Date.now() - modelCache.at < 6 * 60 * 60 * 1000) return [...new Set([...forced, ...modelCache.ids])];
+  let ids = PREFERRED.slice(0, 3);
   try {
     const res = await fetch(`${BASE}/models`, { headers: headers(), cache: "no-store" });
     if (res.status === 401 || res.status === 403) await fail(res);
     if (res.ok) {
       const data = (await res.json()) as { data?: Array<{ id: string; active?: boolean }> };
       const available = new Set((data.data ?? []).filter((m) => m.active !== false).map((m) => m.id));
-      id = PREFERRED.find((m) => available.has(m)) ?? id;
+      const found = PREFERRED.filter((m) => available.has(m));
+      if (found.length) ids = found;
     }
   } catch (err) {
     if (err instanceof GroqError) throw err;
   }
-  modelCache = { id, at: Date.now() };
-  return id;
+  modelCache = { ids, at: Date.now() };
+  return [...new Set([...forced, ...ids])];
+}
+
+/** POST em chat/completions tentando os modelos em ordem; pula os que estão no limite ou indisponíveis. */
+async function post(body: Record<string, unknown>, signal?: AbortSignal) {
+  const models = await groqModels();
+  let last: GroqError | null = null;
+  for (const model of models) {
+    const res = await fetch(`${BASE}/chat/completions`, {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify({ ...body, model }),
+      signal,
+      cache: "no-store",
+    });
+    if (res.ok && res.body) return res;
+    try {
+      await fail(res);
+    } catch (err) {
+      last = err as GroqError;
+      const retryable = last.status === 429 || last.status === 404 || last.status >= 500 ||
+        (last.status === 400 && /decommission|not found|does not exist|not support/i.test(last.message));
+      if (!retryable) throw last;
+    }
+  }
+  throw last ?? new GroqError(503, "Groq indisponível.");
 }
 
 export type GroqToolCall = { id: string; type: "function"; function: { name: string; arguments: string } };
@@ -75,15 +106,7 @@ type Body = {
 
 /** Chamada sem streaming (newsletter). */
 export async function groqComplete(body: Body, signal?: AbortSignal) {
-  const model = await groqModel();
-  const res = await fetch(`${BASE}/chat/completions`, {
-    method: "POST",
-    headers: headers(),
-    body: JSON.stringify({ model, ...body }),
-    signal,
-    cache: "no-store",
-  });
-  if (!res.ok) await fail(res);
+  const res = await post({ ...body }, signal);
   const data = (await res.json()) as {
     choices: Array<{ message: { content: string | null }; finish_reason: string }>;
   };
@@ -96,15 +119,7 @@ export async function groqComplete(body: Body, signal?: AbortSignal) {
  * (texto + chamadas de ferramenta montadas a partir dos deltas).
  */
 export async function groqStream(body: Body, onText: (delta: string) => void, signal?: AbortSignal) {
-  const model = await groqModel();
-  const res = await fetch(`${BASE}/chat/completions`, {
-    method: "POST",
-    headers: headers(),
-    body: JSON.stringify({ model, stream: true, ...body }),
-    signal,
-    cache: "no-store",
-  });
-  if (!res.ok || !res.body) await fail(res);
+  const res = await post({ stream: true, ...body }, signal);
 
   let text = "";
   let finishReason = "";
