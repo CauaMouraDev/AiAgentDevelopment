@@ -259,7 +259,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 @media (max-width: 960px) { .news-headlines { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 640px) { .news-headlines { grid-template-columns: 1fr; } .news-headlines .news-featured { grid-column: auto; grid-row: auto; } }
 .newsletter-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 24px; align-items: start; }
-@media (max-width: 960px) { .newsletter-layout { grid-template-columns: 1fr; } }
+@media (max-width: 960px) { .newsletter-layout { grid-template-columns: minmax(0, 1fr); } }
 .headline-list { list-style: none; padding: 0; margin: 0; }
 .headline-list li { padding: 12px 0; border-bottom: 1px solid var(--border); }
 .headline-list li:last-child { border-bottom: none; }
