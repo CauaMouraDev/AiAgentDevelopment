@@ -73,7 +73,7 @@ export default async function IndicadoresPage() {
               <li><strong>Força do preço:</strong> posição do Ibovespa entre a mínima (0) e a máxima (100) de 52 semanas.</li>
               <li><strong>Volatilidade:</strong> volatilidade anualizada de 20 pregões dividida pela do ano. Igual à média = 50; 50% acima = 0; 50% abaixo = 100.</li>
               <li><strong>Bolsa × renda fixa:</strong> retorno do Ibovespa em 20 pregões menos o CDI do período. +6 pontos = 100; −6 pontos = 0.</li>
-              <li><strong>Amplitude:</strong> porcentagem das ações mais negociadas da B3 (mais de 500 mil papéis) que subiram no último pregão.</li>
+              <li><strong>Amplitude:</strong> porcentagem das ações mais negociadas da B3 (mais de 500 mil papéis) que sobem no dia, na leitura mais recente (atualizada a cada poucas horas).</li>
               <li><strong>Dólar:</strong> variação do dólar PTAX nos últimos pregões publicados. Real 5% mais fraco = 0; 5% mais forte = 100.</li>
             </ol>
             <p className="dim">Fontes: Ibovespa diário (B3, via Yahoo Finance), lista de ações da B3 (brapi), dólar PTAX e CDI (Banco Central). O índice dos EUA é o CNN Business Fear &amp; Greed, e o de cripto é o da Alternative.me, ambos exibidos como publicados.</p>

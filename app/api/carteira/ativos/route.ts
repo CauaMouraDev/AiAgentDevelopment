@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getFundamentals } from "@/lib/fundamentals";
-import { getListedAssets } from "@/lib/market";
+import { getListedAssets, lookupAsset, type AssetClass } from "@/lib/market";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 
 export const maxDuration = 60;
@@ -17,13 +17,21 @@ export async function GET(req: Request) {
   if (!tickers.length) return NextResponse.json({ error: "Informe ao menos um código, como PETR4." }, { status: 400 });
 
   const [f, list] = await Promise.all([getFundamentals(tickers), getListedAssets().catch(() => null)]);
-  const quotes: Record<string, { price: number | null; kind: "acao" | "fii" | "etf" | "bdr" | null; name?: string | null; source: string }> = {};
-  for (const t of tickers) {
+  type Kind = "acao" | "fii" | "etf" | "bdr";
+  const quotes: Record<string, { price: number | null; kind: Kind | null; fundType?: "FII" | "Fiagro" | "FI-Infra" | null; name?: string | null; source: string }> = {};
+  // Tipo oficial do ativo na B3 (brapi): o final do código não basta (final 11 pode ser FII, Fiagro, FI-Infra, ETF ou unit)
+  const KIND: Record<AssetClass, Kind | null> = { "Ações": "acao", FIIs: "fii", Fiagro: "fii", "FI-Infra": "fii", ETFs: "etf", BDRs: "bdr", Cripto: null };
+  const FUND: Partial<Record<AssetClass, "FII" | "Fiagro" | "FI-Infra">> = { FIIs: "FII", Fiagro: "Fiagro", "FI-Infra": "FI-Infra" };
+  const listed = await Promise.all(tickers.map(async (t) => {
+    const l = (list?.ok ? list.data.find((a) => a.symbol === t) : undefined) ?? (await lookupAsset(t)) ?? undefined;
+    return [t, l] as const;
+  }));
+  for (const [t, l] of listed) {
     const s = f.stocks[t], fi = f.fiis[t];
-    const l = list?.ok ? list.data.find((a) => a.symbol === t) : undefined;
-    if (fi) quotes[t] = { price: fi.price ?? l?.price ?? null, kind: "fii", name: l?.name ?? null, source: "Fundamentus" };
-    else if (s) quotes[t] = { price: s.price ?? l?.price ?? null, kind: "acao", name: s.name ?? l?.name ?? null, source: "Fundamentus" };
-    else if (l) quotes[t] = { price: l.price, kind: /3[2-5]$|39$/.test(t) ? "bdr" : /11$/.test(t) ? "etf" : "acao", name: l.name, source: "brapi" };
+    const official = l ? KIND[l.assetClass] : null;
+    if (fi) quotes[t] = { price: fi.price ?? l?.price ?? null, kind: "fii", fundType: l ? FUND[l.assetClass] ?? "FII" : "FII", name: l?.name ?? null, source: "Fundamentus" };
+    else if (s && (!official || official === "acao")) quotes[t] = { price: s.price ?? l?.price ?? null, kind: "acao", name: s.name ?? l?.name ?? null, source: "Fundamentus" };
+    else if (l && official) quotes[t] = { price: s?.price ?? l.price, kind: official, fundType: FUND[l.assetClass] ?? null, name: l.name, source: "brapi" };
   }
   return NextResponse.json(
     { ...f, quotes, sources: [...f.sources, { id: "brapi", label: "brapi · cotações de ETFs e BDRs", url: "https://brapi.dev", ok: !!list?.ok }] },

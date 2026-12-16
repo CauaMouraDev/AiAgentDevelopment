@@ -512,7 +512,8 @@ export async function getListedAssets(): Promise<Result<ListedAsset[]>> {
     queries.map((q) =>
       getJson(
         `https://brapi.dev/api/quote/list?type=${q.type}&sortBy=volume&sortOrder=desc&limit=${q.limit}`,
-        3 * 60,
+        // Plano gratuito da brapi: 1.000 requisições a cada 30 dias. 3 listas a cada 3 h ≈ 720/mês, sobra para buscas avulsas.
+        3 * 3600,
         headers,
       ),
     ),
@@ -551,6 +552,30 @@ export async function getListedAssets(): Promise<Result<ListedAsset[]>> {
     return { ok: false, error: `Lista de ativos indisponível${reason ? `: ${errorMessage(reason)}` : ""}`, source };
   }
   return { ok: true, data: assets, source, fetchedAt: stamp(...settled.map((r) => (r.status === "fulfilled" ? r.value : null))) };
+}
+
+/**
+ * Busca um código específico na B3 (brapi), para os que não estão entre os mais negociados.
+ * Traz o tipo oficial do ativo: ação, FII, Fiagro, FI-Infra, ETF ou BDR.
+ */
+export async function lookupAsset(symbol: string): Promise<ListedAsset | null> {
+  const token = process.env.BRAPI_TOKEN;
+  try {
+    const json = (await getJson(
+      `https://brapi.dev/api/quote/list?search=${encodeURIComponent(symbol)}&limit=5`,
+      6 * 3600,
+      token ? { Authorization: `Bearer ${token}` } : undefined,
+    )) as { stocks?: Array<Record<string, unknown>> };
+    const s = (json.stocks ?? []).find((x) => str(x.stock) === symbol);
+    const assetClass = s ? classOf(s.type, s.subType) : null;
+    if (!s || !assetClass) return null;
+    return {
+      symbol, name: str(s.name) ?? symbol, assetClass, sector: null,
+      price: num(s.close), changePercent: num(s.change), volume: num(s.volume), marketCap: num(s.market_cap),
+    };
+  } catch {
+    return null;
+  }
 }
 
 /** Os 30 maiores criptoativos por valor de mercado, em reais (CoinGecko). */

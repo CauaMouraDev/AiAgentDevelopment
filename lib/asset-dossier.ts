@@ -1,0 +1,197 @@
+import { unstable_cache } from "next/cache";
+import { loadSnapshot, saveSnapshot } from "./snapshots";
+
+/**
+ * Ficha completa de um ativo da B3 a partir de fontes públicas:
+ *  - Fundamentus (dados dos balanços enviados à CVM): indicadores, balanço patrimonial, resultados, dados do fundo
+ *  - Fundamentus: histórico de proventos (data com, valor, tipo e data de pagamento)
+ *  - Fundamentus: links para relatórios gerenciais (FNET/B3) e resultados trimestrais (CVM)
+ * Os rótulos e valores são exibidos como a fonte publica; nada é estimado aqui.
+ */
+
+const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36";
+const FUND = "https://www.fundamentus.com.br";
+
+async function fetchText(url: string) {
+  const res = await fetch(url, {
+    headers: { "User-Agent": UA, Accept: "text/html,application/xhtml+xml", "Accept-Language": "pt-BR,pt;q=0.9", Referer: `${FUND}/` },
+    signal: AbortSignal.timeout(15000), cache: "no-store",
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const buf = await res.arrayBuffer();
+  const ct = res.headers.get("content-type") ?? "";
+  return new TextDecoder(/utf-?8/i.test(ct) ? "utf-8" : "latin1").decode(buf);
+}
+
+const decode = (s: string) => s
+  .replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#0?39;/g, "'")
+  .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+  .replace(/\s+/g, " ").trim();
+
+export type Pair = { label: string; value: string };
+export type Section = { title: string; pairs: Pair[] };
+export type Table = { head: string[]; rows: string[][] };
+export type DocLink = { title: string; date: string | null; url: string };
+
+/**
+ * Página de detalhes: as tabelas do Fundamentus são pares "rótulo → valor" (td.label → td.data).
+ * O título de cada bloco vem de uma linha com td.nivel1 (ex.: "Dados Balanço Patrimonial").
+ */
+export function parseDetail(html: string): Section[] {
+  const body = html.replace(/<script[\s\S]*?<\/script>/gi, "").replace(/<style[\s\S]*?<\/style>/gi, "");
+  const sections: Section[] = [];
+  const clean = (h: string) => decode(h.replace(/<span[^>]*class="[^"]*help[^"]*"[^>]*>[\s\S]*?<\/span>/gi, ""));
+  for (const t of body.match(/<table[\s\S]*?<\/table>/gi) ?? []) {
+    // Cabeçalhos podem dividir a tabela em colunas lado a lado (ex.: "Oscilações" | "Indicadores";
+    // "Últimos 12 meses" | "Últimos 3 meses"). Cada par rótulo→valor vai para o cabeçalho da sua coluna.
+    type Range = { from: number; to: number; title: string };
+    let groups: Range[] = [{ from: 0, to: 99, title: "" }];
+    let subs: Range[] = [];
+    const byTitle = new Map<string, Section>();
+    const order: Section[] = [];
+    const sec = (title: string) => {
+      let x = byTitle.get(title);
+      if (!x) { x = { title, pairs: [] }; byTitle.set(title, x); order.push(x); }
+      return x;
+    };
+    for (const row of t.match(/<tr[^>]*>[\s\S]*?<\/tr>/gi) ?? []) {
+      const cells: Array<{ cls: string; text: string; col: number; span: number }> = [];
+      let col = 0;
+      for (const m of row.matchAll(/<td([^>]*)>([\s\S]*?)<\/td>/gi)) {
+        const span = Number(m[1].match(/colspan="?(\d+)/i)?.[1] ?? 1);
+        cells.push({ cls: m[1], text: clean(m[2]), col, span });
+        col += span;
+      }
+      const h1 = cells.filter((c) => /nivel1/.test(c.cls));
+      const h2 = cells.filter((c) => /nivel2/.test(c.cls));
+      if (h1.length) { groups = h1.map((c) => ({ from: c.col, to: c.col + c.span, title: c.text })); subs = []; continue; }
+      if (h2.length) { subs = h2.map((c) => ({ from: c.col, to: c.col + c.span, title: c.text })); continue; }
+      for (let i = 0; i < cells.length; i++) {
+        const c = cells[i], d = cells[i + 1];
+        if (!/label/.test(c.cls) || !d || !/data/.test(d.cls)) continue;
+        i++;
+        const label = c.text.replace(/\s*\?$/, "").trim(), value = d.text;
+        if (!label || !value) continue;
+        const g = groups.find((r) => c.col >= r.from && c.col < r.to) ?? groups[0];
+        const sub = subs.find((r) => c.col >= r.from && c.col < r.to);
+        sec(sub ? `${g.title}${g.title ? " · " : ""}${sub.title}` : g.title).pairs.push({ label, value });
+      }
+    }
+    for (const x of order) if (x.pairs.length) sections.push(x);
+  }
+  // Junta blocos sem título seguidos (cabeçalho do ativo) em um só
+  const out: Section[] = [];
+  for (const x of sections) {
+    const prev = out.at(-1);
+    if (prev && prev.title === x.title) prev.pairs.push(...x.pairs); else out.push(x);
+  }
+  return out;
+}
+
+/** Primeira tabela com cabeçalho (th) e linhas (td), já como texto. */
+export function parseTable(html: string): Table | null {
+  const t = (html.match(/<table[^>]*id="resultado[^"]*"[\s\S]*?<\/table>/i) ?? html.match(/<table[\s\S]*?<thead[\s\S]*?<\/table>/i))?.[0];
+  if (!t) return null;
+  const head = [...t.matchAll(/<th[^>]*>([\s\S]*?)<\/th>/gi)].map((m) => decode(m[1]));
+  const body = t.match(/<tbody[\s\S]*?<\/tbody>/i)?.[0] ?? t;
+  const rows = [...body.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)]
+    .map((r) => [...r[1].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)].map((c) => decode(c[1])))
+    .filter((r) => r.length && r.some(Boolean));
+  return head.length || rows.length ? { head, rows } : null;
+}
+
+/** Links de documentos (relatórios gerenciais, demonstrações, releases) em uma página de listagem. */
+export function parseDocs(html: string, base: string): DocLink[] {
+  const out: DocLink[] = [];
+  for (const r of html.match(/<tr[^>]*>[\s\S]*?<\/tr>/gi) ?? []) {
+    const links = [...r.matchAll(/<a[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi)];
+    if (!links.length) continue;
+    const cells = [...r.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)].map((c) => decode(c[1]));
+    const date = cells.find((c) => /^\d{2}\/\d{2}\/\d{4}/.test(c)) ?? null;
+    for (const [, href, text] of links) {
+      let url: string;
+      try { url = new URL(href.replace(/&amp;/g, "&"), base).toString(); } catch { continue; }
+      if (!/^https:\/\//.test(url)) continue;
+      const title = decode(text) || cells.filter((c) => c && c !== date).join(" · ");
+      if (!title || /^(ver|baixar|download|exibir)$/i.test(title) && !cells.length) continue;
+      out.push({ title: title === "Exibir" || title === "Ver" || title === "Download" ? cells.filter((c) => c && c !== date && c !== title).join(" · ") || title : title, date, url });
+    }
+  }
+  return out.slice(0, 12);
+}
+
+export type Dossier = {
+  ticker: string;
+  type: "acao" | "fii";
+  sections: Section[];
+  dividends: Table | null;
+  docs: DocLink[];
+  docsLabel: string;
+  links: Array<{ label: string; url: string }>;
+  sources: Array<{ label: string; url: string; ok: boolean }>;
+  fetchedAt: string;
+};
+
+async function settle<T>(p: Promise<T>): Promise<{ ok: true; v: T } | { ok: false }> {
+  try { return { ok: true, v: await p }; } catch { return { ok: false }; }
+}
+
+async function build(ticker: string): Promise<Dossier> {
+  const t = encodeURIComponent(ticker);
+  // FII/Fiagro/FI-Infra têm página própria; tenta como fundo quando o final é 11 e a página de ação não serve
+  const stockUrl = `${FUND}/detalhes.php?papel=${t}`, fiiUrl = `${FUND}/fii_detalhes.php?papel=${t}`;
+  let type: "acao" | "fii" = "acao";
+  let detail = await settle(fetchText(stockUrl).then(parseDetail));
+  const looksEmpty = (s: Section[]) => s.reduce((n, x) => n + x.pairs.length, 0) < 6;
+  if (/11B?$/.test(ticker) && (!detail.ok || looksEmpty(detail.v))) {
+    const f = await settle(fetchText(fiiUrl).then(parseDetail));
+    if (f.ok && !looksEmpty(f.v)) { detail = f; type = "fii"; }
+  }
+  if (!detail.ok || looksEmpty(detail.v)) throw new Error("Ativo não encontrado no Fundamentus");
+
+  const provUrl = type === "fii" ? `${FUND}/fii_proventos.php?papel=${t}&tipo=2` : `${FUND}/proventos.php?papel=${t}&tipo=2`;
+  const docsUrl = type === "fii" ? `${FUND}/fii_relatorios.php?papel=${t}` : `${FUND}/resultados_trimestrais.php?papel=${t}`;
+  const [prov, docs] = await Promise.all([
+    settle(fetchText(provUrl).then(parseTable)),
+    settle(fetchText(docsUrl).then((h) => parseDocs(h, FUND))),
+  ]);
+  const dividends = prov.ok && prov.v ? { head: prov.v.head, rows: prov.v.rows.slice(0, 24) } : null;
+
+  const root = ticker.slice(0, 4);
+  return {
+    ticker, type, sections: detail.v, dividends,
+    docs: docs.ok ? docs.v : [],
+    docsLabel: type === "fii" ? "Relatórios e informes do fundo (FNET/B3)" : "Resultados trimestrais e demonstrações (CVM)",
+    links: type === "fii"
+      ? [
+        { label: "Documentos do fundo no FNET (B3)", url: `https://fnet.bmfbovespa.com.br/fnet/publico/abrirGerenciadorDocumentosCVM?cnpjFundo=&palavraChave=${t}` },
+        { label: "Página do ativo na B3", url: `https://www.b3.com.br/pt_br/produtos-e-servicos/negociacao/renda-variavel/fundos-de-investimentos/fii/fiis-listados/` },
+      ]
+      : [
+        { label: "Empresa na B3 (governança, eventos e documentos)", url: `https://sistemaswebb3-listados.b3.com.br/listedCompaniesPage/?language=pt-br#/search?query=${root}` },
+        { label: "Documentos na CVM (ITR, DFP, fatos relevantes)", url: "https://www.rad.cvm.gov.br/ENET/frmConsultaExternaCVM.aspx" },
+      ],
+    sources: [
+      { label: "Fundamentus · indicadores e balanços (dados da CVM)", url: type === "fii" ? fiiUrl : stockUrl, ok: true },
+      { label: "Fundamentus · proventos", url: provUrl, ok: !!dividends },
+      { label: type === "fii" ? "Fundamentus · relatórios do fundo" : "Fundamentus · resultados trimestrais", url: docsUrl, ok: docs.ok },
+    ],
+    fetchedAt: new Date().toISOString(),
+  };
+}
+
+/** Ficha do ativo com cache de 6 h e reserva da última leitura boa se a fonte cair. */
+export async function getDossier(ticker: string): Promise<Dossier & { restored?: boolean }> {
+  const key = `dossie:${ticker}`;
+  return unstable_cache(async () => {
+    try {
+      const d = await build(ticker);
+      await saveSnapshot(key, d);
+      return d;
+    } catch (err) {
+      const snap = await loadSnapshot<Dossier>(key);
+      if (snap) return { ...snap, restored: true };
+      throw err;
+    }
+  }, ["dossie-v1", ticker], { revalidate: 6 * 3600 })();
+}

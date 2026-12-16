@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+import { AssetDossier } from "@/components/AssetDossier";
 import type { PerfResponse } from "@/app/api/carteira/desempenho/route";
 import { cryptoIdOf, fmtDate, isRF, isRV, kindLabel, rateLabel, rfEstimate, taxFree, type Holding } from "@/lib/wallet";
 
@@ -32,10 +34,11 @@ function Range({ low, high, price }: { low: number | null; high: number | null; 
  * Desempenho de cada ativo com dados de mercado (B3 via Yahoo Finance, CoinGecko e Banco Central),
  * comparado com o preço médio e a data informados pelo usuário. Atualiza a cada 60 s.
  */
-export function Performance({ holdings, perf, state, cdi, ipca, onRefresh }: {
-  holdings: Holding[]; perf: PerfResponse | null; state: "idle" | "loading" | "error"; cdi: number; ipca: number; onRefresh: () => void;
+export function Performance({ holdings, labelOf = (h) => kindLabel(h.kind), perf, state, cdi, ipca, onRefresh }: {
+  holdings: Holding[]; labelOf?: (h: Holding) => string; perf: PerfResponse | null; state: "idle" | "loading" | "error"; cdi: number; ipca: number; onRefresh: () => void;
 }) {
   const rv = holdings.filter((h) => isRV(h.kind));
+  const [open, setOpen] = useState<string | null>(null);
   const cr = holdings.filter((h) => h.kind === "cripto");
   const rf = holdings.filter((h) => isRF(h.kind));
   const cdiNow = perf?.macro.cdi ? perf.macro.cdi.v / 100 : cdi;
@@ -87,7 +90,7 @@ export function Performance({ holdings, perf, state, cdi, ipca, onRefresh }: {
               <tbody>
                 {rows.map(({ h, a, pos, res, resPct }) => (
                   <tr key={h.id}>
-                    <th scope="row"><strong>{h.name.toUpperCase()}</strong><small className="dim">{kindLabel(h.kind)}{h.qty ? ` · ${h.qty} un.` : ""}</small></th>
+                    <th scope="row"><strong>{h.name.toUpperCase()}</strong><small className="dim">{labelOf(h)}{h.qty ? ` · ${h.qty} un.` : ""}</small></th>
                     {a ? (
                       <>
                         <td className="ws-num">{brl(a.price)}<small className="dim">{hhmm(a.time)}</small></td>
@@ -107,6 +110,13 @@ export function Performance({ holdings, perf, state, cdi, ipca, onRefresh }: {
               </tbody>
             </table>
           </div>
+          <div className="ad-pick">
+            <span>Ficha completa (indicadores, balanço, proventos e documentos):</span>
+            {[...new Set(rv.map((h) => h.name.toUpperCase()))].map((t) => (
+              <button key={t} type="button" className={`ad-chip${open === t ? " is-on" : ""}`} aria-expanded={open === t} aria-controls="ad-panel" onClick={() => setOpen(open === t ? null : t)}>{t}</button>
+            ))}
+          </div>
+          {open && <div id="ad-panel"><AssetDossier key={open} symbol={open} /></div>}
           <p className="ws-src dim">Preços: B3 via Yahoo Finance, com atraso de até 15 minutos exigido pela bolsa para dados gratuitos. Retornos pelo preço de fechamento (ajustado por desdobramentos), sem contar proventos. Volatilidade: desvio-padrão dos retornos diários dos últimos 3 meses, anualizado.</p>
         </>
       )}

@@ -6,6 +6,7 @@
  *    (Ibovespa diário, amplitude das ações mais negociadas, dólar PTAX e CDI), com metodologia aberta.
  * Nada é estimado: componente sem dado fica de fora e o índice mostra quantos entraram no cálculo.
  */
+import { fmtDateTime } from "./format";
 import { getIbovDaily, getListedAssets, getMacroIndicators, getDollarSeries } from "./market";
 import { loadSnapshot, loadSnapshotsByPrefix, saveSnapshot, restoredAt } from "./snapshots";
 
@@ -162,7 +163,7 @@ export async function getB3FearGreed(): Promise<SentimentResult> {
   if (list?.ok) {
     const stocks = list.data.filter((a) => a.assetClass === "Ações" && a.changePercent !== null && (a.volume ?? 0) > 500_000);
     const up = stocks.filter((a) => (a.changePercent ?? 0) > 0).length, down = stocks.filter((a) => (a.changePercent ?? 0) < 0).length;
-    if (up + down >= 30) comps.push({ id: "amplitude", label: "Amplitude", score: (up / (up + down)) * 100, value: `${up} sobem · ${down} caem`, hint: `Ações mais negociadas da B3 no último pregão (${up + down} papéis)` });
+    if (up + down >= 30) comps.push({ id: "amplitude", label: "Amplitude", score: (up / (up + down)) * 100, value: `${up} sobem · ${down} caem`, hint: `Ações mais negociadas da B3, variação do dia na leitura de ${fmtDateTime(list.fetchedAt)} (${up + down} papéis)` });
   }
   if (dollar?.ok && dollar.data.length >= 15) {
     const pts = dollar.data, chg = pts.at(-1)!.value / pts[0].value - 1;

@@ -76,7 +76,7 @@ const place = (v: number, lo: number, hi: number) => {
  * Duelo à vista × parcelado com o dinheiro rendendo.
  * `cdi` em decimal (0,1 = 10%); `cdiLive` diz se veio do Banco Central agora ou é valor de referência.
  */
-export function CashVsInstallmentsTool({ cdi, cdiLive, cdiDate, id = "avista-parcelado" }: { cdi: number; cdiLive: boolean; cdiDate?: string; id?: string }) {
+export function CashVsInstallmentsTool({ cdi, ipca, cdiLive, cdiDate, id = "avista-parcelado" }: { cdi: number; ipca: number; cdiLive: boolean; cdiDate?: string; id?: string }) {
   const pro = useMode() === "pro";
   const [price, setPrice] = useState(3000);
   const [discount, setDiscount] = useState(5);
@@ -87,12 +87,13 @@ export function CashVsInstallmentsTool({ cdi, cdiLive, cdiDate, id = "avista-par
   const [where, setWhere] = useState<"cdb" | "lci">("cdb");
   const [cdiPct, setCdiPct] = useState(100);
   const [cdiIn, setCdiIn] = useState(+(cdi * 100).toFixed(2));
+  const [ipcaIn, setIpcaIn] = useState(+(ipca * 100).toFixed(2));
 
   const nn = Math.max(1, Math.round(n));
   const installment = kind === "sem" ? price / nn : pricePmt(price, rate / 100, nn);
   const r = useMemo(
-    () => cashVsInstallments({ price, discount: discount / 100, n: nn, installment, firstNow: first === "ato", cdi: cdiIn / 100, cdiPct: cdiPct / 100, taxFree: where === "lci" }),
-    [price, discount, nn, installment, first, cdiIn, cdiPct, where],
+    () => cashVsInstallments({ price, discount: discount / 100, n: nn, installment, firstNow: first === "ato", cdi: cdiIn / 100, cdiPct: cdiPct / 100, taxFree: where === "lci", ipca: ipcaIn / 100 }),
+    [price, discount, nn, installment, first, cdiIn, cdiPct, where, ipcaIn],
   );
   if (Math.abs(r.implied) < 5e-6) r.implied = 0;
   const ok = price > 0 && Number.isFinite(installment) && Number.isFinite(r.pv);
@@ -104,7 +105,7 @@ export function CashVsInstallmentsTool({ cdi, cdiLive, cdiDate, id = "avista-par
   const parcWins = r.winner === "parcelado", tie = r.winner === "empate";
   const maxEarn = Math.max(...r.rows.map((x) => x.earned), 0.01);
   const lastRow = r.rows.at(-1);
-  const sig = `${price}|${discount}|${nn}|${kind}|${rate}|${first}|${where}|${cdiPct}|${cdiIn}`;
+  const sig = `${price}|${discount}|${nn}|${kind}|${rate}|${first}|${where}|${cdiPct}|${cdiIn}|${ipcaIn}`;
 
   return (
     <section id={id} className="card tool duel" aria-labelledby={`${id}-t`} data-mode={pro ? "pro" : "simple"}>
@@ -123,6 +124,7 @@ export function CashVsInstallmentsTool({ cdi, cdiLive, cdiDate, id = "avista-par
         {" "}Enquanto isso, o dinheiro fica em <Pick label="Onde o dinheiro fica aplicado" value={where} onChange={setWhere} options={[["cdb", "CDB ou Tesouro"], ["lci", "LCI ou LCA"]]} />
         {" "}rendendo <Slot label="Rendimento em % do CDI" value={cdiPct} onChange={setCdiPct} step={5} max={200} suffix="% do CDI" />
         {pro && <> com CDI de <Slot label="CDI ao ano em %" value={cdiIn} onChange={setCdiIn} step={0.25} max={50} suffix="% a.a." /></>}.
+        {" "}A inflação esperada é de <Slot label="Inflação ao ano em %" value={ipcaIn} onChange={setIpcaIn} step={0.25} max={50} suffix="% a.a." />.
       </p>
 
       {ok && (
@@ -178,6 +180,16 @@ export function CashVsInstallmentsTool({ cdi, cdiLive, cdiDate, id = "avista-par
             {where === "lci" && " LCI e LCA novas têm prazo mínimo de 6 meses (CMN, desde ago/2025): só funcionam se o dinheiro puder ficar parado nesse prazo. As emitidas a partir de 1º/01/2027 pagam 5% de IR (Lei 15.588/2026), e a conta já considera isso pela data de hoje."}
           </p>
 
+          <div className="duel-infl" aria-label="Efeito da inflação">
+            <span className="duel-infl-k">E a inflação?</span>
+            <ul>
+              <li><span>Parcelas em dinheiro de hoje</span><b>{R$(r.pvInflation)}</b><small>a soma de {R$(r.total)} perde {R$(Math.max(0, r.inflationRelief))} de poder de compra até a última parcela, com IPCA de {pct(ipcaIn / 100)} a.a.</small></li>
+              <li><span>Sua aplicação acima da inflação</span><b className={r.realMonthly >= 0 ? "up" : "down"}>{pct(r.realMonthly)} a.m.</b><small>rendimento líquido de {pct(r.netMonthly)} a.m. descontado o IPCA de {pct(r.ipcaMonthly)} a.m.</small></li>
+              {parcWins && <li><span>Sobra no fim, em dinheiro de hoje</span><b>{R$(Math.max(0, r.futureSavingReal))}</b><small>os {R$(Math.max(0, r.futureSaving))} da última parcela, corrigidos pela inflação</small></li>}
+            </ul>
+            <p className="dim">O veredito já considera a inflação: compara as parcelas com a taxa da aplicação, que é nominal e inclui a inflação. Por isso ela não é descontada duas vezes.</p>
+          </div>
+
           {pro && (
             <div className="duel-rates">
               {([["Juro embutido no parcelado", r.implied, "TIR mensal das parcelas contra o preço à vista"], ["Sua aplicação rende (líquido)", r.netMonthly, `prazo médio das parcelas · bruto ${pct(r.grossMonthly)} a.m.`]] as const).map(([l, v, h], i) => {
@@ -198,7 +210,7 @@ export function CashVsInstallmentsTool({ cdi, cdiLive, cdiDate, id = "avista-par
       )}
 
       <footer className="wg-src">
-        CDI {pct(cdiIn / 100)} a.a. {cdiLive ? `(Banco Central${cdiDate ? `, ${cdiDate}` : ""})` : "(valor de referência: fonte indisponível agora)"} ·
+        CDI {pct(cdiIn / 100)} a.a. {cdiLive ? `(Banco Central${cdiDate ? `, ${cdiDate}` : ""})` : "(valor de referência: fonte indisponível agora)"} · inflação inicial = IPCA de 12 meses (Banco Central) ·
         {" "}IR regressivo de 22,5% a 15% sobre o rendimento de cada parcela · cálculo educativo, não é recomendação
       </footer>
     </section>

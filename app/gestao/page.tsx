@@ -15,6 +15,7 @@ export const revalidate = 900;
 export default async function GestaoPage() {
   const macro = await getMacroIndicators();
   const cdi = macro.cdi.ok ? macro.cdi.data : null;
+  const ipca = macro.ipca12m.ok ? macro.ipca12m.data.value : FALLBACK_RATES.ipca;
   return (
     <>
       <section className="page-head fx-head">
@@ -38,7 +39,7 @@ export default async function GestaoPage() {
           <p className="muted" style={{ maxWidth: 760 }}>
             Parcela também é dívida. Se você já tem o dinheiro, compare o desconto à vista com o que esse dinheiro renderia aplicado até a última parcela.
           </p>
-          <CashVsInstallmentsTool cdi={(cdi?.value ?? FALLBACK_RATES.cdi) / 100} cdiLive={!!cdi} cdiDate={cdi?.referenceDate} />
+          <CashVsInstallmentsTool cdi={(cdi?.value ?? FALLBACK_RATES.cdi) / 100} ipca={ipca / 100} cdiLive={!!cdi} cdiDate={cdi?.referenceDate} />
         </div>
       </section>
     </>

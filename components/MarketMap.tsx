@@ -21,5 +21,9 @@ export async function MarketMap({ count = 30 }: { count?: number }) {
     .map((a) => ({ sym: a.symbol, name: a.name, sector: a.sector, cap: a.marketCap!, chg: a.changePercent!, price: a.price! }));
   if (data.length < 5) return null;
 
-  return <MarketHeatmap data={data} title={`As ${data.length} maiores empresas da B3 hoje`} updatedAt={fmtDateTime(r.fetchedAt)} />;
+  // Só diz "hoje" quando o dado é de hoje (horário de Brasília); senão, informa a data da leitura
+  const day = (d: Date) => d.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
+  const read = new Date(r.fetchedAt);
+  const when = day(read) === day(new Date()) ? "hoje" : `em ${day(read).slice(0, 5)}`;
+  return <MarketHeatmap data={data} title={`As ${data.length} maiores empresas da B3 ${when}`} updatedAt={fmtDateTime(r.fetchedAt)} />;
 }

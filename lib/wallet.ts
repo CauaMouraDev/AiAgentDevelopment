@@ -184,7 +184,7 @@ function kindFromProduct(text: string): Kind | null {
   if (/bitcoin|btc|ethereum|\beth\b|cripto|solana/.test(t)) return "cripto";
   if (/\bbdr\b/.test(t)) return "bdr";
   if (/\betf\b/.test(t)) return "etf";
-  if (/fii|imobiliari|fiagro/.test(t)) return "fii";
+  if (/\bfii\b|imobiliari|fiagro|fi-?agro|fi-?infra|infraestrutura/.test(t)) return "fii";
   if (/\bacao|\bacoes|\bunit/.test(t)) return "acao";
   if (/fundo/.test(t)) return "fundo";
   return null;
@@ -194,13 +194,14 @@ const TICKER = /\b([A-Z]{4}(?:3|4|5|6|7|8|11|11B|3[2-5]|39))\b/;
 
 // ───────────────────────── Planilhas e CSV ─────────────────────────
 
-type Col = "ticker" | "product" | "qty" | "value" | "price" | "maturity" | "indexer" | "rate" | "issuer" | "broker" | "kind" | "buyDate" | "invested";
+type Col = "ticker" | "product" | "qty" | "value" | "price" | "avgPrice" | "maturity" | "indexer" | "rate" | "issuer" | "broker" | "kind" | "buyDate" | "invested";
 const HEADERS: Array<[Col, RegExp]> = [
-  ["ticker", /^(codigo de negociacao|ticker|papel|ativo|codigo|simbolo)$/],
-  ["product", /^(produto|nome|descricao|titulo|investimento)$/],
-  ["qty", /^(quantidade|qtd|qtde|quantidade disponivel|cotas)$/],
-  ["value", /^(valor atualizado curva|valor liquido|valor atualizado|valor bruto|saldo|saldo bruto|valor|valor atual|total|posicao|valor de mercado)$/],
-  ["price", /^(preco de fechamento|preco atual|cotacao|preco)$/],
+  ["ticker", /^(codigo de negociacao|ticker|tickers|papel|papeis|ativo|ativos|codigo|codigo do ativo|simbolo|acao|fii|ticker codigo)$/],
+  ["product", /^(produto|nome|nome do ativo|descricao|titulo|investimento|empresa|fundo)$/],
+  ["qty", /^(quantidade|qtd|qtde|quant|quantidade disponivel|quantidade total|cotas|qtd de cotas|quantidade de cotas|n de cotas|numero de cotas|n de acoes|unidades)$/],
+  ["value", /^(valor atualizado curva|valor liquido|valor atualizado|valor bruto|saldo|saldo bruto|saldo atual|valor|valor atual|valor total|total|posicao|posicao atual|valor de mercado|patrimonio)$/],
+  ["avgPrice", /^(preco medio|pm|preco medio de compra|custo medio|preco de compra|valor medio)$/],
+  ["price", /^(preco de fechamento|preco atual|cotacao|cotacao atual|preco|ultimo preco|preco de mercado)$/],
   ["maturity", /^(vencimento|data de vencimento|data vencimento)$/],
   ["indexer", /^(indexador|indice|tipo de taxa)$/],
   ["rate", /^(taxa|rentabilidade|taxa contratada|taxa de compra|remuneracao)$/],
@@ -216,7 +217,7 @@ const VALUE_ORDER = ["valor atualizado curva", "valor atualizado", "valor bruto"
 
 function sheetKind(name: string): Kind | null {
   const t = strip(name);
-  if (/^acoes|^acao/.test(t)) return "acao";
+  if (/\bacoes\b|\bacao\b/.test(t)) return "acao";
   if (/bdr/.test(t)) return "bdr";
   if (/etf/.test(t)) return "etf";
   if (/fundo de investimento|fii|imobili/.test(t)) return "fii";
@@ -226,10 +227,12 @@ function sheetKind(name: string): Kind | null {
 
 /** Converte linhas de uma planilha (primeira linha útil = cabeçalho) em posições. */
 /** Célula de cabeçalho reconhecida (Produto, Quantidade, Valor atualizado...). */
-export const isHeaderCell = (c: string) => HEADERS.some(([, re]) => re.test(strip(c)));
+/** Cabeçalho normalizado: sem acento, pontuação, "(R$)" ou "%" ("Qtd." → "qtd", "Preço Médio (R$)" → "preco medio"). */
+const headKey = (c: string) => strip(c).replace(/\(.*?\)|r\$|%/g, " ").replace(/[.:;/º°#*_-]+/g, " ").replace(/\s+/g, " ").trim();
+export const isHeaderCell = (c: string) => HEADERS.some(([, re]) => re.test(headKey(c)));
 
 /** Linha de cabeçalho: ao menos duas células reconhecidas (Produto, Quantidade, Valor...). */
-export const isHeaderRow = (r: unknown[]) => r.filter((c) => typeof c === "string" && HEADERS.some(([, re]) => re.test(strip(c)))).length >= 2;
+export const isHeaderRow = (r: unknown[]) => r.filter((c) => typeof c === "string" && isHeaderCell(c)).length >= 2;
 
 /** Abas do extrato da B3 que não são posição própria (empréstimo de ações, proventos, movimentações). */
 export const skipSheet = (name: string) => /emprestimo|provento|negociac|movimentac|reembolso|subscric|oferta/.test(strip(name));
@@ -237,8 +240,8 @@ export const skipSheet = (name: string) => /emprestimo|provento|negociac|movimen
 export function rowsToHoldings(rows: unknown[][], sheetName = ""): Holding[] {
   if (skipSheet(sheetName)) return [];
   const hi = rows.findIndex(isHeaderRow);
-  if (hi < 0) return [];
-  const head = rows[hi].map((c) => (typeof c === "string" ? strip(c) : ""));
+  if (hi < 0) return tickerRows(rows);
+  const head = rows[hi].map((c) => (typeof c === "string" ? headKey(c) : ""));
   const map: Partial<Record<Col, number>> = {};
   head.forEach((h, i) => {
     const col = HEADERS.find(([, re]) => re.test(h))?.[0];
@@ -258,8 +261,13 @@ export function rowsToHoldings(rows: unknown[][], sheetName = ""): Holding[] {
     if (!product && !tickerCell) continue;
     if (/^total/i.test(product) || /^total/i.test(tickerCell)) continue;
     const ticker = (tickerCell.match(TICKER) ?? product.toUpperCase().match(TICKER))?.[1] ?? null;
-    let kind: Kind | null = kindFromProduct(txt("kind")) ?? (hint && hint !== "tesouro" && ticker ? hint : null) ?? (hint === "tesouro" ? "tesouro" : null)
-      ?? kindFromProduct(product) ?? (ticker ? guessKind(ticker) : null);
+    // O nome do produto diz mais que a aba: "SNAG11 - SUNO AGRO FIAGRO" é fundo mesmo listado na aba de ações
+    const fromProduct = kindFromProduct(product);
+    // Coluna "Tipo" do extrato da B3: ON, PN, UNT = ação (units também são ações)
+    const shareType = /^(on|pn|pn[a-f]|unt|unit|units)$/i.test(txt("kind")) ? "acao" as Kind : null;
+    let kind: Kind | null = kindFromProduct(txt("kind")) ?? shareType ?? (fromProduct && ["fii", "etf", "bdr"].includes(fromProduct) ? fromProduct : null)
+      ?? (hint && hint !== "tesouro" && ticker ? hint : null) ?? (hint === "tesouro" ? "tesouro" : null)
+      ?? fromProduct ?? (ticker ? guessKind(ticker) : null);
     if (!kind) kind = ticker ? "acao" : "outro";
     const qty = brNum(get("qty"));
     let value = brNum(get("value"));
@@ -273,12 +281,32 @@ export function rowsToHoldings(rows: unknown[][], sheetName = ""): Holding[] {
     out.push({
       id: uid(), kind, name, qty: isRV(kind) ? qty : null, value: value != null && value > 0 ? value : isRV(kind) ? null : value,
       issuer: issuer || null, indexer, rate: rate != null && rate > 0 ? rate : null,
+      avgPrice: isRV(kind) ? (() => { const v = brNum(get("avgPrice")); return v != null && v > 0 ? v : null; })() : null,
       maturity: toIsoDate(get("maturity")), broker: txt("broker") || null,
       buyDate: isRF(kind) ? toIsoDate(get("buyDate")) : null,
       invested: (() => { const v = brNum(get("invested")); return v != null && v > 0 ? v : null; })(),
     });
   }
   return out.filter((h) => (isRV(h.kind) ? (h.qty ?? 0) > 0 || (h.value ?? 0) > 0 : (h.value ?? 0) > 0));
+}
+
+/**
+ * Planilha sem cabeçalho reconhecível: uma linha por ativo com o código (PETR4, SNAG11) e,
+ * em seguida, a quantidade (primeiro número inteiro da linha depois do código).
+ */
+function tickerRows(rows: unknown[][]): Holding[] {
+  const out: Holding[] = [];
+  for (const r of rows) {
+    const i = r.findIndex((c) => typeof c === "string" && new RegExp(`^${TICKER.source}$`).test(c.trim().toUpperCase()));
+    if (i < 0) continue;
+    const ticker = String(r[i]).trim().toUpperCase();
+    const nums = r.slice(i + 1).map(brNum).filter((n): n is number => n != null && n > 0);
+    const qty = nums.find((n) => Number.isInteger(n));
+    if (!qty) continue;
+    const kind = guessKind(ticker) ?? "acao";
+    out.push({ id: uid(), kind, name: ticker, qty, value: null, avgPrice: null, issuer: null, indexer: null, rate: null, maturity: null, broker: null, buyDate: null, invested: null });
+  }
+  return out;
 }
 
 /** CSV/TSV com ; , ou tab, aspas opcionais. */

@@ -40,7 +40,7 @@ export function ToolsBoard({ live, cdiDate, bonds, bondsSource, ...rates }: { cd
         <ValuationTool {...rates} />
         <DcfTool {...rates} />
         <LoanTool />
-        <CashVsInstallmentsTool cdi={rates.cdi} cdiLive={live} cdiDate={cdiDate} />
+        <CashVsInstallmentsTool cdi={rates.cdi} ipca={rates.ipca} cdiLive={live} cdiDate={cdiDate} />
         <RiskTool />
         <BondTool {...rates} />
         <PerformanceTool {...rates} />

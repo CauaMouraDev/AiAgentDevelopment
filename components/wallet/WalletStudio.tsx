@@ -18,7 +18,7 @@ import { MaturityPlan } from "./MaturityPlan";
 import { Performance } from "./Performance";
 import type { PerfResponse } from "@/app/api/carteira/desempenho/route";
 
-type Quote = { price: number | null; kind: "acao" | "fii" | "etf" | "bdr" | null; name?: string | null; source: string };
+type Quote = { price: number | null; kind: "acao" | "fii" | "etf" | "bdr" | null; fundType?: "FII" | "Fiagro" | "FI-Infra" | null; name?: string | null; source: string };
 type Api = { stocks: Record<string, StockData>; fiis: Record<string, FiiData>; quotes: Record<string, Quote>; unknown: string[]; sources: Array<{ id: string; label: string; url: string; ok: boolean; restored?: boolean }>; asOf: string };
 
 const LS_H = "mx-wallet-v1", LS_B = "mx-brokers-v1", LS_P = "mx-wallet-profile";
@@ -123,6 +123,22 @@ export function WalletStudio({ cdi, ipca, cdiLive, tesouro, tesouroAsOf }: { cdi
   }, [pKey, perfTick]);
 
   const target = savedWeights ?? modelWeights(profile);
+
+  // O tipo oficial da B3 corrige o palpite da planilha (ex.: SNAG11 é Fiagro, não ação; final 11 pode ser FII, ETF ou unit)
+  useEffect(() => {
+    if (!api) return;
+    setHs((cur) => {
+      let changed = false;
+      const next = cur.map((h) => {
+        const q = isRV(h.kind) ? api.quotes[h.name.toUpperCase()] : undefined;
+        if (!q?.kind || q.kind === h.kind) return h;
+        changed = true;
+        return { ...h, kind: q.kind };
+      });
+      return changed ? next : cur;
+    });
+  }, [api]);
+  const labelOf = (h: Holding) => api?.quotes[h.name.toUpperCase()]?.fundType ?? kindLabel(h.kind);
 
   // Valor e classe de cada posição (bolsa: quantidade × cotação do dia)
   const valued: Valued[] = useMemo(() => hs.flatMap((h) => {
@@ -432,7 +448,7 @@ export function WalletStudio({ cdi, ipca, cdiLive, tesouro, tesouroAsOf }: { cdi
             <div><h3 id="ws-pf-t">Desempenho dos ativos</h3>
               <p className="dim">Como cada ativo está se comportando, com preços da B3, da CoinGecko e taxas do Banco Central, e o seu resultado pelo preço médio ou valor aplicado.</p></div>
           </header>
-          <Performance holdings={hs} perf={perf} state={perfState} cdi={cdi} ipca={ipca} onRefresh={() => setPerfTick((n) => n + 1)} />
+          <Performance holdings={hs} labelOf={labelOf} perf={perf} state={perfState} cdi={cdi} ipca={ipca} onRefresh={() => setPerfTick((n) => n + 1)} />
         </section>
       )}
 

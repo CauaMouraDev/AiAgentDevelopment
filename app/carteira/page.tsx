@@ -64,7 +64,7 @@ export default async function CarteiraPage() {
           <p className="muted" style={{ maxWidth: 760 }}>
             Sua reserva aplicada pode pagar parte das compras. Compare o desconto à vista com o rendimento que o dinheiro teria até a última parcela.
           </p>
-          <CashVsInstallmentsTool cdi={(cdi?.value ?? FALLBACK_RATES.cdi) / 100} cdiLive={!!cdi} cdiDate={cdi?.referenceDate} />
+          <CashVsInstallmentsTool cdi={(cdi?.value ?? FALLBACK_RATES.cdi) / 100} ipca={(ipca?.value ?? FALLBACK_RATES.ipca) / 100} cdiLive={!!cdi} cdiDate={cdi?.referenceDate} />
         </div>
       </section>
       <section className="section">

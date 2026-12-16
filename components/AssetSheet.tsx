@@ -2,6 +2,7 @@
 
 import { FALLBACK_RATES } from "@/lib/finance";
 import { useEffect, useState } from "react";
+import { AssetDossier } from "./AssetDossier";
 import type { PerfResponse } from "@/app/api/carteira/desempenho/route";
 import { scoreFii, scoreStock, type Cell, type FiiData, type StockData } from "@/lib/fundamentals-score";
 
@@ -50,6 +51,7 @@ export function AssetSheet({ symbol }: { symbol: string }) {
   const [perf, setPerf] = useState<PerfResponse | null>(null);
   const [fund, setFund] = useState<Ativos | null>(null);
   const [state, setState] = useState<"loading" | "ok" | "error">("loading");
+  const [more, setMore] = useState(false);
 
   useEffect(() => {
     const ctl = new AbortController();
@@ -111,6 +113,10 @@ export function AssetSheet({ symbol }: { symbol: string }) {
       )}
       {!st && !fi && <p className="dim">Sem indicadores fundamentalistas para este código (ETFs e BDRs não têm balanço próprio na B3).</p>}
 
+      <details className="as-more" onToggle={(e) => { if ((e.currentTarget as HTMLDetailsElement).open) setMore(true); }}>
+        <summary>Ficha completa: balanço, resultados, proventos e documentos</summary>
+        {more && <AssetDossier symbol={symbol} />}
+      </details>
       <p className="as-src dim">
         Preços: B3 via Yahoo Finance (atraso de até 15 min).{fund?.sources?.length ? <> Fundamentos: {fund.sources.filter((x) => x.ok).map((x) => x.label).join(", ")}.</> : null} Passe o mouse sobre um indicador para ver o critério. Educativo, não é recomendação.
       </p>

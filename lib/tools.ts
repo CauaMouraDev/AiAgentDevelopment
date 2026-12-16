@@ -254,6 +254,8 @@ export const pricePmt = (pv: number, i: number, n: number) => (n <= 0 ? NaN : i 
  */
 export function cashVsInstallments(p: {
   price: number; discount: number; n: number; installment: number; firstNow: boolean; cdi: number; cdiPct: number; taxFree: boolean;
+  /** IPCA anual (decimal) para mostrar a conta em poder de compra de hoje */
+  ipca?: number;
 }) {
   const n = Math.max(1, Math.round(p.n));
   const cash = p.price * (1 - p.discount);
@@ -283,8 +285,16 @@ export function cashVsInstallments(p: {
   // Rendimento líquido mensal equivalente no prazo médio das parcelas
   const avgM = Math.max(1, Math.round(rows.reduce((s, r) => s + r.month, 0) / n));
   const netMonthly = Math.pow(netFactor(avgM), 1 / avgM) - 1;
+  // Inflação: as parcelas são fixas em reais, então pesam menos no bolso a cada mês.
+  // (O veredito já usa a taxa da aplicação, que é nominal e embute a inflação; aqui ela aparece separada, em reais de hoje.)
+  const pim = toMonthly(Math.max(-0.5, p.ipca ?? 0));
+  const deflate = (v: number, m: number) => v / Math.pow(1 + pim, m);
+  const pvInflation = rows.reduce((s, r) => s + deflate(p.installment, r.month), 0);
+  const realMonthly = (1 + netMonthly) / (1 + pim) - 1;
   return {
     cash, total, pv, earned, saving, savingPct: cash > 0 ? saving / cash : NaN,
+    ipcaMonthly: pim, pvInflation, inflationRelief: total - pvInflation, realMonthly,
+    futureSavingReal: deflate(saving * netFactor(last), last),
     futureSaving: saving * netFactor(last), lastMonth: last, extraCost: total - cash, implied, netMonthly, grossMonthly: im, rows, pot,
     winner: Math.abs(saving) < 0.5 ? ("empate" as const) : saving > 0 ? ("parcelado" as const) : ("à vista" as const),
   };
