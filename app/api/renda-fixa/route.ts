@@ -1,0 +1,10 @@
+import { NextResponse } from "next/server";
+import { getDebentures } from "@/lib/anbima";
+
+/** Resumo das fontes de renda fixa de crédito privado (diagnóstico público, sem dados pessoais). */
+export async function GET() {
+  const d = await getDebentures();
+  return NextResponse.json({
+    debentures: d ? { refDate: d.refDate, count: d.rows.length, restored: !!d.restored, sample: d.rows.slice(0, 5), kinds: d.rows.reduce<Record<string, number>>((a, r) => ((a[r.kind] = (a[r.kind] ?? 0) + 1), a), {}) } : null,
+  }, { headers: { "Cache-Control": "public, s-maxage=600" } });
+}
