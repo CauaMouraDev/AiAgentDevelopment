@@ -112,6 +112,7 @@ export function CashVsInstallmentsTool({ cdi, ipca, cdiLive, cdiDate, id = "avis
       <header className="duel-head">
         <span className="duel-kicker">DUELO · COMPRA INTELIGENTE</span>
         <h3 id={`${id}-t`}>À vista ou parcelado?</h3>
+        <a className="tool-how" href="/metodologia#avista-parcelado" title="Fórmula, premissas e fontes desta ferramenta">Como calculamos?</a>
       </header>
 
       <p className="duel-sentence">

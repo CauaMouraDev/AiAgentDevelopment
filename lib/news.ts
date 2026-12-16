@@ -69,7 +69,8 @@ const TOPIC_RULES: Array<[NewsTopic, RegExp]> = [
   ["Fundos imobiliários", /\b(fii|fiis|fundos? imobiliarios?|fiagro|ifix)\b/],
   ["Juros e inflação", /\b(selic|copom|juros|ipca|ipc-s|igp-m|inflac[a-z]*|banco central|tesouro direto|renda fixa|cdi|cdbs?|lcis?|lcas?|debentures?|galipolo|boletim focus)\b/],
   ["Câmbio e internacional", /\b(dolar|cambio|yuan|euro|iene|fed|wall street|nasdaq|s&p|dow jones|china|eua|estados unidos|europa|trump|petroleo|brent|treasur[a-z]*)\b/],
-  ["Bolsa e empresas", /\b(ibovespa|bolsas?(?! familia)|acoes|b3|dividendos?|lucro|balanco|ipo|resultados?|fato relevante)\b/],
+  // Só termos de mercado: "ações" e "resultado" sozinhos aparecem em política ("ações do governo", "resultado da eleição")
+  ["Bolsa e empresas", /\b(ibovespa|bolsas? de valores|bolsa (brasileira|paulista|sobe|cai|fecha|abre|opera|recua|avanca|renova)|acoes (da|do|de|na|em) (bolsa|b3|empresas?|companhias?|bancos?|varejistas?|petroleiras?|siderurgicas?)|acoes (sobem|caem|disparam|despencam|recuam|avancam|lideram)|b3|dividendos?|jcp|juros sobre capital proprio|lucro liquido|lucro (trimestral|anual|recorde)|balanco (trimestral|anual|do \d)|ipo|oferta (publica|de acoes)|resultados? (trimestra[a-z]*|financeiros?|do \d+o? tri[a-z]*)|fato relevante|recompra de acoes|valor de mercado)\b/],
 ];
 /** Código de negociação (sensível a maiúsculas, no texto original). */
 const TICKER = /\b([A-Z]{4})(3|4|5|6|11)\b/g;
@@ -78,6 +79,8 @@ const NOT_FII = new Set(["TAEE", "SANB", "KLBN", "ALUP", "ENGI", "SAPR", "BPAC",
 const FII_HINT = /\b(dividendos?|rendimentos?|yield|cotistas?|emissao|aluguel|imoveis?|galpao|galpoes|lajes|salas|shopping|cri)\b/;
 
 const ECONOMY = /\b(pib|economia|fiscal|arrecada[a-z]*|desemprego|emprego|varejo|industria|investimentos?|mercado financeiro|orcamento|haddad|durigan|tribut[a-z]*|impostos?|aliquota|cbs|ibs|startups?|unicornio|aporte|energia|empresas?|negocios?|bancos?|credito|fmi|big techs?)\b/;
+/** Política sem efeito direto em mercado: só entra se também tiver termo econômico (aí vai para "Economia"). */
+const POLITICS = /\b(stf|supremo|congresso|senado|camara dos deputados|deputad[oa]s?|senador[a]?e?s?|eleic[a-z]*|eleitora[a-z]*|partido|cpi|policia federal|pf|prisao|preso|inquerito|julgamento|ministro do stf|candidat[a-z]*|governador[a]?|prefeit[a-z]*)\b/;
 /** Assuntos fora de finanças que os feeds gerais publicam (esporte, agenda, entretenimento). */
 const OFF_TOPIC = /\b(onde assistir|futebol|champions league|campeonato|esportes?|jogos de hoje|novela|celebridades?|horoscopo)\b/;
 /** Manchete em inglês (alguns veículos estrangeiros aparecem na busca em português). */
@@ -104,10 +107,15 @@ function topicOf(raw: string): { topic: NewsTopic; at: number } | null {
   return best;
 }
 
-function classify(title: string, rest: string): { topic: NewsTopic; relevant: boolean } {
+export function classify(title: string, rest: string): { topic: NewsTopic; relevant: boolean } {
   const all = `${title} ${rest}`;
   if (OFF_TOPIC.test(plain(all)) || isEnglish(title)) return { topic: "Economia", relevant: false };
   const hit = topicOf(title) ?? topicOf(rest);
+  const tickerInTitle = new RegExp(TICKER.source).test(title);
+  // Manchete política: só fica em "Bolsa e empresas" se citar ativo/termo de mercado no próprio título
+  if (POLITICS.test(plain(title)) && !tickerInTitle && (!hit || hit.topic === "Bolsa e empresas") && !topicOf(title)) {
+    return { topic: "Economia", relevant: ECONOMY.test(plain(title)) };
+  }
   if (hit) return { topic: hit.topic, relevant: true };
   return { topic: "Economia", relevant: ECONOMY.test(plain(all)) };
 }

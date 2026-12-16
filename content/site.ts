@@ -11,16 +11,24 @@ export const SITE = {
  * (Código de Defesa do Consumidor, Decreto 7.962/2013 e LGPD exigem a identificação do fornecedor
  * e do controlador dos dados). Campos vazios aparecem como "(a informar)".
  */
+const env = (v: string | undefined) => (v ?? "").trim(); // acesso estático: o Next embute NEXT_PUBLIC_* também no navegador
+
+/**
+ * Preencha pelas variáveis de ambiente da Vercel (Settings → Environment Variables), sem mexer no código:
+ * NEXT_PUBLIC_LEGAL_RAZAO_SOCIAL, NEXT_PUBLIC_LEGAL_CNPJ, NEXT_PUBLIC_LEGAL_ENDERECO, NEXT_PUBLIC_LEGAL_EMAIL,
+ * NEXT_PUBLIC_LEGAL_ENCARREGADO_NOME, NEXT_PUBLIC_LEGAL_ENCARREGADO_EMAIL, NEXT_PUBLIC_LEGAL_REGISTRO_CVM, NEXT_PUBLIC_LEGAL_FORO.
+ * Nunca preencha com dados fictícios: campo vazio aparece como "(a informar)" nas páginas legais.
+ */
 export const LEGAL = {
-  razaoSocial: "", // ex.: "Monixing Consultoria Ltda."
-  cnpj: "", // ex.: "00.000.000/0001-00"
-  endereco: "", // endereço completo da sede
-  emailContato: "", // canal geral de atendimento
-  encarregadoNome: "", // Encarregado pelo tratamento de dados pessoais (DPO), art. 41 da LGPD
-  encarregadoEmail: "", // ex.: "privacidade@monixing.com.br"
-  /** Registro na CVM, se a empresa ou o consultor responsável forem autorizados (Resolução CVM 19/2021). Deixe vazio se não houver. */
-  registroCvm: "",
-  foro: "", // cidade/UF do foro, ex.: "São Paulo/SP"
+  razaoSocial: env(process.env.NEXT_PUBLIC_LEGAL_RAZAO_SOCIAL),
+  cnpj: env(process.env.NEXT_PUBLIC_LEGAL_CNPJ),
+  endereco: env(process.env.NEXT_PUBLIC_LEGAL_ENDERECO), // endereço completo da sede
+  emailContato: env(process.env.NEXT_PUBLIC_LEGAL_EMAIL), // canal geral de atendimento
+  encarregadoNome: env(process.env.NEXT_PUBLIC_LEGAL_ENCARREGADO_NOME), // Encarregado (DPO), art. 41 da LGPD
+  encarregadoEmail: env(process.env.NEXT_PUBLIC_LEGAL_ENCARREGADO_EMAIL),
+  /** Registro na CVM, se a empresa ou o consultor responsável forem autorizados (Resolução CVM 19/2021). Vazio se não houver. */
+  registroCvm: env(process.env.NEXT_PUBLIC_LEGAL_REGISTRO_CVM),
+  foro: env(process.env.NEXT_PUBLIC_LEGAL_FORO), // ex.: "São Paulo/SP"
   /** Data da última atualização dos documentos legais (dd/mm/aaaa). */
   atualizadoEm: "15/12/2026",
 };

@@ -150,3 +150,12 @@ test("Raio-X: benchmark com CDI histórico mês a mês e capitalização geomét
   assert.equal(c.rfHistorical, false);
   near(c.rfCumulative, Math.pow(1.1365, 3 / 12) - 1, 1e-12);
 });
+
+import { classify } from "../lib/news";
+test("notícias: política sem mercado não vira 'Bolsa e empresas'", () => {
+  assert.notEqual(classify("STF julga ações contra lei eleitoral; resultado sai na semana que vem", "").topic, "Bolsa e empresas");
+  assert.equal(classify("Ministro do STF manda prender deputado em operação da PF", "").relevant, false);
+  assert.equal(classify("Ibovespa fecha em alta com bancos; ações da Petrobras sobem", "").topic, "Bolsa e empresas");
+  assert.equal(classify("PETR4: Petrobras anuncia R$ 10 bi em dividendos", "").topic, "Bolsa e empresas");
+  assert.equal(classify("Copom mantém Selic em 13,75%", "").topic, "Juros e inflação");
+});

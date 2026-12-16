@@ -193,6 +193,7 @@ export function Tool({ id, title, tag, intro, children, foot }: { id: string; ti
       <header className="wg-head tool-head">
         <h3 id={`${id}-t`}>{title}</h3>
         <span className="tool-tag">{tag}</span>
+        <a className="tool-how" href={`/metodologia#${id}`} title="Fórmula, premissas e fontes desta ferramenta">Como calculamos?</a>
       </header>
       <p className="muted tool-intro">{intro}</p>
       {children}
