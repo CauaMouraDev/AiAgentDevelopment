@@ -136,13 +136,18 @@ const GROQ_NOTE =
   "nunca calcule de cabeça, mesmo que peçam resposta curta. Copie os números e a alíquota exatamente como a ferramenta devolveu. " +
   "Não mostre ao usuário os nomes internos das ferramentas (ex.: calcular_juros_compostos); descreva o que faz em linguagem simples. " +
   "Escreva contas em texto simples (ex.: 5.000 × 1,1256² = R$ 6.334,65), nunca em LaTeX nem entre \\[ \\]. " +
-  "1 ano = 365 dias = 17,5% de IR.";
+  "1 ano = 365 dias = 17,5% de IR. " +
+  "Para comparar aplicações de renda fixa (CDB, LCI, LCA, Tesouro) use comparar_renda_fixa; calcular_juros_compostos é para projeções com aportes. " +
+  "A taxa mensal equivalente é (1 + taxa anual)^(1/12) − 1; nunca divida a taxa anual por 12. " +
+  "Na linha de fonte cite o Banco Central, o Tesouro, a B3 ou a CoinGecko e 'simulação da Monixing', sem nome de ferramenta. " +
+  "Ao comparar, diga qual opção rende mais líquido e por quanto, sem contradizer a tabela.";
 
 /** Limites para caber na cota de tokens por minuto do Groq. */
 const GROQ_HISTORY_MSGS = 10;
 const GROQ_HISTORY_CHARS = 9000;
 const GROQ_RESULT_CHARS = 5000;
-const GROQ_MAX_WAIT_S = 25;
+const GROQ_MAX_WAIT_S = 30;
+const GROQ_MAX_WAITS = 5;
 
 const sleep = (ms: number, signal?: AbortSignal) =>
   new Promise<void>((resolve, reject) => {
@@ -200,9 +205,9 @@ async function runAgentGroq(
         signal,
       );
     } catch (err) {
-      // Cota por minuto esgotada: espera o tempo indicado pelo Groq e tenta de novo (até 3 vezes).
+      // Cota por minuto esgotada: espera o tempo indicado pelo Groq e tenta de novo (até GROQ_MAX_WAITS vezes).
       const wait = err instanceof GroqError ? err.retryAfter : null;
-      if (wait === null || wait > GROQ_MAX_WAIT_S || waits >= 3 || signal?.aborted) throw err;
+      if (wait === null || wait > GROQ_MAX_WAIT_S || waits >= GROQ_MAX_WAITS || signal?.aborted) throw err;
       waits++;
       emit({ type: "tool", name: "fila", label: `Muita procura agora, aguardando ${Math.ceil(wait)} s para continuar` });
       await sleep((wait + 0.5) * 1000, signal);
