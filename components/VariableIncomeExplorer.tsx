@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import type { AssetClass, ListedAsset } from "@/lib/market";
 import { fmtBRL, fmtBRLCompact, fmtCompact, fmtPct, trendClass } from "@/lib/format";
 import { AssetSheet } from "./AssetSheet";
@@ -18,7 +18,15 @@ const CLASSES: Array<{ id: AssetClass; hint: string }> = [
 type Sort = "volume" | "alta" | "queda" | "valor";
 const PAGE = 30;
 
-export function VariableIncomeExplorer({ assets, updatedAt }: { assets: ListedAsset[]; updatedAt: string }) {
+type Live = Record<string, { price: number; changePercent: number | null; time: string }>;
+
+export function VariableIncomeExplorer({ assets: listAssets, updatedAt }: { assets: ListedAsset[]; updatedAt: string }) {
+  // Cotações ao vivo (mesma fonte da barra superior) para as linhas visíveis; o resto fica com a lista da B3
+  const [live, setLive] = useState<Live>({});
+  const assets = useMemo(() => listAssets.map((a) => {
+    const q = live[a.symbol];
+    return q ? { ...a, price: q.price, changePercent: q.changePercent, time: q.time, quoteSource: "ao vivo" } : a;
+  }), [listAssets, live]);
   const [cls, setCls] = useState<AssetClass>("Ações");
   const [sector, setSector] = useState("todos");
   const [query, setQuery] = useState("");
@@ -55,6 +63,16 @@ export function VariableIncomeExplorer({ assets, updatedAt }: { assets: ListedAs
             : v(b.volume) - v(a.volume),
     );
   }, [assets, cls, sector, query, sort, tradedOnly]);
+
+  const visible = rows.slice(0, limit).filter((a) => a.assetClass !== "Cripto" && !live[a.symbol]).map((a) => a.symbol).slice(0, 40).join(",");
+  useEffect(() => {
+    if (!visible) return;
+    let alive = true;
+    fetch(`/api/mercado/cotacoes?s=${visible}`).then((r) => (r.ok ? r.json() : null)).then((j) => {
+      if (alive && j?.quotes) setLive((prev) => ({ ...prev, ...j.quotes }));
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, [visible]);
 
   const pick = (c: AssetClass) => { setCls(c); setSector("todos"); setLimit(PAGE); setOpen(null); };
 
@@ -148,7 +166,7 @@ export function VariableIncomeExplorer({ assets, updatedAt }: { assets: ListedAs
                     <strong>{a.symbol}</strong><span className="as-toggle-l">{open === a.symbol ? "Fechar ficha" : "Ver ficha"}</span>
                   </button>) : <strong>{a.symbol}</strong>}<div className="dim" style={{ maxWidth: 320, overflow: "hidden", textOverflow: "ellipsis" }}>{a.name}</div></td>
                 {sectors.length > 0 && <td className="muted">{a.sector ?? "—"}</td>}
-                <td className="num">{fmtBRL(a.price)}</td>
+                <td className="num">{fmtBRL(a.price)}{a.time && <div className="dim" title="Horário do último negócio (B3 via Yahoo Finance, atraso de 15 min)">{new Date(a.time).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" })}</div>}</td>
                 <td className={`num ${trendClass(a.changePercent)}`}>{fmtPct(a.changePercent, true)}</td>
                 <td className="num">{a.volume === null ? "—" : cls === "Cripto" ? fmtBRLCompact(a.volume) : a.volume === 0 ? <span className="dim">sem negócios</span> : fmtCompact(a.volume)}</td>
                 {showCap && <td className="num">{fmtBRLCompact(a.marketCap)}</td>}
@@ -171,9 +189,8 @@ export function VariableIncomeExplorer({ assets, updatedAt }: { assets: ListedAs
       )}
       <p className="dim" style={{ marginTop: 10 }}>
         {cls !== "Cripto" && `Lista completa da B3 nesta classe: ${counts.get(cls) ?? 0} ativos, inclusive os de pouca negociação (mercado fracionário e direitos de subscrição ficam de fora). `}
-        Fontes: brapi.dev (B3) e CoinGecko (cripto) · atualizado em{" "}
-        {new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" }).format(new Date(updatedAt))}.
-        Cotações podem ter atraso. Variação de preço não é recomendação de compra ou venda.
+        Preço e variação com horário embaixo: B3 via Yahoo Finance (atraso de 15 min), a mesma fonte da barra superior; sem horário: lista da B3 (brapi) lida em{" "}
+        {new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" }).format(new Date(updatedAt))}; cripto: CoinGecko. Variação de preço não é recomendação de compra ou venda.
       </p>
     </div>
   );

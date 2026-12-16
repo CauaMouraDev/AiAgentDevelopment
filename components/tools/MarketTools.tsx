@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { amortize, parseReturns, performance, positionSize, rateShock, toAnnual, toMonthly } from "@/lib/tools";
 import { Field, Formula, LineChart, Num, Out, R$, R$0, Seg, Tool, Verdict, months, num, pct, useMode } from "./kit";
 
@@ -183,7 +183,29 @@ export function PerformanceTool({ cdi }: Rates) {
   const [text, setText] = useState(SAMPLE);
   const [rf, setRf] = useState(+(cdi * 100).toFixed(2));
   const rets = useMemo(() => parseReturns(text), [text]);
-  const p = useMemo(() => performance(rets, rf / 100), [rets, rf]);
+  // CDI histórico do MESMO período (BCB SGS 4391). Mês do primeiro retorno informado pelo usuário.
+  const [cdiHist, setCdiHist] = useState<{ months: Array<{ m: string; v: number }>; partial: string | null } | null | "erro">(null);
+  useEffect(() => {
+    fetch("/api/indices/cdi-mensal").then((r) => r.json()).then((j) => setCdiHist(j.ok ? { months: j.months, partial: j.partial } : "erro")).catch(() => setCdiHist("erro"));
+  }, []);
+  const lastFull = useMemo(() => {
+    if (!cdiHist || cdiHist === "erro") return null;
+    const full = cdiHist.months.filter((x) => x.m !== cdiHist.partial);
+    return full.at(-1)?.m ?? null;
+  }, [cdiHist]);
+  const [startIn, setStart] = useState<string>("");
+  const addM = (ym: string, k: number) => { const [y, m] = ym.split("-").map(Number); const d = new Date(Date.UTC(y, m - 1 + k, 1)); return d.toISOString().slice(0, 7); };
+  const start = startIn || (lastFull && rets.length ? addM(lastFull, -(rets.length - 1)) : "");
+  const rfMonthly = useMemo(() => {
+    if (!cdiHist || cdiHist === "erro" || !start || !rets.length) return null;
+    const map = new Map(cdiHist.months.filter((x) => x.m !== cdiHist.partial).map((x) => [x.m, x.v / 100]));
+    const out: number[] = [];
+    for (let k = 0; k < rets.length; k++) { const v = map.get(addM(start, k)); if (v === undefined) return null; out.push(v); }
+    return out;
+  }, [cdiHist, start, rets.length]);
+  const p = useMemo(() => performance(rets, rf / 100, rfMonthly), [rets, rf, rfMonthly]);
+  const fmtYm = (ym: string) => (ym ? `${ym.slice(5, 7)}/${ym.slice(0, 4)}` : "");
+  const period = start ? `${fmtYm(start)} a ${fmtYm(addM(start, rets.length - 1))}` : "";
 
   return (
     <Tool id="desempenho" title="Raio-X de desempenho" tag="Risco e retorno"
@@ -194,16 +216,28 @@ export function PerformanceTool({ cdi }: Rates) {
         <textarea id="perf-in" className="tool-text" rows={3} value={text} onChange={(e) => setText(e.target.value)} spellCheck={false} />
         <small className="dim">{rets.length} meses lidos · exemplo fictício já preenchido</small>
       </div>
-      {pro && <div className="tool-grid"><Field label="Taxa livre de risco (CDI)" suffix="% a.a." value={rf} onChange={setRf} step={0.25} /></div>}
+      <div className="tool-grid">
+        <div className="tf">
+          <label htmlFor="perf-start">Mês do primeiro retorno</label>
+          <input id="perf-start" type="month" value={start} max={lastFull ?? undefined} onChange={(e) => setStart(e.target.value)} />
+        </div>
+        {pro && !rfMonthly && <Field label="CDI constante (simulação)" suffix="% a.a." value={rf} onChange={setRf} step={0.25} />}
+      </div>
+      <p className="dim" style={{ margin: "6px 0 10px" }}>
+        {rfMonthly
+          ? `Comparado com o CDI que de fato rendeu de ${period} (Banco Central, série 4391).`
+          : cdiHist === null ? "Carregando o CDI histórico do Banco Central…"
+            : `Sem CDI histórico para ${period || "esse período"}${cdiHist === "erro" ? " (Banco Central indisponível agora)" : " (período fora da série publicada)"}: comparação com CDI constante de ${num(rf, 2)}% a.a., uma simulação, não o CDI realizado.`}
+      </p>
       {!p ? <Verdict tone="warn">Informe pelo menos 2 meses de retorno.</Verdict> : <>
         <div className="tool-out">
-          <Out label="Rendeu no período" big tone={p.cumulative >= p.rfCumulative ? "up" : p.cumulative < 0 ? "down" : ""} hint={`CDI no mesmo período: ${pct(p.rfCumulative, 1)}`}><Num value={p.cumulative} fmt={(v) => pct(v, 1)} /></Out>
+          <Out label="Rendeu no período" big tone={p.cumulative >= p.rfCumulative ? "up" : p.cumulative < 0 ? "down" : ""} hint={`CDI ${p.rfHistorical ? "realizado" : "simulado (constante)"} no período: ${pct(p.rfCumulative, 1)}`}><Num value={p.cumulative} fmt={(v) => pct(v, 1)} /></Out>
           <Out label="Por ano, em média" big><Num value={p.annual} fmt={(v) => pct(v, 1)} /></Out>
           <Out label={pro ? "Volatilidade anualizada" : "Quanto oscila"} hint={pro ? <Formula>σ mensal × √12</Formula> : "quanto maior, mais sobe e desce"}><Num value={p.vol} fmt={(v) => pct(v, 1)} /></Out>
           <Out label={pro ? "Drawdown máximo" : "Maior queda do topo"} tone="down"><Num value={p.maxDD} fmt={(v) => pct(v, 1)} /></Out>
           {!pro && <Out label="Meses positivos">{pct(p.positive, 0)}</Out>}
           {pro && <>
-            <Out label="Sharpe" hint={<Formula>(r − CDI) ÷ σ × √12</Formula>} tone={p.sharpe > 0 ? "up" : "down"}>{num(p.sharpe, 2)}</Out>
+            <Out label="Sharpe" hint={<Formula>média(r − CDI do mês) ÷ σ(r − CDI) × √12</Formula>} tone={p.sharpe > 0 ? "up" : "down"}>{num(p.sharpe, 2)}</Out>
             <Out label="Sortino" hint="só penaliza a volatilidade negativa">{num(p.sortino, 2)}</Out>
             <Out label="Calmar" hint="retorno anual ÷ drawdown">{num(p.calmar, 2)}</Out>
             <Out label="VaR 95% mensal" hint={`paramétrico ${pct(p.varParam, 1)}`}>{pct(p.varHist, 1)}</Out>
@@ -218,7 +252,7 @@ export function PerformanceTool({ cdi }: Rates) {
           {` mas chegou a cair ${pct(-p.maxDD, 1)} do ponto mais alto. ${p.sharpe > 0.5 ? "O retorno compensou bem o risco." : p.sharpe > 0 ? "O retorno extra foi pequeno para o risco." : "O risco não foi recompensado."}`}
         </Verdict>
         <LineChart label="Patrimônio acumulado (base 100)" fmtY={(v) => num(v * 100, 0)}
-          series={[{ name: "Carteira", cls: "tc-a", data: p.curve }, ...(pro ? [{ name: "CDI", cls: "tc-b", data: p.curve.map((_, k) => Math.pow(1 + toMonthly(rf / 100), k)) }] : [])]} />
+          series={[{ name: "Carteira", cls: "tc-a", data: p.curve }, ...(pro ? [{ name: "CDI", cls: "tc-b", data: p.rfCurve }] : [])]} />
         {pro && <>
           <p className="tool-key"><i className="tc-a" />Carteira <i className="tc-b" />CDI</p>
           <LineChart label="Drawdown: distância do topo" height={110} fmtY={(v) => pct(v, 0)} zero series={[{ name: "Drawdown", cls: "tc-dd", data: p.ddCurve }]} />

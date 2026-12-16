@@ -1,4 +1,4 @@
-import { getListedAssets } from "@/lib/market";
+import { getListedAssets, withLiveQuotes } from "@/lib/market";
 import { fmtDateTime } from "@/lib/format";
 import { MarketHeatmap, type HeatmapItem } from "./MarketHeatmap";
 
@@ -15,15 +15,19 @@ export async function MarketMap({ count = 30 }: { count?: number }) {
     const prev = byCompany.get(key);
     if (!prev || (a.volume ?? 0) > (prev.volume ?? 0)) byCompany.set(key, a);
   }
-  const data: HeatmapItem[] = [...byCompany.values()]
-    .sort((a, b) => b.marketCap! - a.marketCap!)
-    .slice(0, count)
+  // Mesma fonte e mesmo horário da barra superior para os papéis do mapa
+  const top = await withLiveQuotes([...byCompany.values()].sort((a, b) => b.marketCap! - a.marketCap!).slice(0, count));
+  const data: HeatmapItem[] = top
+    .filter((a) => a.changePercent != null && a.price != null)
     .map((a) => ({ sym: a.symbol, name: a.name, sector: a.sector, cap: a.marketCap!, chg: a.changePercent!, price: a.price! }));
   if (data.length < 5) return null;
 
   // Só diz "hoje" quando o dado é de hoje (horário de Brasília); senão, informa a data da leitura
   const day = (d: Date) => d.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
-  const read = new Date(r.fetchedAt);
+  // Referência = horário do último negócio das cotações ao vivo (não o horário da consulta)
+  const times = top.map((a) => a.time).filter((t): t is string => !!t).sort();
+  const ref = times.at(-1) ?? r.fetchedAt;
+  const read = new Date(ref);
   const when = day(read) === day(new Date()) ? "hoje" : `em ${day(read).slice(0, 5)}`;
-  return <MarketHeatmap data={data} title={`As ${data.length} maiores empresas da B3 ${when}`} updatedAt={fmtDateTime(r.fetchedAt)} />;
+  return <MarketHeatmap data={data} title={`As ${data.length} maiores empresas da B3 ${when}`} updatedAt={times.length ? `último negócio ${fmtDateTime(ref)} · B3 via Yahoo Finance, atraso de 15 min` : `lista da B3 (brapi) lida em ${fmtDateTime(r.fetchedAt)}`} />;
 }

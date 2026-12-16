@@ -251,7 +251,7 @@ export function MarketHeatmap({ data, title, updatedAt }: { data: HeatmapItem[];
           <i />
           <span>+3%</span>
         </div>
-        <span className="dim">brapi.dev · atualizado em {updatedAt} · variação de preço não é recomendação.</span>
+        <span className="dim">{updatedAt} · valor de mercado: brapi.dev · variação de preço não é recomendação.</span>
       </div>
     </div>
   );

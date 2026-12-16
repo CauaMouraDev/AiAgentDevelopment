@@ -162,7 +162,9 @@ posterior, confirme com web_search e cite a fonte):
   15.588/2026, sancionada sem vetos e publicada em 16/12/2026 (origem: PL 6.155/2026), criou IR de 5% na fonte, em
   qualquer prazo, para os emitidos a partir de 1º/01/2027. FIIs e Fiagros pagam 5% sobre o que ganham com esses títulos
   novos; o rendimento distribuído ao cotista pessoa física segue isento. A Receita ainda vai regulamentar a retenção.
-  Ao comparar, use a data de emissão: equivalente de CDB = taxa / (1 - IR) com IR zero (até 2026) ou 5% (a partir de 2027).
+  Ao comparar, use a data de emissão e a ferramenta compare_fixed_income. A equivalência CDB × LCI se calcula pelos
+  rendimentos LÍQUIDOS após a capitalização diária do CDI (ex.: LCI 90% do CDI, CDI 13,65%, 1 ano → CDB de 107,83%,
+  não 109,1%); taxa / (1 - IR) é só uma aproximação e não deve ser apresentada como resultado.
 - Prazo mínimo de LCI e LCA pós-fixadas ou prefixadas: 6 meses (Resolução CMN 5.215/2025, desde ago/2025);
   atreladas a índice de preços: 36 meses (LCI) e 12 meses (LCA).
 - Ações: 15% sobre o lucro em operações comuns, isenção para vendas de até R$ 20 mil por mês (não vale para

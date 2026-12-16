@@ -458,7 +458,29 @@ export type ListedAsset = {
   changePercent: number | null;
   volume: number | null;
   marketCap: number | null;
+  /** Horário do último negócio, quando a cotação veio da fonte ao vivo (ISO) */
+  time?: string | null;
+  /** Fonte do preço e da variação exibidos */
+  quoteSource?: string;
 };
+
+/**
+ * Camada única de cotações: sobrepõe às linhas da lista da B3 (brapi, lida a cada 3 h) o preço e a variação
+ * da MESMA fonte ao vivo usada na barra superior (Yahoo Finance, atraso de 15 min), com o horário do último negócio.
+ * Assim o mesmo ativo mostra os mesmos números na barra, no mapa e nas listas. Sem cotação ao vivo, fica o dado da
+ * lista, identificado como tal (nunca vira R$ 0,00).
+ */
+export async function withLiveQuotes(assets: ListedAsset[], revalidateSeconds = 15): Promise<ListedAsset[]> {
+  const b3 = assets.filter((a) => a.assetClass !== "Cripto").map((a) => a.symbol);
+  if (!b3.length) return assets;
+  const live = await getLiveQuotes(b3, revalidateSeconds).catch(() => ({} as Record<string, LiveQuote>));
+  return assets.map((a) => {
+    const q = live[a.symbol];
+    if (!q || !(q.price > 0)) return { ...a, quoteSource: a.quoteSource ?? "lista da B3 (brapi)" };
+    const mcap = a.marketCap && a.price ? (a.marketCap * q.price) / a.price : a.marketCap;
+    return { ...a, price: q.price, changePercent: q.changePercent, marketCap: mcap, time: q.time, quoteSource: "B3 via Yahoo Finance (atraso de 15 min)" };
+  });
+}
 
 const SECTOR_PT: Record<string, string> = {
   "Retail Trade": "Varejo",

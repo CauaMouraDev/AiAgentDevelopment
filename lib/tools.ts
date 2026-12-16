@@ -3,42 +3,38 @@
  * Conteúdo educacional: resultados dependem das premissas informadas e não são recomendação de investimento.
  */
 
-import { cdiPctAnnual } from "./finance";
+import { cdiEquivalence, cdiPctAnnual, iofRate, irRate, netYield } from "./finance";
 import { ir5Rate } from "./ir-isentos";
 
 // ───────────────────────── Tributação de renda fixa ─────────────────────────
 
-/** IR regressivo de renda fixa (Lei 11.033/2004), por dias corridos. */
-export const irRate = (days: number) => (days <= 180 ? 0.225 : days <= 360 ? 0.2 : days <= 720 ? 0.175 : 0.15);
-
-/** IOF regressivo sobre o rendimento em resgates antes de 30 dias (Decreto 6.306/2007, anexo). */
-const IOF = [96, 93, 90, 86, 83, 80, 76, 73, 70, 66, 63, 60, 56, 53, 50, 46, 43, 40, 36, 33, 30, 26, 23, 20, 16, 13, 10, 6, 3];
-export const iofRate = (days: number) => (days >= 30 || days < 1 ? 0 : IOF[Math.floor(days) - 1] / 100);
+// IR regressivo (Lei 11.033/2004) e IOF regressivo (Decreto 6.306/2007): fonte única em lib/finance.ts
+export { iofRate, irRate };
 
 export type RFRow = { name: string; gross: number; iof: number; ir: number; net: number; netAnnual: number; realAnnual: number };
 
 /** Compara CDB (tributado) e LCI/LCA (isenta até 2026; 5% se emitida a partir de 2027) indexados ao CDI. */
 export function compareFixedIncome(p: { amount: number; days: number; cdi: number; cdbPct: number; lciPct: number; ipca: number; /** IR da LCI/LCA: 0 (emitida até 2026) ou 0,05 (a partir de 2027, Lei 15.588/2026) */ lciTax?: number }) {
   const t = Math.max(1, p.days) / 365;
+  // (1 + CDI_dia × %)^(dias úteis), com dias úteis = dias corridos × 252/365 quando não há datas reais
   const yieldOf = (pct: number) => p.amount * (Math.pow(1 + cdiPctAnnual(p.cdi, pct), t) - 1);
   const lciTax = p.lciTax ?? 0;
   const row = (name: string, pct: number, taxed: boolean): RFRow => {
-    const gross = yieldOf(pct);
-    const iof = taxed ? gross * iofRate(p.days) : 0;
-    const ir = taxed ? (gross - iof) * irRate(p.days) : gross * lciTax;
-    const net = gross - iof - ir;
+    const { gross, iof, ir, net } = netYield(yieldOf(pct), p.days, taxed ? undefined : lciTax, taxed); // LCI/LCA: sem IOF
     const netAnnual = Math.pow(1 + net / p.amount, 1 / t) - 1;
     return { name, gross, iof, ir, net, netAnnual, realAnnual: (1 + netAnnual) / (1 + p.ipca) - 1 };
   };
   const cdb = row("CDB", p.cdbPct, true);
   const lci = row("LCI/LCA", p.lciPct, false);
   const ir = irRate(p.days);
+  // Equivalência exata pelos rendimentos líquidos após a capitalização diária (inclui IOF abaixo de 30 dias)
+  const eq = cdiEquivalence({ cdi: p.cdi, days: Math.max(1, p.days), lciPct: p.lciPct, cdbPct: p.cdbPct, lciTax });
   return {
     cdb, lci, ir, iof: iofRate(p.days),
-    /** % do CDI que um CDB precisa pagar para empatar com a LCI (gross-up, sem IOF) */
-    cdbEquivalent: (p.lciPct * (1 - lciTax)) / (1 - ir),
+    /** % do CDI que um CDB precisa pagar para empatar com a LCI */
+    cdbEquivalent: eq.cdbEquivalent,
     /** % do CDI que a LCI precisa pagar para empatar com o CDB */
-    lciEquivalent: (p.cdbPct * (1 - ir)) / (1 - lciTax),
+    lciEquivalent: eq.lciEquivalent,
     lciTax,
     winner: cdb.net >= lci.net ? "CDB" : "LCI/LCA",
     diff: Math.abs(cdb.net - lci.net),
@@ -199,13 +195,22 @@ export function parseReturns(text: string) {
     .map((v) => v / 100);
 }
 
-export function performance(returns: number[], rfAnnual: number) {
+/**
+ * Métricas de desempenho de retornos mensais. `rfMonthly` = CDI real de cada mês (mesmo período, BCB série 4391);
+ * sem ele, usa `rfAnnual` constante (simulação, identificada na tela). Retornos capitalizados geometricamente.
+ */
+export function performance(returns: number[], rfAnnual: number, rfMonthly?: number[] | null) {
   const n = returns.length;
   if (n < 2) return null;
-  const rfM = toMonthly(rfAnnual);
+  const hist = rfMonthly && rfMonthly.length === n ? rfMonthly : null;
+  const rfs = hist ?? returns.map(() => toMonthly(rfAnnual));
+  const rfM = rfs.reduce((s, r) => s + r, 0) / n;
   const mean = returns.reduce((s, r) => s + r, 0) / n;
   const sd = Math.sqrt(returns.reduce((s, r) => s + (r - mean) ** 2, 0) / (n - 1));
-  const downs = returns.map((r) => Math.min(0, r - rfM));
+  const excess = returns.map((r, k) => r - rfs[k]);
+  const exMean = excess.reduce((s, r) => s + r, 0) / n;
+  const exSd = Math.sqrt(excess.reduce((s, r) => s + (r - exMean) ** 2, 0) / (n - 1));
+  const downs = excess.map((r) => Math.min(0, r));
   const dd = Math.sqrt(downs.reduce((s, r) => s + r * r, 0) / n);
   const cumulative = returns.reduce((v, r) => v * (1 + r), 1) - 1;
   const annual = Math.pow(1 + cumulative, 12 / n) - 1;
@@ -225,17 +230,19 @@ export function performance(returns: number[], rfAnnual: number) {
   const m3 = returns.reduce((s, r) => s + (r - mean) ** 3, 0) / n;
   const m4 = returns.reduce((s, r) => s + (r - mean) ** 4, 0) / n;
   const pop = Math.sqrt(returns.reduce((s, r) => s + (r - mean) ** 2, 0) / n);
-  const excessM = mean - rfM;
+  const rfCurve = rfs.reduce<number[]>((c, r) => (c.push(c[c.length - 1] * (1 + r)), c), [1]);
   return {
     n, mean, sd, cumulative, annual, vol,
-    sharpe: sd > 0 ? (excessM / sd) * Math.sqrt(12) : NaN,
-    sortino: dd > 0 ? (excessM / dd) * Math.sqrt(12) : NaN,
+    // Sharpe ex-post: média do excesso mensal sobre o CDI ÷ desvio do excesso × √12
+    sharpe: exSd > 0 ? (exMean / exSd) * Math.sqrt(12) : NaN,
+    sortino: dd > 0 ? (exMean / dd) * Math.sqrt(12) : NaN,
+    rfHistorical: !!hist, rfCurve, rfMeanMonthly: rfM,
     maxDD, calmar: maxDD < 0 ? annual / -maxDD : NaN,
     varHist, varParam, cvar,
     skew: pop > 0 ? m3 / pop ** 3 : 0, kurt: pop > 0 ? m4 / pop ** 4 - 3 : 0,
     positive: returns.filter((r) => r > 0).length / n,
     best: sorted[n - 1], worst: sorted[0],
-    rfCumulative: Math.pow(1 + rfM, n) - 1,
+    rfCumulative: rfCurve[n] - 1,
     curve, ddCurve,
   };
 }

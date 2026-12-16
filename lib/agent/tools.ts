@@ -333,9 +333,11 @@ export async function runTool(name: string, rawInput: unknown): Promise<ToolOutc
             },
             resultados: cmp.results.map((r) => ({
               nome: r.name,
+              como_calculamos: r.method,
               taxa_bruta_anual_percentual: round2(r.annualGrossRate * 100),
+              iof: round2(r.iof),
               valor_bruto: round2(r.grossValue),
-              imposto_de_renda: round2(r.tax),
+              imposto_de_renda: round2(r.tax - r.iof),
               valor_liquido: round2(r.netValue),
               rentabilidade_liquida_anual_percentual: round2(r.netAnnualRate * 100),
               rentabilidade_real_liquida_anual_percentual:

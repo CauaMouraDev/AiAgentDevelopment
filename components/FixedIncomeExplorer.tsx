@@ -5,6 +5,7 @@ import { PRODUTOS, TERM_BUCKETS, type Indexer, type ProductKind, type TermBucket
 import type { FixedIncomeCatalog, FixedIncomeRow } from "@/lib/fixed-income-catalog";
 import { fmtBRL, fmtPct } from "@/lib/format";
 import { IR5_CURTO } from "@/lib/ir-isentos";
+import { cdiEquivalence, cdiPctAnnual, irRate, netYield } from "@/lib/finance";
 
 const INDEXERS: Indexer[] = ["Selic", "CDI", "IPCA+", "Prefixado", "Poupança"];
 const KINDS: ProductKind[] = ["Tesouro Direto", "CDB", "LCI", "LCA", "LC", "Debênture", "Debênture incentivada", "CRI", "CRA", "Poupança"];
@@ -259,15 +260,23 @@ function OfferSimulator({ cdi, ipca }: { cdi: number | null; ipca: number | null
 
   const base = indexer === "CDI" ? cdi : indexer === "IPCA+" ? ipca : 0;
   const gross =
-    base === null ? null : indexer === "CDI" ? (base * rate) / 100 : indexer === "IPCA+" ? ((1 + rate / 100) * (1 + base / 100) - 1) * 100 : rate;
+    base === null ? null : indexer === "CDI" ? cdiPctAnnual(base / 100, rate / 100) * 100 : indexer === "IPCA+" ? ((1 + rate / 100) * (1 + base / 100) - 1) * 100 : rate;
   const days = Math.round(years * 365);
-  const regIr = days <= 180 ? 22.5 : days <= 360 ? 20 : days <= 720 ? 17.5 : 15;
+  const regIr = irRate(days) * 100;
   const ir = taxMode === "isento" ? 0 : taxMode === "isento2027" ? 5 : regIr; // Lei 15.588/2026: 5% para LCI/LCA/CRI/CRA emitidas a partir de 2027
-  const net = gross === null ? null : (Math.pow(1 + (Math.pow(1 + gross / 100, years) - 1) * (1 - ir / 100), 1 / years) - 1) * 100;
+  // Mesmo motor das ferramentas: IOF (se < 30 dias) e IR sobre o rendimento, nunca sobre o capital
+  const net = gross === null ? null : (Math.pow(1 + netYield(Math.pow(1 + gross / 100, years) - 1, days, exempt ? ir / 100 : undefined, !exempt).net, 1 / years) - 1) * 100;
   const real = net === null || ipca === null ? null : ((1 + net / 100) / (1 + ipca / 100) - 1) * 100;
-  // Taxa equivalente: quanto um título tributado precisa pagar para empatar com um isento (e vice-versa)
-  const equivalent = indexer === "CDI" ? (exempt ? (rate * (1 - ir / 100)) / (1 - regIr / 100) : rate * (1 - ir / 100)) : null;
-  const equivalent2027 = indexer === "CDI" && !exempt ? (rate * (1 - ir / 100)) / 0.95 : null;
+  // Taxa equivalente exata (rendimentos líquidos após capitalização diária, IOF incluído): mesmo motor das ferramentas
+  const eqDays = Math.max(1, days);
+  const equivalent = indexer === "CDI" && cdi !== null
+    ? 100 * (exempt
+      ? cdiEquivalence({ cdi: cdi / 100, days: eqDays, lciPct: rate / 100, cdbPct: 1, lciTax: ir / 100 }).cdbEquivalent
+      : cdiEquivalence({ cdi: cdi / 100, days: eqDays, lciPct: 1, cdbPct: rate / 100, lciTax: 0 }).lciEquivalent)
+    : null;
+  const equivalent2027 = indexer === "CDI" && !exempt && cdi !== null
+    ? 100 * cdiEquivalence({ cdi: cdi / 100, days: eqDays, lciPct: 1, cdbPct: rate / 100, lciTax: 0.05 }).lciEquivalent
+    : null;
 
   return (
     <div className="card" style={{ marginTop: 36 }} id="simulador-oferta">

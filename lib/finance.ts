@@ -18,10 +18,75 @@ export function irRate(days: number) {
   return IR_TABLE.find((r) => days <= r.maxDays)!.rate;
 }
 
+/**
+ * IOF regressivo sobre o rendimento em resgates com menos de 30 dias corridos (Decreto 6.306/2007, art. 32 e anexo).
+ * Índice = dia corrido (1 a 29); a partir do 30º dia, zero.
+ */
+export const IOF_TABLE = [96, 93, 90, 86, 83, 80, 76, 73, 70, 66, 63, 60, 56, 53, 50, 46, 43, 40, 36, 33, 30, 26, 23, 20, 16, 13, 10, 6, 3] as const;
+export const iofRate = (days: number) => (!Number.isFinite(days) || days >= 30 || days < 1 ? 0 : IOF_TABLE[Math.floor(days) - 1] / 100);
+
+/**
+ * Rendimento líquido na ordem legal: bruto → IOF (sobre o bruto) → IR (sobre o bruto menos o IOF).
+ * O capital aplicado nunca é tributado. `irAliquota` permite alíquota fixa (ex.: 0 isento, 0,05 Lei 15.588/2026).
+ */
+export function netYield(gross: number, days: number, irAliquota?: number, iofApplies = true) {
+  const g = Math.max(0, gross); // prejuízo não gera IR/IOF
+  const iof = iofApplies ? g * iofRate(days) : 0;
+  const ir = (g - iof) * (irAliquota ?? irRate(days));
+  return { gross, iof, ir, net: gross - iof - ir };
+}
+
+/** Dias úteis aproximados para um prazo em dias corridos (252 por ano de 365), quando não há datas reais. */
+export const approxBusinessDays = (calendarDays: number) => (calendarDays * 252) / 365;
+
+/** Rendimento bruto (fração do capital) de `pct` do CDI (1,1 = 110%) por `du` dias úteis, com CDI anual constante. */
+export function cdiGross(cdi: number, pct: number, du: number) {
+  const d = Math.pow(1 + cdi, 1 / 252) - 1;
+  return Math.pow(1 + d * pct, du) - 1;
+}
+
+/** % do CDI que gera o rendimento bruto `gross` (fração) em `du` dias úteis: inverso de cdiGross. */
+export function cdiPctForGross(cdi: number, gross: number, du: number) {
+  const d = Math.pow(1 + cdi, 1 / 252) - 1;
+  if (!(d > 0) || !(du > 0) || gross <= -1) return NaN;
+  return (Math.pow(1 + gross, 1 / du) - 1) / d;
+}
+
+/**
+ * Equivalência exata entre um título tributado (CDB) e um isento ou de alíquota fixa (LCI/LCA), comparando
+ * os rendimentos LÍQUIDOS depois da capitalização diária (não a aproximação taxa ÷ (1 − IR)).
+ * Devolve o % do CDI do CDB que empata com a LCI e o % da LCI que empata com o CDB.
+ */
+export function cdiEquivalence(p: { cdi: number; days: number; du?: number; lciPct: number; cdbPct: number; lciTax?: number }) {
+  const du = p.du ?? approxBusinessDays(p.days);
+  const lciTax = p.lciTax ?? 0;
+  const ir = irRate(p.days), iof = iofRate(p.days);
+  const lciNet = cdiGross(p.cdi, p.lciPct, du) * (1 - lciTax);
+  const cdbEquivalent = cdiPctForGross(p.cdi, lciNet / ((1 - ir) * (1 - iof)), du);
+  const cdbNet = cdiGross(p.cdi, p.cdbPct, du) * (1 - iof) * (1 - ir);
+  const lciEquivalent = cdiPctForGross(p.cdi, cdbNet / (1 - lciTax), du);
+  return { cdbEquivalent, lciEquivalent, du, ir, iof };
+}
+
+/** Juros compostos: VF = VP × (1 + i)^n + PMT × ((1 + i)^n − 1) / i (aportes ao fim; `start` = no início). */
+export function futureValue(pv: number, i: number, n: number, pmt = 0, start = false) {
+  if (!Number.isFinite(pv) || !Number.isFinite(i) || !Number.isFinite(n) || n < 0 || i <= -1) return NaN;
+  const g = Math.pow(1 + i, n);
+  const ann = i === 0 ? n : (g - 1) / i;
+  return pv * g + pmt * ann * (start ? 1 + i : 1);
+}
+export const presentValue = (fv: number, i: number, n: number) => (i <= -1 ? NaN : fv / Math.pow(1 + i, n));
+export const realRate = (nominal: number, inflation: number) => (1 + nominal) / (1 + inflation) - 1;
+export const ipcaPlusNominal = (ipca: number, real: number) => (1 + ipca) * (1 + real) - 1;
+export const accumulated = (returns: number[]) => returns.reduce((v, r) => v * (1 + r), 1) - 1;
+export const cagr = (fv: number, pv: number, years: number) => (pv > 0 && fv >= 0 && years > 0 ? Math.pow(fv / pv, 1 / years) - 1 : NaN);
+export const dailyRate = (annual: number) => Math.pow(1 + annual, 1 / 252) - 1;
+
 /** Arredonda para centavos, como num extrato: o IR é cobrado em centavos e o líquido = bruto − IR. */
 export const cents = (v: number) => Math.round((v + Number.EPSILON) * 100) / 100;
 
 export const annualToMonthly = (annual: number) => Math.pow(1 + annual, 1 / 12) - 1;
+export const monthlyToAnnual = (monthly: number) => Math.pow(1 + monthly, 12) - 1;
 
 /**
  * Taxa anual de quem rende `pct` do CDI (1,1 = 110%). Convenção do mercado: o percentual incide sobre a taxa
@@ -148,8 +213,12 @@ export type FixedIncomeOption = {
 
 export type FixedIncomeComparison = {
   name: string;
+  /** Conta feita, em texto simples, para a explicação reproduzir exatamente a metodologia executada */
+  method: string;
   annualGrossRate: number;
   grossValue: number;
+  /** IOF (já incluído em `tax`) */
+  iof: number;
   tax: number;
   netValue: number;
   netAnnualRate: number;
@@ -175,11 +244,22 @@ export function compareFixedIncome(
 
     const grossValue = cents(amount * Math.pow(1 + annual, years));
     const profit = grossValue - amount;
-    const tax = cents(profit * (o.taxRate ?? (o.taxExempt ? 0 : irRate(days))));
+    // IOF (resgate antes de 30 dias, só nos tributados) e depois IR sobre (rendimento − IOF): ordem legal
+    const taxed = o.taxRate === undefined && !o.taxExempt;
+    const t = netYield(profit, days, taxed ? undefined : o.taxRate ?? 0, taxed);
+    const iof = cents(t.iof);
+    const tax = cents(t.ir) + iof;
     const netValue = grossValue - tax;
     const netAnnualRate = Math.pow(netValue / amount, 1 / years) - 1;
     const realNetAnnualRate = market.ipca === null ? null : (1 + netAnnualRate) / (1 + market.ipca) - 1;
-    return { name: o.name, annualGrossRate: annual, grossValue, tax, netValue, netAnnualRate, realNetAnnualRate };
+    const p2 = (v: number) => (v * 100).toFixed(2).replace(".", ",");
+    const method =
+      o.kind === "pos_cdi"
+        ? `${p2(o.rate)}% do CDI: CDI diário = (1 + ${p2(market.cdi)}%)^(1/252) − 1; taxa do título = (1 + CDI diário × ${o.rate.toFixed(4).replace(".", ",")})^252 − 1 = ${p2(annual - (o.spread ?? 0))}% a.a.${o.spread ? ` + ${p2(o.spread)}%` : ""} (capitalização diária; não é ${p2(market.cdi)}% × ${o.rate.toFixed(2).replace(".", ",")} = ${p2(market.cdi * o.rate)}%)`
+        : o.kind === "ipca_mais"
+          ? `IPCA + ${p2(o.rate)}%: (1 + IPCA ${p2(market.ipca ?? 0)}%) × (1 + ${p2(o.rate)}%) − 1 = ${p2(annual)}% a.a.`
+          : `Prefixado ${p2(o.rate)}% a.a.`;
+    return { name: o.name, method, annualGrossRate: annual, grossValue, iof, tax, netValue, netAnnualRate, realNetAnnualRate };
   });
 
   return {
@@ -191,7 +271,7 @@ export function compareFixedIncome(
         : `IPCA de ${(market.ipca * 100).toFixed(2)}% a.a. (últimos 12 meses) usado como projeção de inflação - é uma premissa, não uma previsão.`,
       "Pós-fixado = percentual do CDI aplicado sobre a taxa DI diária (base 252), como fazem os bancos.",
       `IR pela tabela regressiva: ${(irRate(days) * 100).toFixed(1)}% para ${days} dias. LCI/LCA e similares emitidos até 31/12/2026 considerados isentos; os emitidos a partir de 1º/01/2027 pagam 5% (Lei 15.588/2026).`,
-      "Prazo em dias corridos, ano de 365 dias. Não considera IOF, custódia, risco de crédito, liquidez nem marcação a mercado.",
+      "Prazo em dias corridos, ano de 365 dias. IOF regressivo nos resgates antes de 30 dias (Decreto 6.306/2007), descontado antes do IR. Não considera custódia, risco de crédito, liquidez nem marcação a mercado.",
     ],
   };
 }

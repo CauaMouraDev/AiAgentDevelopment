@@ -49,15 +49,15 @@ export function FixedIncomeTool({ cdi, ipca }: Rates) {
           <Num value={r.lci.net} fmt={R$} />
         </Out>
         {pro && <>
-          <Out label="CDB equivalente à LCI" hint={<Formula>{lciTax ? "LCI × 0,95 ÷ (1 − IR)" : "LCI ÷ (1 − IR)"}</Formula>}><Num value={r.cdbEquivalent * 100} fmt={(v) => `${num(v, 1)}% CDI`} /></Out>
-          <Out label="LCI equivalente ao CDB" hint={<Formula>{lciTax ? "CDB × (1 − IR) ÷ 0,95" : "CDB × (1 − IR)"}</Formula>}><Num value={r.lciEquivalent * 100} fmt={(v) => `${num(v, 1)}% CDI`} /></Out>
+          <Out label="CDB equivalente à LCI" hint={<Formula>% que iguala o líquido: ((1 + bruto)^(1/du) − 1) ÷ CDI diário, bruto = líquido LCI ÷ ((1 − IR)(1 − IOF))</Formula>}><Num value={r.cdbEquivalent * 100} fmt={(v) => `${num(v, 2)}% CDI`} /></Out>
+          <Out label="LCI equivalente ao CDB" hint={<Formula>% da LCI cujo líquido iguala o do CDB, com capitalização diária</Formula>}><Num value={r.lciEquivalent * 100} fmt={(v) => `${num(v, 2)}% CDI`} /></Out>
           <Out label="CDB líquido a.a. / real" hint="real = acima do IPCA (Fisher)">{pct(r.cdb.netAnnual)} / {pct(r.cdb.realAnnual)}</Out>
           <Out label="LCI a.a. / real">{pct(r.lci.netAnnual)} / {pct(r.lci.realAnnual)}</Out>
         </>}
       </div>
       <Verdict tone="good">
         {r.diff < 0.01 ? "Os dois rendem praticamente o mesmo." : <>Neste prazo, <strong>{r.winner}</strong> rende <strong>{R$(r.diff)}</strong> a mais. </>}
-        {!pro && ` Para empatar com essa LCI, um CDB precisaria pagar ${num(r.cdbEquivalent * 100, 0)}% do CDI.`}
+        {!pro && ` Para empatar com essa LCI, um CDB precisaria pagar ${num(r.cdbEquivalent * 100, 2)}% do CDI.`}
         {days < 180 && " Atenção: LCI e LCA novas têm prazo mínimo de 6 meses, então para esse prazo a comparação é só teórica."}
         {days < 30 && " CDB resgatado antes de 30 dias paga IOF sobre o rendimento."}
       </Verdict>
