@@ -300,7 +300,9 @@ export default async function Home() {
           <span className="eyebrow">Consultoria</span>
           <h2>Prefere falar com uma pessoa?</h2>
           <p className="lead" style={{ marginBottom: 24 }}>
-            O site e o FinAgent ajudam a aprender. Para uma análise da sua situação, fale com um consultor da Monixing.
+            {contact.length > 0
+              ? "O site e o FinAgent ajudam a aprender. Para uma análise da sua situação, fale com um consultor da Monixing."
+              : "O site e o FinAgent ajudam a aprender. O atendimento com um consultor da Monixing abre em breve; enquanto isso, o FinAgent AI responde suas dúvidas."}
           </p>
           <div className="btn-row" style={{ justifyContent: "center" }}>
             {contact.length > 0 ? (

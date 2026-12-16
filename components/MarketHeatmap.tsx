@@ -175,6 +175,8 @@ export function MarketHeatmap({ data, title, updatedAt }: { data: HeatmapItem[];
             const pinned = pin === t.co.sym;
             const dim = hot !== null && !on;
             const big = t.w > 70 && t.h > 40;
+            const mid = !big && t.w > 44 && t.h > 32;
+            const label = `${t.co.sym} (${t.co.name}): ${signed(t.co.chg, 2)}`;
             return (
               <g
                 key={t.co.sym}
@@ -196,16 +198,23 @@ export function MarketHeatmap({ data, title, updatedAt }: { data: HeatmapItem[];
                   strokeWidth={pinned ? 2 : on ? 1.5 : 1}
                   strokeDasharray={pinned ? "4 3" : undefined}
                 />
+                <title>{label}</title>
+                {/* O espaço no fim de cada texto evita que leitores de texto juntem os códigos ("CMIG4EGIE3"). */}
                 {big ? (
                   <>
-                    <text x={t.x + 10} y={t.y + 22} className="heat-sym">{t.co.sym}</text>
-                    <text x={t.x + 10} y={t.y + 38} className="heat-chg">{signed(t.co.chg)}</text>
+                    <text x={t.x + 10} y={t.y + 22} className="heat-sym">{`${t.co.sym} `}</text>
+                    <text x={t.x + 10} y={t.y + 38} className="heat-chg">{`${signed(t.co.chg)} `}</text>
+                  </>
+                ) : mid ? (
+                  <>
+                    <text x={t.x + t.w / 2} y={t.y + t.h / 2 - 2} textAnchor="middle" className="heat-small">{`${t.co.sym} `}</text>
+                    <text x={t.x + t.w / 2} y={t.y + t.h / 2 + 10} textAnchor="middle" className="heat-small heat-small-chg">{`${signed(t.co.chg)} `}</text>
                   </>
                 ) : (
                   t.w > 34 &&
                   t.h > 18 && (
                     <text x={t.x + t.w / 2} y={t.y + t.h / 2 + 4} textAnchor="middle" className="heat-small">
-                      {t.co.sym}
+                      {`${t.co.sym} `}
                     </text>
                   )
                 )}
@@ -213,6 +222,13 @@ export function MarketHeatmap({ data, title, updatedAt }: { data: HeatmapItem[];
             );
           })}
         </svg>
+
+        {/* Lista completa em texto, para leitor de tela e para quem copia a página: código, nome e variação de cada empresa. */}
+        <ul className="sr-only">
+          {[...data].sort((a, b) => b.cap - a.cap).map((d) => (
+            <li key={d.sym}>{`${d.sym} (${d.name}): ${signed(d.chg, 2)} no dia`}</li>
+          ))}
+        </ul>
 
         {hotTile && tip && (
           <div ref={tipRef} role="status" className="heat-tip" style={{ width: TIP_W, left: tip.left, top: tip.top }}>

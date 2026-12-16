@@ -20,12 +20,48 @@ const FEEDS: Feed[] = [
   // Editoria "Negócios" do Google News Brasil
   { url: GN("topics/CAAqJggKIiBDQkFTRWdvSUwyMHZNRGx6TVdZU0FuQjBHZ0pDVWlnQVAB"), source: "Google News" },
   { url: GN("search?q=" + encodeURIComponent('(Ibovespa OR Selic OR Copom OR IPCA OR dólar OR "Tesouro Direto") when:1d')), source: "Google News" },
-  // Cobertura ampliada para a newsletter: fiscal, cenário global, empresas, FIIs e cripto
-  { url: GN("search?q=" + encodeURIComponent('(arcabouço fiscal OR "Banco Central" OR Haddad OR PIB OR "contas públicas" OR arrecadação) when:1d')), source: "Google News" },
-  { url: GN("search?q=" + encodeURIComponent('(Fed OR "Wall Street" OR "S&P 500" OR petróleo OR China OR Treasuries) mercado when:1d')), source: "Google News" },
-  { url: GN("search?q=" + encodeURIComponent('(balanço OR lucro OR dividendos OR IPO OR "fato relevante") ações B3 when:1d')), source: "Google News" },
-  { url: GN("search?q=" + encodeURIComponent('("fundos imobiliários" OR FIIs OR IFIX OR bitcoin OR criptomoedas) when:1d')), source: "Google News" },
+  // Cobertura ampliada para a newsletter (fiscal e cenário global; empresas, FIIs e cripto), em 2 buscas em vez de 4
+  // para o Google News não recusar por excesso de pedidos (HTTP 429).
+  { url: GN("search?q=" + encodeURIComponent('(arcabouço fiscal OR "Banco Central" OR Haddad OR PIB OR "contas públicas" OR Fed OR "Wall Street" OR petróleo OR China) when:1d')), source: "Google News" },
+  { url: GN("search?q=" + encodeURIComponent('(balanço OR lucro OR dividendos OR IPO OR "fato relevante" OR "fundos imobiliários" OR IFIX OR bitcoin) when:1d')), source: "Google News" },
 ];
+
+const isGN = (f: Feed) => f.source === "Google News";
+/** O Google News limita pedidos por IP: guardamos cada feed por 30 min (os outros, 5 min). */
+const REVALIDATE = (f: Feed) => (isGN(f) ? 30 * 60 : 5 * 60);
+
+/**
+ * Pausa depois de um "Too Many Requests" do Google News: nesse intervalo não pedimos de novo e usamos
+ * a última leitura boa de cada feed (se esta instância tiver uma). Respeita o Retry-After quando vem.
+ */
+let gnPausedUntil = 0;
+const lastGood = new Map<string, { at: number; items: NewsItem[] }>();
+const STALE_MAX = 6 * 3600 * 1000;
+
+class RateLimited extends Error {}
+
+async function fetchFeedSafe(feed: Feed): Promise<NewsItem[]> {
+  const stale = () => {
+    const g = lastGood.get(feed.url);
+    return g && Date.now() - g.at < STALE_MAX ? g.items : null;
+  };
+  if (isGN(feed) && Date.now() < gnPausedUntil) {
+    const s = stale();
+    if (s) return s;
+    throw new RateLimited("Google News em pausa após HTTP 429");
+  }
+  try {
+    const items = await fetchFeed(feed);
+    lastGood.set(feed.url, { at: Date.now(), items });
+    return items;
+  } catch (e) {
+    if (e instanceof RateLimited && isGN(feed)) {
+      const s = stale();
+      if (s) return s;
+    }
+    throw e;
+  }
+}
 
 const TOPIC_RULES: Array<[NewsTopic, RegExp]> = [
   ["Cripto", /\b(cripto(?!grafi)\w*|bitcoin|btc|ethereum|ether|stablecoin|blockchain|solana)\b/i],
@@ -79,8 +115,13 @@ async function fetchFeed(feed: Feed): Promise<NewsItem[]> {
   const res = await fetch(feed.url, {
     headers: { "User-Agent": "Mozilla/5.0 (compatible; MonixingNews/1.0)", Accept: "application/rss+xml, application/xml" },
     signal: AbortSignal.timeout(10_000),
-    next: { revalidate: 5 * 60 },
+    next: { revalidate: REVALIDATE(feed) },
   });
+  if (res.status === 429 || res.status === 503) {
+    const retry = Number(res.headers.get("retry-after"));
+    if (isGN(feed)) gnPausedUntil = Date.now() + (Number.isFinite(retry) && retry > 0 ? Math.min(retry, 3600) * 1000 : 20 * 60 * 1000);
+    throw new RateLimited(`HTTP ${res.status}`);
+  }
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const xml = parser.parse(await res.text());
   const raw = xml?.rss?.channel?.item;
@@ -128,7 +169,18 @@ export type NewsResult = { items: NewsItem[]; failedSources: NewsSource[]; fetch
 
 /** Notícias das últimas 72h, sem duplicatas, da mais recente para a mais antiga. */
 export async function getNews(): Promise<NewsResult> {
-  const results = await Promise.allSettled(FEEDS.map(fetchFeed));
+  // Feeds do Google News um depois do outro (os demais em paralelo): rajadas simultâneas disparam o 429.
+  const gnFeeds = FEEDS.filter(isGN);
+  const gnRun = (async () => {
+    const out: PromiseSettledResult<NewsItem[]>[] = [];
+    for (const f of gnFeeds) out.push(await fetchFeedSafe(f).then((v) => ({ status: "fulfilled" as const, value: v }), (reason) => ({ status: "rejected" as const, reason })));
+    return out;
+  })();
+  const [others, gn] = await Promise.all([Promise.allSettled(FEEDS.filter((f) => !isGN(f)).map(fetchFeedSafe)), gnRun]);
+  const byUrl = new Map<string, PromiseSettledResult<NewsItem[]>>();
+  FEEDS.filter((f) => !isGN(f)).forEach((f, i) => byUrl.set(f.url, others[i]));
+  gnFeeds.forEach((f, i) => byUrl.set(f.url, gn[i]));
+  const results = FEEDS.map((f) => byUrl.get(f.url)!);
   const failed = new Set<NewsSource>();
   const ok = new Set<NewsSource>();
   const all: NewsItem[] = [];
@@ -137,7 +189,10 @@ export async function getNews(): Promise<NewsResult> {
       ok.add(FEEDS[i].source);
       all.push(...r.value);
     } else {
-      console.error("News feed failed", FEEDS[i].url, r.reason);
+      const why = r.reason instanceof Error ? r.reason.message : String(r.reason);
+      // Pausa por 429 é esperada e já tratada: aviso curto, sem pilha de erro.
+      if (r.reason instanceof RateLimited) console.warn("News feed rate-limited", FEEDS[i].source, why);
+      else console.error("News feed failed", FEEDS[i].url, why);
       failed.add(FEEDS[i].source);
     }
   });
