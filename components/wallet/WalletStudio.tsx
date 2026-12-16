@@ -6,7 +6,7 @@ import { buildPortfolio, CLASSES, modelWeights, PROFILES, type ClassKey, type Pr
 import { loadProfile } from "@/lib/investorProfile";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import {
-  CSV_TEMPLATE, INDEXERS, KINDS, classOf, cryptoIdOf, fitReport, fitZone, isRF, isRV, kindLabel, missingInfo, mergeHoldings, kindSummary, parseCsv, rfEstimate, parseSentence, rowsToHoldings, uid,
+  CSV_TEMPLATE, INDEXERS, KINDS, classOf, cryptoIdOf, fitReport, fitZone, isRF, isRV, kindLabel, missingInfo, mergeHoldings, kindSummary, parseCsv, rfEstimate, parseSentence, rowsToHoldings, textHoldings, tradesToHoldings, uid,
   type Holding, type Indexer, type Kind, type Quality, type TesouroLite, type Valued,
 } from "@/lib/wallet";
 import { AllocationRing } from "./AllocationRing";
@@ -192,12 +192,23 @@ export function WalletStudio({ cdi, ipca, cdiLive, tesouro, tesouroAsOf }: { cdi
 
   const B3_SHEET = /^(acoes|renda fixa|tesouro direto|fundo de investimento)$/i;
   const plain = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+  /** Posição (abas Ações, Renda Fixa...) e, se não houver, extratos de negociação ou movimentação. */
+  const fromSheets = (sheets: Array<{ sheet: string; data: unknown[][] }>) => {
+    const pos = sheets.flatMap((s) => rowsToHoldings(s.data, s.sheet));
+    if (pos.length) return { list: pos, how: "" };
+    const trades = sheets.flatMap((s) => tradesToHoldings(s.data));
+    return { list: trades, how: trades.length ? " (montada pelas compras e vendas do extrato; confira as quantidades)" : "" };
+  };
   async function readSheets(f: Blob, origin: string) {
     const { default: readXlsxFile } = await import("read-excel-file/browser");
-    const sheets = await readXlsxFile(f);
-    const b3 = sheets.some((s) => B3_SHEET.test(plain(s.sheet)));
-    addFile(sheets.flatMap((s) => rowsToHoldings(s.data as unknown[][], s.sheet)), b3 ? `do extrato da B3${origin}` : `da planilha${origin}`);
+    const sheets = (await readXlsxFile(f)) as Array<{ sheet: string; data: unknown[][] }>;
+    const b3 = sheets.some((s) => B3_SHEET.test(plain(s.sheet)) || /movimenta|negocia/i.test(plain(s.sheet)));
+    const { list, how } = fromSheets(sheets);
+    if (!list.length) { setMsg({ ok: false, text: noneMsg(sheets.map((s) => s.sheet)) }); return; }
+    addFile(list, `${b3 ? "do extrato da B3" : "da planilha"}${origin}${how}`);
   }
+  const noneMsg = (names: string[]) =>
+    `Não encontrei posições nesse arquivo${names.length ? ` (abas lidas: ${names.slice(0, 6).join(", ")})` : ""}. Na Área do Investidor da B3, use Extratos > Posição (ou Negociação/Movimentação) e baixe em Excel. Se preferir, escreva os ativos na aba “Escrever”.`;
   async function readFile(f: File) {
     setMsg(null);
     try {
@@ -205,12 +216,17 @@ export function WalletStudio({ cdi, ipca, cdiLive, tesouro, tesouroAsOf }: { cdi
       else if (/\.pdf$/i.test(f.name)) {
         setBusy(true);
         const { readPdf } = await import("@/lib/pdf-tables");
-        const secs = await readPdf(f);
-        if (!secs.length) { setMsg({ ok: false, text: "Não encontrei tabelas nesse PDF. Se ele for uma imagem escaneada, baixe o extrato em Excel (.xlsx)." }); return; }
-        const b3 = secs.some((s) => B3_SHEET.test(plain(s.sheet)));
-        addFile(secs.flatMap((s) => rowsToHoldings(s.data, s.sheet)), b3 ? "do PDF da B3" : "do PDF");
+        const { sections, lines } = await readPdf(f);
+        if (!lines.length) { setMsg({ ok: false, text: "Esse PDF não tem texto (parece uma imagem escaneada). Baixe o extrato em Excel (.xlsx) na Área do Investidor da B3." }); return; }
+        const b3 = sections.some((s) => B3_SHEET.test(plain(s.sheet))) || lines.some((l) => /\bB3\b|[ÁA]rea do Investidor/i.test(l));
+        let { list, how } = fromSheets(sections);
+        if (!list.length) { list = textHoldings(lines); how = list.length ? " (lido linha a linha; confira as quantidades)" : ""; }
+        if (!list.length) { setMsg({ ok: false, text: noneMsg([]) }); return; }
+        addFile(list, `${b3 ? "do PDF da B3" : "do PDF"}${how}`);
       } else if (/\.(csv|txt|tsv)$/i.test(f.name)) {
-        addFile(rowsToHoldings(parseCsv(await f.text())), "do arquivo");
+        const rows = parseCsv(await f.text());
+        const { list, how } = fromSheets([{ sheet: "", data: rows }]);
+        addFile(list, `do arquivo${how}`);
       } else setMsg({ ok: false, text: "Use um arquivo .xlsx (Excel), .pdf ou .csv." });
     } catch { setMsg({ ok: false, text: "Não consegui ler esse arquivo. Tente exportar de novo ou use o modelo CSV." }); }
     finally { setBusy(false); }

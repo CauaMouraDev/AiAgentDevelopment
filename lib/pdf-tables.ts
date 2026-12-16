@@ -85,8 +85,11 @@ export function pdfSections(items: PdfItem[]): Section[] {
   return out.filter((s) => s.data.length > 1);
 }
 
-/** Lê um arquivo PDF no navegador e devolve as seções com tabelas. */
-export async function readPdf(file: Blob): Promise<Section[]> {
+/** Linhas de texto do PDF, na ordem de leitura (para a leitura linha a linha). */
+export const pdfLines = (items: PdfItem[]) => linesOf(items).map((l) => l.map((c) => c.text).join("  "));
+
+/** Lê um arquivo PDF no navegador e devolve as seções com tabelas e as linhas de texto. */
+export async function readPdf(file: Blob): Promise<{ sections: Section[]; lines: string[] }> {
   const pdfjs = await import("pdfjs-dist");
   pdfjs.GlobalWorkerOptions.workerSrc = "/vendor/pdf.worker.min.mjs";
   const task = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) });
@@ -101,5 +104,5 @@ export async function readPdf(file: Blob): Promise<Section[]> {
     }
   }
   await task.destroy();
-  return pdfSections(items);
+  return { sections: pdfSections(items), lines: pdfLines(items) };
 }

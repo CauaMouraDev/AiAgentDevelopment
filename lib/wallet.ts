@@ -242,6 +242,8 @@ export function rowsToHoldings(rows: unknown[][], sheetName = ""): Holding[] {
   const hi = rows.findIndex(isHeaderRow);
   if (hi < 0) return tickerRows(rows);
   const head = rows[hi].map((c) => (typeof c === "string" ? headKey(c) : ""));
+  // Extrato de negociação ou movimentação (cada linha é uma operação, não uma posição): lido por tradesToHoldings
+  if (head.includes("tipo de movimentacao") || head.includes("entrada saida")) return [];
   const map: Partial<Record<Col, number>> = {};
   head.forEach((h, i) => {
     const col = HEADERS.find(([, re]) => re.test(h))?.[0];
@@ -726,4 +728,103 @@ export function kindSummary(list: Holding[]) {
   list.forEach((h) => n.set(h.kind, (n.get(h.kind) ?? 0) + 1));
   const short: Partial<Record<Kind, [string, string]>> = { acao: ["ação", "ações"], fii: ["FII", "FIIs"], etf: ["ETF", "ETFs"], bdr: ["BDR", "BDRs"], tesouro: ["Tesouro Direto", "Tesouro Direto"] };
   return [...n].map(([k, c]) => `${c} ${short[k] ? short[k]![c > 1 ? 1 : 0] : kindLabel(k)}`).join(", ");
+}
+
+// ───────────────────────── Extratos de movimentação e negociação da B3 ─────────────────────────
+
+/** Movimentações que mudam a quantidade em custódia (as de dinheiro, como dividendos e rendimentos, não mudam). */
+const QTY_MOVE = /transfer|liquida|desdobr|bonifica|grupament|fracao em ativos|leilao de fracao|incorpora|^compra|^venda|resgate|conversao|cisao/;
+const CASH_MOVE = /rendimento|dividendo|juros|amortiza|subscri|cessao|direito|restitui|premio|reembolso/;
+
+/**
+ * Extrato de Negociação (Compra/Venda com preço) ou de Movimentação (Crédito/Débito) da B3:
+ * soma as quantidades por código e calcula o preço médio pelas compras (custo médio ponderado,
+ * que cai na proporção das vendas). Devolve só o que continua em carteira.
+ */
+export function tradesToHoldings(rows: unknown[][]): Holding[] {
+  const keyOf = (c: unknown) => (typeof c === "string" ? headKey(c) : "");
+  const hi = rows.findIndex((r) => {
+    const k = r.map(keyOf);
+    return (k.includes("tipo de movimentacao") || k.includes("entrada saida")) && k.some((x) => /codigo de negociacao|produto/.test(x));
+  });
+  if (hi < 0) return [];
+  const head = rows[hi].map(keyOf);
+  const col = (re: RegExp) => head.findIndex((h) => re.test(h));
+  const c = {
+    dir: col(/^entrada saida$/), type: col(/^(tipo de movimentacao|movimentacao)$/), code: col(/^codigo de negociacao$/), product: col(/^produto$/),
+    qty: col(/^quantidade$/), price: col(/^(preco|preco unitario)$/), value: col(/^(valor|valor da operacao)$/), broker: col(/^instituicao$/),
+  };
+  if (c.qty < 0 || (c.code < 0 && c.product < 0)) return [];
+  const pos = new Map<string, { qty: number; cost: number; broker: string | null }>();
+  for (const r of rows.slice(hi + 1)) {
+    const txt = (i: number) => (i >= 0 && r[i] != null ? String(r[i]).trim() : "");
+    const raw = (txt(c.code) || txt(c.product)).toUpperCase();
+    // Mercado fracionário (PETR4F) é o mesmo ativo
+    const tk = raw.replace(/^([A-Z]{4}\d{1,2}B?)F\b/, "$1").match(TICKER)?.[1];
+    if (!tk) continue;
+    const type = strip(txt(c.type)), dir = strip(txt(c.dir));
+    if (c.dir >= 0) { if (CASH_MOVE.test(type) || !QTY_MOVE.test(type)) continue; } // Movimentação: só o que mexe na quantidade
+    const q = brNum(r[c.qty]);
+    if (q == null || q <= 0) continue;
+    const buy = c.dir >= 0 ? /credito|entrada/.test(dir) : /compra|^c$/.test(type);
+    const sell = c.dir >= 0 ? /debito|saida/.test(dir) : /venda|^v$/.test(type);
+    if (!buy && !sell) continue;
+    const p = pos.get(tk) ?? { qty: 0, cost: 0, broker: txt(c.broker) || null };
+    if (buy) {
+      const price = brNum(r[c.price]) ?? (() => { const v = brNum(r[c.value]); return v != null ? v / q : null; })();
+      // Bonificação e desdobramento entram sem custo (o preço médio cai)
+      p.cost += /desdobr|bonifica|fracao/.test(type) ? 0 : (price ?? 0) * q;
+      p.qty += q;
+    } else {
+      const avg = p.qty > 0 ? p.cost / p.qty : 0;
+      p.qty -= q; p.cost -= avg * q;
+      if (p.qty <= 1e-9) { p.qty = 0; p.cost = 0; }
+    }
+    pos.set(tk, p);
+  }
+  return [...pos.entries()].filter(([, p]) => p.qty > 0).map(([tk, p]) => ({
+    id: uid(), kind: guessKind(tk) ?? "acao", name: tk, qty: Math.round(p.qty * 1e6) / 1e6, value: null,
+    avgPrice: p.cost > 0 ? Math.round((p.cost / p.qty) * 100) / 100 : null, issuer: null, indexer: null, rate: null, maturity: null, broker: p.broker, buyDate: null, invested: null,
+  }));
+}
+
+/**
+ * Última tentativa para PDFs sem tabela reconhecível: lê linha a linha.
+ * Bolsa: o código de negociação seguido da quantidade (o último número da linha é o valor atualizado).
+ * Renda fixa: tipo do título, emissor, vencimento e o último valor em reais da linha.
+ */
+export function textHoldings(lines: string[]): Holding[] {
+  const out: Holding[] = [];
+  const seen = new Set<string>();
+  const NUM = /^-?\d{1,3}(\.\d{3})*(,\d+)?$|^-?\d+(,\d+)?$/;
+  for (const line of lines) {
+    const toks = line.split(/\s+/).filter(Boolean);
+    const up = toks.map((t) => t.toUpperCase().replace(/[^A-Z0-9]/g, ""));
+    let last = -1;
+    up.forEach((t, i) => { if (new RegExp(`^${TICKER.source}$`).test(t)) last = i; });
+    if (last >= 0) {
+      const tk = up[last];
+      const nums = toks.slice(last + 1).filter((t) => NUM.test(t));
+      const qty = nums.length ? brNum(nums[0]) : null;
+      if (!qty || qty <= 0 || seen.has(tk)) continue;
+      const value = nums.length >= 3 ? brNum(nums.at(-1)) : null;
+      seen.add(tk);
+      const k = kindFromProduct(line);
+      out.push({ id: uid(), kind: k && isRV(k) ? k : guessKind(tk) ?? "acao", name: tk, qty, value: value && value > 0 ? value : null, avgPrice: null, issuer: null, indexer: null, rate: null, maturity: null, broker: null, buyDate: null, invested: null });
+      continue;
+    }
+    const k = kindFromProduct(line);
+    if (!k || !isRF(k) || k === "poupanca") continue;
+    const money = toks.filter((t) => /^\d{1,3}(\.\d{3})*,\d{2}$/.test(t)).map(brNum).filter((v): v is number => v != null && v > 0);
+    const dates = toks.filter((t) => /^\d{2}\/\d{2}\/\d{4}$/.test(t));
+    if (!money.length) continue;
+    const name = line.split(/\s{2,}|\s(?=\d{2}\/\d{2}\/\d{4})/)[0].trim().slice(0, 60);
+    out.push({
+      id: uid(), kind: k, name: k === "tesouro" ? (line.match(/tesouro\s+[^\d]*\d{4}/i)?.[0] ?? name) : name, qty: null, value: money.at(-1)!,
+      issuer: k !== "tesouro" ? (line.match(/-\s*([A-ZÀ-Ú][A-ZÀ-Ú0-9 .&/]+?(?:S\/?A|S\.A\.|LTDA)?)(?=\s{2,}|\s+\d|$)/)?.[1]?.trim() ?? null) : null,
+      indexer: indexerFrom(line), rate: null, maturity: dates.length ? toIsoDate(dates.at(-1)) : null, broker: null,
+      buyDate: dates.length > 1 ? toIsoDate(dates[0]) : null, invested: null,
+    });
+  }
+  return out;
 }
