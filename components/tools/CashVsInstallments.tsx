@@ -3,9 +3,29 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { cashVsInstallments, pricePmt } from "@/lib/tools";
 import { Num, R$, R$0, num, parseBR, pct, useMode } from "./kit";
+import { useMoneyInput } from "../useMoneyInput";
+
+/** Valor em reais dentro da frase, formatado como moeda já na digitação. */
+function MoneySlot({ label, value, onChange, min = 0, max = Infinity, step = 1 }: {
+  label: string; value: number; onChange: (v: number) => void; min?: number; max?: number; step?: number;
+}) {
+  const money = useMoneyInput({ value, onChange: (v) => onChange(v ?? min), min, max, step });
+  return (
+    <span className="dl-slot">
+      <span aria-hidden>R$</span>
+      <input aria-label={label} {...money} style={{ width: `${Math.max(2, money.value.length) + 0.6}ch` }} />
+    </span>
+  );
+}
 
 /** Número editável dentro da frase (largura acompanha o texto). */
-function Slot({ label, value, onChange, min = 0, max = Infinity, step = 1, prefix, suffix }: {
+function Slot(props: {
+  label: string; value: number; onChange: (v: number) => void; min?: number; max?: number; step?: number; prefix?: string; suffix?: string;
+}) {
+  return props.prefix === "R$" ? <MoneySlot {...props} /> : <NumSlot {...props} />;
+}
+
+function NumSlot({ label, value, onChange, min = 0, max = Infinity, step = 1, prefix, suffix }: {
   label: string; value: number; onChange: (v: number) => void; min?: number; max?: number; step?: number; prefix?: string; suffix?: string;
 }) {
   const [text, setText] = useState(num(value, value % 1 ? 2 : 0).replace(/,00$/, ""));

@@ -10,6 +10,8 @@ import {
   type Holding, type Indexer, type Kind, type Quality, type TesouroLite, type Valued,
 } from "@/lib/wallet";
 import { AllocationRing } from "./AllocationRing";
+import { useMoneyInput } from "@/components/useMoneyInput";
+import { formatMoneyTyping } from "@/lib/money";
 import { BrokerPicker } from "./BrokerPicker";
 import { Criteria, FiiTable, StockTable } from "./FundamentalsTables";
 import { MaturityPlan } from "./MaturityPlan";
@@ -22,6 +24,11 @@ type Api = { stocks: Record<string, StockData>; fiis: Record<string, FiiData>; q
 const LS_H = "mx-wallet-v1", LS_B = "mx-brokers-v1", LS_P = "mx-wallet-profile";
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
 const pc = (v: number, d = 1) => `${v.toFixed(d).replace(".", ",")}%`;
+/** Campo em reais dentro da tabela da carteira: formata como moeda já na digitação. */
+function BrlCell({ value, onChange, className, label, commit = "change" }: { value: number | null; onChange: (v: number | null) => void; className?: string; label?: string; commit?: "change" | "blur" }) {
+  const money = useMoneyInput({ value, onChange, min: 0, step: 100, commit });
+  return <input className={className} aria-label={label} {...money} />;
+}
 const num = (v: string) => { const n = Number(v.replace(/\./g, "").replace(",", ".")); return Number.isFinite(n) && v.trim() ? n : null; };
 const today = () => new Date().toISOString().slice(0, 10);
 type Draft = { qty: string; avgPrice: string; buyDate: string; broker: string; issuer: string; invested: string; value: string; indexer: Indexer | ""; rate: string; maturity: string; incentivada: boolean };
@@ -304,7 +311,7 @@ export function WalletStudio({ cdi, ipca, cdiLive, tesouro, tesouroAsOf }: { cdi
                 <fieldset className="wm-row">
                   <legend>Posição</legend>
                   <label><span>Quantidade *</span><input inputMode="decimal" value={d.qty} onChange={(e) => setD({ qty: e.target.value })} placeholder={cr ? "0,015" : "100"} /></label>
-                  <label><span>Preço médio de compra (R$)</span><input inputMode="decimal" value={d.avgPrice} onChange={(e) => setD({ avgPrice: e.target.value })} placeholder={cr ? "350000" : "32,50"} /></label>
+                  <label><span>Preço médio de compra (R$)</span><input inputMode="decimal" value={d.avgPrice} onChange={(e) => setD({ avgPrice: formatMoneyTyping(e.target.value, 2) })} placeholder={cr ? "350.000,00" : "32,50"} /></label>
                   <label><span>Data da primeira compra</span><input type="date" max={today()} value={d.buyDate} onChange={(e) => setD({ buyDate: e.target.value })} /></label>
                   <label><span>Corretora</span><input value={d.broker} onChange={(e) => setD({ broker: e.target.value })} placeholder="opcional" /></label>
                 </fieldset>
@@ -313,9 +320,9 @@ export function WalletStudio({ cdi, ipca, cdiLive, tesouro, tesouroAsOf }: { cdi
                 <fieldset className="wm-row">
                   <legend>Aplicação</legend>
                   {!pp && <label><span>Emissor</span><input value={d.issuer} onChange={(e) => setD({ issuer: e.target.value })} placeholder={manualKind === "tesouro" ? "Tesouro Nacional" : "Banco X"} /></label>}
-                  <label><span>Valor aplicado (R$) *</span><input inputMode="decimal" value={d.invested} onChange={(e) => setD({ invested: e.target.value })} placeholder="10000" /></label>
+                  <label><span>Valor aplicado (R$) *</span><input inputMode="decimal" value={d.invested} onChange={(e) => setD({ invested: formatMoneyTyping(e.target.value, 2) })} placeholder="10.000,00" /></label>
                   <label><span>Data da aplicação</span><input type="date" max={today()} value={d.buyDate} onChange={(e) => setD({ buyDate: e.target.value })} /></label>
-                  <label><span>Valor atual no extrato (R$)</span><input inputMode="decimal" value={d.value} onChange={(e) => setD({ value: e.target.value })} placeholder="opcional" /></label>
+                  <label><span>Valor atual no extrato (R$)</span><input inputMode="decimal" value={d.value} onChange={(e) => setD({ value: formatMoneyTyping(e.target.value, 2) })} placeholder="opcional" /></label>
                 </fieldset>
               )}
               {rf && !pp && (
@@ -333,8 +340,8 @@ export function WalletStudio({ cdi, ipca, cdiLive, tesouro, tesouroAsOf }: { cdi
               {!rv && !cr && !rf && (
                 <fieldset className="wm-row">
                   <legend>Posição</legend>
-                  <label><span>Valor atual (R$) *</span><input inputMode="decimal" value={d.value} onChange={(e) => setD({ value: e.target.value })} placeholder="5000" /></label>
-                  <label><span>Valor aplicado (R$)</span><input inputMode="decimal" value={d.invested} onChange={(e) => setD({ invested: e.target.value })} placeholder="opcional" /></label>
+                  <label><span>Valor atual (R$) *</span><input inputMode="decimal" value={d.value} onChange={(e) => setD({ value: formatMoneyTyping(e.target.value, 2) })} placeholder="5.000,00" /></label>
+                  <label><span>Valor aplicado (R$)</span><input inputMode="decimal" value={d.invested} onChange={(e) => setD({ invested: formatMoneyTyping(e.target.value, 2) })} placeholder="opcional" /></label>
                   <label><span>Data da aplicação</span><input type="date" max={today()} value={d.buyDate} onChange={(e) => setD({ buyDate: e.target.value })} /></label>
                 </fieldset>
               )}
@@ -377,7 +384,7 @@ export function WalletStudio({ cdi, ipca, cdiLive, tesouro, tesouroAsOf }: { cdi
                         {KINDS.map((k) => <option key={k.k} value={k.k}>{k.label}</option>)}</select></td>
                       <td>{isRV(h.kind) || h.kind === "cripto"
                         ? <input className="ws-i ws-i-num" inputMode="decimal" aria-label={`Quantidade de ${h.name}`} value={h.qty ?? ""} onChange={(e) => patch(h.id, { qty: Number(e.target.value.replace(/\./g, "").replace(",", ".")) || 0 })} />
-                        : <span className="ws-money">R$<input className="ws-i ws-i-num" inputMode="decimal" aria-label={`Valor de ${h.name}`} value={h.value ?? ""} onChange={(e) => patch(h.id, { value: Number(e.target.value.replace(/\./g, "").replace(",", ".")) || 0 })} /></span>}</td>
+                        : <span className="ws-money">R$<BrlCell className="ws-i ws-i-num" label={`Valor de ${h.name}`} value={h.value ?? null} onChange={(v) => patch(h.id, { value: v ?? 0 })} /></span>}</td>
                       <td>{isRF(h.kind) && h.kind !== "poupanca" ? (
                         <span className="ws-rate">
                           <select className="ws-i" aria-label={`Indexador de ${h.name}`} value={h.indexer ?? ""} onChange={(e) => patch(h.id, { indexer: (e.target.value || null) as Indexer | null })}>
@@ -394,11 +401,11 @@ export function WalletStudio({ cdi, ipca, cdiLive, tesouro, tesouroAsOf }: { cdi
                         <td colSpan={7}>
                           <div className="ws-detail-grid">
                             {(isRV(h.kind) || h.kind === "cripto") && <>
-                              <label><span>Preço médio (R$)</span><input className="ws-i" inputMode="decimal" defaultValue={h.avgPrice ?? ""} onBlur={(e) => patch(h.id, { avgPrice: num(e.target.value) })} /></label>
+                              <label><span>Preço médio (R$)</span><BrlCell className="ws-i" commit="blur" value={h.avgPrice ?? null} onChange={(v) => patch(h.id, { avgPrice: v })} /></label>
                               <label><span>Data da primeira compra</span><input className="ws-i" type="date" max={today()} value={h.buyDate ?? ""} onChange={(e) => patch(h.id, { buyDate: e.target.value || null })} /></label>
                             </>}
                             {!isRV(h.kind) && h.kind !== "cripto" && <>
-                              <label><span>Valor aplicado (R$)</span><input className="ws-i" inputMode="decimal" defaultValue={h.invested ?? ""} onBlur={(e) => patch(h.id, { invested: num(e.target.value) })} /></label>
+                              <label><span>Valor aplicado (R$)</span><BrlCell className="ws-i" commit="blur" value={h.invested ?? null} onChange={(v) => patch(h.id, { invested: v })} /></label>
                               <label><span>Data da aplicação</span><input className="ws-i" type="date" max={today()} value={h.buyDate ?? ""} onChange={(e) => patch(h.id, { buyDate: e.target.value || null })} /></label>
                             </>}
                             {isRF(h.kind) && h.kind !== "poupanca" && <label><span>Emissor</span><input className="ws-i" defaultValue={h.issuer ?? ""} onBlur={(e) => patch(h.id, { issuer: e.target.value.trim() || null })} /></label>}

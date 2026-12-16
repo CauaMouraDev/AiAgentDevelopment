@@ -109,8 +109,10 @@ export function compoundInterest(input: CompoundInput): CompoundResult {
     tax === "regressivo"
       ? "IR pela tabela regressiva (22,5% até 180 dias, 20% até 360, 17,5% até 720, 15% acima), aplicado sobre o lucro de cada aporte conforme o seu prazo (mês médio de 30,4 dias corridos)."
       : tax === "isento"
-        ? "Sem incidência de IR (ex.: LCI/LCA, CRI/CRA, debêntures incentivadas para pessoa física)."
-        : `IR de ${(tax * 100).toFixed(1)}% sobre o lucro total.`,
+        ? "Sem incidência de IR (ex.: LCI/LCA e CRI/CRA emitidas até 31/12/2026, debêntures incentivadas e poupança, para pessoa física)."
+        : tax === 0.05
+          ? "IR de 5% sobre o lucro, em qualquer prazo: LCI, LCA, CRI e CRA emitidas a partir de 1º/01/2027 (Lei 15.588/2026)."
+          : `IR de ${(tax * 100).toFixed(1)}% sobre o lucro total.`,
     "Não considera IOF (incide só em resgates com menos de 30 dias), taxas de custódia/administração nem come-cotas.",
   ];
   if (annualInflation !== undefined) {
@@ -138,6 +140,8 @@ export type FixedIncomeOption = {
   kind: "pos_cdi" | "prefixado" | "ipca_mais";
   rate: number; // pos_cdi: % do CDI (decimal, 1.0 = 100%); prefixado: % a.a.; ipca_mais: taxa real a.a.
   taxExempt: boolean;
+  /** Alíquota fixa de IR sobre o lucro, no lugar da tabela regressiva (ex.: 0,05 para LCI/LCA emitida a partir de 2027). */
+  taxRate?: number;
   /** Prêmio somado à taxa pós-fixada, em decimal (ex.: Tesouro Selic = Selic + 0,0012). */
   spread?: number;
 };
@@ -171,7 +175,7 @@ export function compareFixedIncome(
 
     const grossValue = cents(amount * Math.pow(1 + annual, years));
     const profit = grossValue - amount;
-    const tax = o.taxExempt ? 0 : cents(profit * irRate(days));
+    const tax = cents(profit * (o.taxRate ?? (o.taxExempt ? 0 : irRate(days))));
     const netValue = grossValue - tax;
     const netAnnualRate = Math.pow(netValue / amount, 1 / years) - 1;
     const realNetAnnualRate = market.ipca === null ? null : (1 + netAnnualRate) / (1 + market.ipca) - 1;
@@ -186,7 +190,7 @@ export function compareFixedIncome(
         ? "IPCA indisponível: aplicações IPCA+ foram calculadas só com a taxa real."
         : `IPCA de ${(market.ipca * 100).toFixed(2)}% a.a. (últimos 12 meses) usado como projeção de inflação - é uma premissa, não uma previsão.`,
       "Pós-fixado = percentual do CDI aplicado sobre a taxa DI diária (base 252), como fazem os bancos.",
-      `IR pela tabela regressiva: ${(irRate(days) * 100).toFixed(1)}% para ${days} dias. LCI/LCA e similares considerados isentos.`,
+      `IR pela tabela regressiva: ${(irRate(days) * 100).toFixed(1)}% para ${days} dias. LCI/LCA e similares emitidos até 31/12/2026 considerados isentos; os emitidos a partir de 1º/01/2027 pagam 5% (Lei 15.588/2026).`,
       "Prazo em dias corridos, ano de 365 dias. Não considera IOF, custódia, risco de crédito, liquidez nem marcação a mercado.",
     ],
   };

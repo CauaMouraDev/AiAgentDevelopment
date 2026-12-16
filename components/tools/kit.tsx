@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useMoneyInput } from "../useMoneyInput";
 
 // ───────────────────────── Modo simples / avançado ─────────────────────────
 
@@ -85,7 +86,34 @@ export function parseBR(raw: string) {
   return Number(raw.replace(/\./g, ""));
 }
 
-export function Field({ label, value, onChange, suffix, prefix, step = 1, min = 0, max, help, decimals }: {
+/** Campo em reais: formata como moeda já na digitação (10.000,00). */
+function MoneyField({ label, value, onChange, suffix, step = 1, min = 0, max, help }: {
+  label: string; value: number; onChange: (v: number) => void; suffix?: string;
+  step?: number; min?: number; max?: number; help?: string;
+}) {
+  const id = useId();
+  const money = useMoneyInput({ value, onChange: (v) => onChange(v ?? Math.max(0, min)), min, max: max ?? Infinity, step });
+  return (
+    <div className="tf">
+      <label htmlFor={id}>{label}</label>
+      <div className="tf-box">
+        <span aria-hidden>R$</span>
+        <input id={id} {...money} aria-describedby={help ? `${id}-h` : undefined} />
+        {suffix && <span aria-hidden>{suffix}</span>}
+      </div>
+      {help && <small id={`${id}-h`} className="dim">{help}</small>}
+    </div>
+  );
+}
+
+export function Field(props: {
+  label: string; value: number; onChange: (v: number) => void; suffix?: string; prefix?: string;
+  step?: number; min?: number; max?: number; help?: string; decimals?: number;
+}) {
+  return props.prefix === "R$" ? <MoneyField {...props} /> : <PlainField {...props} />;
+}
+
+function PlainField({ label, value, onChange, suffix, prefix, step = 1, min = 0, max, help, decimals }: {
   label: string; value: number; onChange: (v: number) => void; suffix?: string; prefix?: string;
   step?: number; min?: number; max?: number; help?: string; decimals?: number;
 }) {

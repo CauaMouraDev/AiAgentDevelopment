@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useMoneyInput } from "@/components/useMoneyInput";
 import { poly, proj, type Cam, type V3 } from "@/components/fx/project3d";
 
 export type SurfaceLine = { key: string; label: string; rate: number; note: string; color: string };
@@ -20,6 +21,7 @@ const CYCLE = 9000; // ms por prazo: cresce, mostra o resultado e passa ao próx
 export function RateSurface({ lines, asOf }: { lines: SurfaceLine[]; asOf: string }) {
   const [principal, setPrincipal] = useState(10000);
   const [years, setYears] = useState(20);
+  const money = useMoneyInput({ value: principal, onChange: (v) => setPrincipal(v ?? 100), min: 100, max: 1e8, step: 1000 });
   /** Troca o prazo sozinha a cada ciclo (5 → 10 → 20 → 30 anos); para quando a pessoa escolhe um prazo. */
   const auto = useRef(true);
   const cv = useRef<HTMLCanvasElement>(null);
@@ -102,8 +104,8 @@ export function RateSurface({ lines, asOf }: { lines: SurfaceLine[]; asOf: strin
   return (
     <div className="rs">
       <div className="rs-controls">
-        <label>Valor inicial
-          <input type="number" min={100} max={100000000} step={1000} value={principal} onChange={(e) => setPrincipal(Math.min(1e8, Math.max(100, Number(e.target.value) || 0)))} />
+        <label>Valor inicial (R$)
+          <input {...money} />
         </label>
         <div className="rs-years" role="group" aria-label="Prazo">
           {YEARS.map((y) => <button key={y} type="button" aria-pressed={years === y} className={years === y ? "on" : ""} onClick={() => { auto.current = false; setYears(y); }}>{y} anos</button>)}
