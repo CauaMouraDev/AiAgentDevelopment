@@ -2451,9 +2451,9 @@ html[data-motion="off"] main#conteudo.route-leave { filter: none; transform: non
 .ad-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .ad { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: 1rem; margin: .4rem 0 1rem; animation: screen-in .35s var(--ease-out); }
 .ad-msg { margin: .6rem 0; }
-.ad-head { display: flex; flex-wrap: wrap; gap: .4rem; align-items: baseline; margin: 0 0 .8rem; }
+.ad-head { overflow-wrap: anywhere; display: flex; flex-wrap: wrap; gap: .4rem; align-items: baseline; margin: 0 0 .8rem; }
 .ad-time { margin-left: auto; font-size: .8rem; }
-.ad-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: .8rem; }
+.ad-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: .8rem; }
 .ad-sec { border: 1px solid var(--border); border-radius: calc(var(--radius) * .7); padding: .6rem .75rem; background: var(--surface-2); min-width: 0; }
 .ad-sec h5, .ad-h { margin: 0 0 .4rem; font-size: .78rem; letter-spacing: .06em; text-transform: uppercase; color: var(--text-dim); }
 .ad-h { margin-top: 1.1rem; }
@@ -2461,7 +2461,7 @@ html[data-motion="off"] main#conteudo.route-leave { filter: none; transform: non
 .ad-sec dl > div { display: flex; justify-content: space-between; gap: .8rem; font-size: .85rem; padding: .12rem 0; border-bottom: 1px dashed color-mix(in srgb, var(--border) 70%, transparent); }
 .ad-sec dl > div:last-child { border-bottom: 0; }
 .ad-sec dt { color: var(--text-dim); min-width: 0; overflow-wrap: anywhere; }
-.ad-sec dd { margin: 0; font-family: var(--font-mono); text-align: right; white-space: nowrap; }
+.ad-sec dd { margin: 0; font-family: var(--font-mono); text-align: right; overflow-wrap: anywhere; min-width: 0; }
 .ad-sec .ad-sub dt { color: inherit; font-weight: 600; margin-top: .3rem; }
 .ad-table table { font-size: .84rem; }
 .ad-docs { margin: .2rem 0; padding-left: 1.1rem; font-size: .88rem; display: grid; gap: .2rem; }
