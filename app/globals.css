@@ -2293,3 +2293,105 @@ html[data-motion="off"] .ws *, html[data-motion="off"] .ws *::before { animation
 .rs-legend strong { font-family: var(--font-mono); font-size: .95rem; }
 .rs-foot { font-size: .75rem; margin: 0; }
 @media (max-width: 640px) { .rs-canvas { height: 300px; } }
+
+/* ===== Newsletter: carta digital ===== */
+.nl-letter { max-width: 580px; margin: 0 auto; text-align: left; }
+.nl-env { position: relative; height: 280px; perspective: 1400px; }
+.nl-env-back { position: absolute; inset: 0; border: 1px solid var(--border-strong); border-radius: var(--radius);
+  background: linear-gradient(180deg, #0a1830, #0e2140); box-shadow: inset 0 0 0 6px rgba(5, 11, 22, 0.35), 0 22px 44px rgba(0, 0, 0, 0.45); }
+.nl-env-sheet { position: absolute; left: 7%; right: 7%; top: 9%; height: 78%; z-index: 2; padding: 18px 22px; border-radius: 2px;
+  background: #eef2f7; box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.25); display: flex; flex-direction: column; gap: 10px; }
+.nl-env-sheet .nl-paper-brand { color: #0b3a63; }
+.nl-env-sheet-line { display: block; height: 6px; width: 78%; border-radius: 2px; background: #cfd9e5; }
+.nl-env-sheet-line.short { width: 52%; }
+.nl-env-pocket { position: absolute; inset: 0; z-index: 3; }
+.nl-env-pocket svg, .nl-env-flap svg, .nl-pocket svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.nl-env-pocket polygon, .nl-pocket polygon { fill: #10254a; }
+.nl-env-pocket polyline, .nl-pocket polyline { fill: none; stroke: rgba(125, 211, 252, 0.35); stroke-width: 1; vector-effect: non-scaling-stroke; }
+/* Faixa de correio aéreo nas cores da marca */
+.nl-env-pocket::after, .nl-pocket::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 5px; opacity: 0.75;
+  background: repeating-linear-gradient(-45deg, var(--accent) 0 9px, transparent 9px 15px, var(--good) 15px 24px, transparent 24px 30px); }
+.nl-env-to { position: absolute; left: 22px; bottom: 26px; max-width: 58%; font: 500 0.9rem var(--font-mono); color: var(--text); overflow-wrap: anywhere; }
+.nl-env-to small { display: block; font-size: 0.68rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-dim); margin-bottom: 2px; }
+.nl-env-from { position: absolute; left: 22px; bottom: 11px; font: 0.68rem var(--font-mono); color: var(--text-dim); }
+.nl-env-flap { position: absolute; left: 0; right: 0; top: 0; height: 100%; z-index: 4; transform-origin: 50% 0; transform-style: preserve-3d;
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.35)); }
+.nl-env-flap polygon { fill: #132b55; stroke: rgba(125, 211, 252, 0.4); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.nl-env-stamp { position: absolute; right: 22px; bottom: 22px; z-index: 5; width: 50px; height: 60px; display: grid; place-content: center; text-align: center;
+  background: linear-gradient(160deg, #0f4d7a, #0a2c4d); outline: 2px dotted rgba(238, 242, 247, 0.55); outline-offset: 2px;
+  font: 700 1rem var(--font-display); color: var(--accent-2); line-height: 1; }
+.nl-env-stamp small { font: 600 0.5rem var(--font-mono); letter-spacing: 0.16em; color: var(--text-muted); margin-top: 4px; }
+.nl-env-postmark { position: absolute; right: 70px; bottom: 54px; z-index: 6; width: 74px; height: 74px; border-radius: 50%; display: grid; place-items: center;
+  border: 1.5px solid rgba(125, 211, 252, 0.55); box-shadow: inset 0 0 0 4px transparent, inset 0 0 0 5px rgba(125, 211, 252, 0.3);
+  transform: rotate(-14deg); font: 600 0.58rem var(--font-mono); letter-spacing: 0.06em; color: rgba(186, 230, 253, 0.85); text-align: center; padding: 8px; pointer-events: none; }
+.nl-seal { position: absolute; left: 50%; top: 56%; z-index: 7; width: 66px; height: 66px; margin: -33px 0 0 -33px; border-radius: 50%; border: 0; padding: 0;
+  display: grid; place-items: center; cursor: pointer;
+  background: radial-gradient(circle at 34% 30%, #2e8fd0, #0b4573 62%, #072b4a);
+  box-shadow: 0 0 0 3px rgba(11, 69, 115, 0.85), 0 0 0 4px rgba(125, 211, 252, 0.35), 0 6px 14px rgba(0, 0, 0, 0.5);
+  transition: transform 180ms var(--ease-out), box-shadow 180ms var(--ease-out); animation: nl-seal-pulse 2.8s ease-in-out infinite; }
+.nl-seal:hover { transform: scale(1.06); }
+.nl-seal:active { transform: scale(0.97); }
+.nl-seal:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 5px; }
+@keyframes nl-seal-pulse { 0%, 100% { box-shadow: 0 0 0 3px rgba(11, 69, 115, 0.85), 0 0 0 4px rgba(125, 211, 252, 0.35), 0 6px 14px rgba(0, 0, 0, 0.5); }
+  50% { box-shadow: 0 0 0 3px rgba(11, 69, 115, 0.85), 0 0 0 10px rgba(56, 189, 248, 0.12), 0 6px 14px rgba(0, 0, 0, 0.5); } }
+.nl-env-hint { margin: 14px 0 0; text-align: center; font: 0.78rem var(--font-mono); color: var(--text-muted); letter-spacing: 0.02em; }
+.nl-env-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--good); margin-right: 8px; vertical-align: 1px; }
+
+/* Abertura: selo se rompe, aba gira para trás, carta sobe */
+.nl-letter.is-opening .nl-seal { animation: nl-seal-break 320ms var(--ease-out) forwards; pointer-events: none; }
+.nl-letter.is-opening .nl-env-flap { animation: nl-flap-open 520ms var(--ease-in-out) 220ms forwards; }
+.nl-letter.is-opening .nl-env-sheet { animation: nl-sheet-rise 520ms var(--ease-out) 640ms forwards; }
+.nl-letter.is-opening .nl-env-postmark, .nl-letter.is-opening .nl-env-stamp { animation: nl-fade-soft 400ms ease 600ms forwards; }
+@keyframes nl-seal-break { 40% { transform: scale(1.12); } to { transform: scale(0.4) rotate(-20deg); opacity: 0; } }
+@keyframes nl-flap-open { 49% { z-index: 4; } 50% { z-index: 1; } to { transform: rotateX(180deg); z-index: 1; } }
+@keyframes nl-sheet-rise { to { transform: translateY(-64%); } }
+@keyframes nl-fade-soft { to { opacity: 0.35; } }
+
+/* Carta aberta */
+.nl-letter.is-open { position: relative; }
+.nl-paper { position: relative; z-index: 2; margin: 0 4%; padding: 26px 30px 22px 42px; border-radius: 2px; color: #0d1b2e;
+  background: linear-gradient(90deg, transparent 27px, rgba(56, 140, 220, 0.35) 27px 28px, transparent 28px),
+    repeating-linear-gradient(180deg, transparent 0 27px, rgba(13, 27, 46, 0.06) 27px 28px), #eef2f7;
+  box-shadow: 0 24px 50px rgba(0, 0, 0, 0.5); animation: nl-unfold 520ms var(--ease-out); transform-origin: 50% 100%; }
+.nl-paper:focus { outline: none; }
+.nl-paper:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+@keyframes nl-unfold { from { transform: translateY(34px) scaleY(0.9); opacity: 0.4; } }
+.nl-paper-head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-bottom: 10px; margin-bottom: 16px; border-bottom: 1px solid rgba(13, 27, 46, 0.18); }
+.nl-paper-brand { font: 700 0.72rem var(--font-mono); letter-spacing: 0.2em; color: #0b4f86; }
+.nl-paper-date { font: 0.72rem var(--font-mono); color: #4a5b72; }
+.nl-paper-hello { margin: 0 0 8px; font: 600 1.45rem/1.2 var(--font-display); color: #0d1b2e; overflow-wrap: anywhere; }
+.nl-paper-text { margin: 0 0 16px; font-size: 0.95rem; line-height: 1.6; color: #24364f; overflow-wrap: anywhere; }
+.nl-paper-text strong { color: #0d1b2e; }
+.nl-paper-label { margin: 0 0 6px; font: 600 0.7rem var(--font-mono); letter-spacing: 0.14em; text-transform: uppercase; color: #4a5b72; }
+.nl-paper-list { margin: 0 0 18px; padding-left: 1.3em; color: #0d1b2e; font-size: 0.92rem; }
+.nl-paper-list li { margin-bottom: 6px; }
+.nl-paper-list li::marker { font-family: var(--font-mono); color: #0b4f86; }
+.nl-paper-list small { display: block; font: 0.72rem var(--font-mono); color: #5a6b82; }
+.nl-paper-read { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: #0a5aa0; text-decoration: underline; text-underline-offset: 3px; }
+.nl-paper-read:hover { color: #073f72; }
+.nl-paper-sign { margin: 18px 0 0; font: 500 1rem var(--font-display); color: #0d1b2e; }
+.nl-paper-sign span { display: block; font: 0.72rem var(--font-mono); color: #4a5b72; letter-spacing: 0.06em; }
+.nl-paper-foot { margin-top: 18px; padding-top: 14px; border-top: 1px dashed rgba(13, 27, 46, 0.25); }
+.nl-paper-foot .nl-actions { color: #24364f; font-size: 0.85rem; }
+.nl-paper-foot .btn-ghost { color: #0d1b2e; border-color: rgba(13, 27, 46, 0.4); background: transparent; }
+.nl-paper-foot .btn-ghost:hover { border-color: #0a5aa0; color: #0a5aa0; }
+.nl-paper-foot .down { color: #b42318; }
+.nl-actions-note { flex: 1 1 200px; }
+.nl-pocket { position: relative; z-index: 1; height: 56px; margin-top: -30px; border: 1px solid var(--border-strong); border-top: 0; border-radius: 0 0 var(--radius) var(--radius);
+  animation: nl-fade-in 500ms var(--ease-out); }
+@keyframes nl-fade-in { from { opacity: 0; transform: translateY(-10px); } }
+
+@media (max-width: 560px) {
+  .nl-env { height: 230px; }
+  .nl-env-postmark { width: 56px; height: 56px; right: 58px; bottom: 66px; font-size: 0.48rem; padding: 6px; }
+  .nl-env-stamp { width: 42px; height: 50px; right: 18px; bottom: 26px; }
+  .nl-env-to { left: 16px; font-size: 0.76rem; max-width: 60%; }
+  .nl-env-from { left: 16px; }
+  .nl-env-hint { font-size: 0.72rem; }
+  .nl-env-hint-long { display: none; }
+  .nl-paper { margin: 0; padding: 22px 18px 18px 34px;
+    background: linear-gradient(90deg, transparent 21px, rgba(56, 140, 220, 0.35) 21px 22px, transparent 22px),
+      repeating-linear-gradient(180deg, transparent 0 27px, rgba(13, 27, 46, 0.06) 27px 28px), #eef2f7; }
+}
+@media (prefers-reduced-motion: reduce) { .nl-seal { animation: none; } }
+.cta .lead { margin-left: auto; margin-right: auto; }

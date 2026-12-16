@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useId, useState } from "react";
-import { IconOk } from "@/components/brand/Icons";
+import { NewsletterLetter, type LetterHeadline } from "@/components/NewsletterLetter";
 
 /** E-mail inscrito neste aparelho: só para oferecer o cancelamento quando a pessoa voltar. */
 const STORE = "mx-newsletter";
@@ -19,7 +19,16 @@ async function post(url: string, body: unknown) {
   return { ok: Boolean(res?.ok), error: (data?.error as string | undefined) ?? "Não foi possível concluir agora." };
 }
 
-export function NewsletterForm({ mode = "subscribe" }: { mode?: "subscribe" | "unsubscribe" }) {
+export function NewsletterForm({
+  mode = "subscribe",
+  headlines,
+  readHref,
+}: {
+  mode?: "subscribe" | "unsubscribe";
+  /** Manchetes do dia mostradas dentro da carta de confirmação. */
+  headlines?: LetterHeadline[];
+  readHref?: string;
+}) {
   const id = useId();
   const [email, setEmail] = useState("");
   const [consent, setConsent] = useState(false);
@@ -89,11 +98,7 @@ export function NewsletterForm({ mode = "subscribe" }: { mode?: "subscribe" | "u
 
   if (sub && subscribed) {
     return (
-      <div className="nl-form nl-done" role="region" aria-labelledby={`${id}-done`}>
-        <p id={`${id}-done`} className="nl-done-title">
-          <span className="nl-check" aria-hidden><IconOk className="ok-ico" /></span> Inscrição confirmada para <strong>{subscribed}</strong>
-        </p>
-        <p className="muted nl-done-text">A Monixing Daily chega todo dia útil. Mudou de ideia? Você pode cancelar agora ou quando quiser.</p>
+      <NewsletterLetter email={subscribed} headlines={headlines} readHref={readHref}>
         {confirming ? (
           <div className="nl-actions">
             <span>Cancelar a inscrição de {subscribed}?</span>
@@ -106,13 +111,14 @@ export function NewsletterForm({ mode = "subscribe" }: { mode?: "subscribe" | "u
           </div>
         ) : (
           <div className="nl-actions">
+            <span className="nl-actions-note">Mudou de ideia? Dá para cancelar agora ou quando quiser.</span>
             <button type="button" className="btn btn-ghost" onClick={() => setConfirming(true)}>
               Cancelar inscrição
             </button>
           </div>
         )}
         <p role="status" aria-live="polite" className={status.kind === "error" ? "down" : "sr-only"}>{status.msg ?? ""}</p>
-      </div>
+      </NewsletterLetter>
     );
   }
 

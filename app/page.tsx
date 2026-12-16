@@ -277,7 +277,7 @@ export default async function Home() {
               Juros, bolsa, FIIs, cripto e um conceito do dia, em poucos minutos de leitura.{" "}
               <Link href="/newsletter">Ler a edição de hoje <Seta /></Link>
             </p>
-            <NewsletterForm />
+            <NewsletterForm headlines={headlines.slice(0, 3).map((h) => ({ title: h.title, publisher: h.publisher }))} />
           </div>
         </div>
       </section>

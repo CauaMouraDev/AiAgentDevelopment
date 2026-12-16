@@ -38,11 +38,11 @@ export default async function NewsletterPage() {
             Todo dia útil, uma edição completa: painel de números do mercado, economia e contas públicas, juros e renda fixa, câmbio e cenário internacional, bolsa e empresas, FIIs, cripto, o que acompanhar e um conceito financeiro. Gerada por inteligência artificial (FinAgent AI) com
             dados de fontes públicas e as maiores notícias do InfoMoney, da Bloomberg Línea e do Google News, sempre com link para a fonte.
           </p>
-          <NewsletterForm />
+          <NewsletterForm readHref="#edicao" headlines={headlines.slice(0, 3).map((h) => ({ title: h.title, publisher: h.publisher }))} />
         </div>
       </section>
       <section className="section-tight">
-        <div className="container newsletter-layout">
+        <div className="container newsletter-layout" id="edicao">
           <div>
             {edition ? (
               <article className="card">
