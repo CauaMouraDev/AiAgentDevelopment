@@ -2471,3 +2471,9 @@ html[data-motion="off"] main#conteudo.route-leave { filter: none; transform: non
 .as-more > summary { cursor: pointer; font-weight: 600; font-size: .9rem; }
 html[data-motion="off"] .ad { animation: none; }
 @media (prefers-reduced-motion: reduce) { .ad { animation: none; } }
+.ad-kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(190px, 100%), 1fr)); gap: .6rem; margin: .3rem 0 .6rem; }
+.ad-kpis > div { border: 1px solid var(--border); border-radius: calc(var(--radius) * .7); background: var(--surface-2); padding: .55rem .7rem; display: grid; gap: .15rem; min-width: 0; }
+.ad-kpis span { font-size: .76rem; color: var(--text-dim); }
+.ad-kpis strong { font-family: var(--font-mono); font-size: 1.1rem; }
+.ad-kpis small { font-size: .74rem; color: var(--text-dim); overflow-wrap: anywhere; }
+.ad-note { font-size: .78rem; margin: .5rem 0 0; }

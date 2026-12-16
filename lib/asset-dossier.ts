@@ -1,5 +1,6 @@
 import { unstable_cache } from "next/cache";
 import { loadSnapshot, saveSnapshot } from "./snapshots";
+import { getDividends } from "./market";
 
 /**
  * Ficha completa de um ativo da B3 a partir de fontes públicas:
@@ -132,6 +133,8 @@ export type Dossier = {
   /** Data do último demonstrativo processado pela fonte (dd/mm/aaaa) e se está defasado (> 7 meses). */
   refDate: string | null;
   stale: boolean;
+  /** Proventos por data ex (B3 via Yahoo Finance) e dividend yield de 12 meses calculado com eles. */
+  paid: { rows: Array<{ exDate: string; amount: number }>; sum12: number; price: number | null; dy12: number | null; source: string } | null;
   notes: string[];
   fetchedAt: string;
 };
@@ -139,7 +142,7 @@ export type Dossier = {
 const brDate = (v: string) => { const m = v.match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m ? new Date(`${m[3]}-${m[2]}-${m[1]}T12:00:00-03:00`) : null; };
 
 /** Arruma a leitura das tabelas de fundos e remove zeros que a fonte não registrou (não afirmar o que não se sabe). */
-function tidy(sections: Section[], type: "acao" | "fii", notes: string[]): Section[] {
+function tidy(sections: Section[], type: "acao" | "fii", notes: string[], hasDy = false): Section[] {
   const out = sections.map((x) => ({ title: x.title, pairs: [...x.pairs] }));
   const osc = out.find((x) => /oscila/i.test(x.title));
   for (const x of out) {
@@ -165,7 +168,7 @@ function tidy(sections: Section[], type: "acao" | "fii", notes: string[]): Secti
       x.pairs = x.pairs.filter((p) => !(/div\. yield|dividendo\/cota|rend\. distribu/i.test(p.label) && zero(p.value)));
       if (x.pairs.length < before) dropped = true;
     }
-    if (dropped) notes.push("Nesta fonte, os campos de rendimento distribuído e dividend yield do fundo aparecem zerados, o que não reflete os pagamentos. Por isso foram omitidos. Confira os rendimentos nos informes mensais do fundo no FNET da B3 (link abaixo).");
+    if (dropped && !hasDy) notes.push("No Fundamentus, os campos de rendimento distribuído e dividend yield deste fundo aparecem zerados, o que não reflete os pagamentos. Por isso foram omitidos. Confira os rendimentos nos informes mensais do fundo no FNET da B3 (link abaixo).");
   }
   return out.filter((x) => x.pairs.length);
 }
@@ -196,21 +199,34 @@ async function build(ticker: string): Promise<Dossier> {
 
   const provUrl = type === "fii" ? `${FUND}/fii_proventos.php?papel=${t}&tipo=2` : `${FUND}/proventos.php?papel=${t}&tipo=2`;
   const docsUrl = type === "fii" ? `${FUND}/fii_relatorios.php?papel=${t}` : `${FUND}/resultados_trimestrais.php?papel=${t}`;
-  const [prov, docs] = await Promise.all([
+  const [prov, docs, yd] = await Promise.all([
     settle(fetchText(provUrl).then(parseTable)),
     settle(fetchText(docsUrl).then((h) => parseDocs(h, FUND))),
+    getDividends(ticker).catch(() => null),
   ]);
+  const priceTxt = detail.v.flatMap((x) => x.pairs).find((p) => p.label === "Cotação")?.value;
+  const fPrice = priceTxt ? Number(priceTxt.replace(/\./g, "").replace(",", ".")) : NaN;
+  let paid: Dossier["paid"] = null;
+  if (yd && yd.events.length) {
+    const cut = new Date(Date.now() - 365 * 86400_000).toISOString().slice(0, 10);
+    const sum12 = yd.events.filter((e) => e.exDate >= cut).reduce((a, e) => a + e.amount, 0);
+    const price = yd.price ?? (Number.isFinite(fPrice) ? fPrice : null);
+    paid = { rows: yd.events.slice(0, 24), sum12, price, dy12: price && sum12 > 0 ? (sum12 / price) * 100 : null, source: "B3 via Yahoo Finance" };
+  }
   const dividends = prov.ok && prov.v ? { head: prov.v.head, rows: prov.v.rows.slice(0, 24) } : null;
   if (dividends && type === "fii") {
     // Fundos costumam pagar todo mês: histórico parado há meses indica fonte desatualizada, não fundo sem pagamentos
     const last = Math.max(...dividends.rows.flat().map((c) => brDate(c)?.getTime() ?? 0));
+    const lastY = paid?.rows[0] ? +new Date(`${paid.rows[0].exDate}T12:00:00-03:00`) : 0;
     if (last > 0 && Date.now() - last > 75 * 86400_000)
-      notes.push(`O histórico de proventos desta fonte termina em ${new Date(last).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })} e pode estar desatualizado. Os rendimentos mais recentes estão nos informes do fundo no FNET da B3.`);
+      notes.push(lastY > last
+        ? `O histórico de proventos do Fundamentus termina em ${new Date(last).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}; os pagamentos mais recentes estão na tabela de proventos por data ex, acima.`
+        : `O histórico de proventos desta fonte termina em ${new Date(last).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })} e pode estar desatualizado. Os rendimentos mais recentes estão nos informes do fundo no FNET da B3.`);
   }
 
   const root = ticker.slice(0, 4);
   return {
-    ticker, type, sections: tidy(detail.v, type, notes), dividends, refDate, stale, notes,
+    ticker, type, sections: tidy(detail.v, type, notes, !!paid?.dy12), dividends, paid, refDate, stale, notes,
     docs: docs.ok ? docs.v : [],
     docsLabel: type === "fii" ? "Relatório gerencial, informes e governança do fundo" : "Demonstrações, releases e governança",
     links: type === "fii"
@@ -227,6 +243,7 @@ async function build(ticker: string): Promise<Dossier> {
     sources: [
       { label: "Fundamentus · indicadores e balanços (dados da CVM)", url: type === "fii" ? fiiUrl : stockUrl, ok: true },
       { label: "Fundamentus · proventos", url: provUrl, ok: !!dividends },
+      { label: "B3 via Yahoo Finance · proventos por data ex", url: `https://finance.yahoo.com/quote/${t}.SA/history/?filter=div`, ok: !!paid },
       { label: type === "fii" ? "Fundamentus · relatórios do fundo" : "Fundamentus · resultados trimestrais", url: docsUrl, ok: docs.ok },
     ],
     fetchedAt: new Date().toISOString(),
@@ -246,5 +263,5 @@ export async function getDossier(ticker: string): Promise<Dossier & { restored?:
       if (snap) return { ...snap, restored: true };
       throw err;
     }
-  }, ["dossie-v4", ticker], { revalidate: 6 * 3600 })();
+  }, ["dossie-v5", ticker], { revalidate: 6 * 3600 })();
 }

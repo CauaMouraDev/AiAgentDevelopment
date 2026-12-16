@@ -791,3 +791,28 @@ export async function getMacroHistory(years = 5): Promise<Result<{ selic: Monthl
     return { ok: false, error: `Falha ao consultar o BCB: ${errorMessage(err)}`, source };
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Proventos (B3 via Yahoo Finance): data ex e valor por ação/cota     */
+/* ------------------------------------------------------------------ */
+
+export type DividendEvent = { exDate: string; amount: number };
+
+/** Proventos dos últimos 2 anos e o último preço. A data do Yahoo é a data ex (1º pregão sem direito). */
+export async function getDividends(ticker: string): Promise<{ events: DividendEvent[]; price: number | null; fetchedAt: string } | null> {
+  for (const host of ["query1", "query2"]) {
+    try {
+      const json = (await getJson(`https://${host}.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yahooSymbol(ticker))}?range=2y&interval=1mo&events=div`, 6 * 3600)) as {
+        chart?: { result?: Array<{ meta?: { regularMarketPrice?: number }; events?: { dividends?: Record<string, { amount?: number; date?: number }> } }> };
+      };
+      const r = json.chart?.result?.[0];
+      if (!r) continue;
+      const events = Object.values(r.events?.dividends ?? {})
+        .filter((d) => Number.isFinite(d.amount) && d.amount! > 0 && Number.isFinite(d.date))
+        .map((d) => ({ exDate: new Date(d.date! * 1000).toISOString().slice(0, 10), amount: d.amount! }))
+        .sort((a, b) => b.exDate.localeCompare(a.exDate));
+      return { events, price: Number.isFinite(r.meta?.regularMarketPrice) ? r.meta!.regularMarketPrice! : null, fetchedAt: stamp(json) };
+    } catch { /* tenta o outro host */ }
+  }
+  return null;
+}

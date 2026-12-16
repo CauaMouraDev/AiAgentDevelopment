@@ -116,7 +116,7 @@ export function Performance({ holdings, labelOf = (h) => kindLabel(h.kind), perf
               <button key={t} type="button" className={`ad-chip${open === t ? " is-on" : ""}`} aria-expanded={open === t} aria-controls="ad-panel" onClick={() => setOpen(open === t ? null : t)}>{t}</button>
             ))}
           </div>
-          {open && <div id="ad-panel"><AssetDossier key={open} symbol={open} /></div>}
+          {open && <div id="ad-panel"><AssetDossier key={open} symbol={open} qty={rv.filter((h) => h.name.toUpperCase() === open).reduce((a, h) => a + (h.qty ?? 0), 0) || null} /></div>}
           <p className="ws-src dim">Preços: B3 via Yahoo Finance, com atraso de até 15 minutos exigido pela bolsa para dados gratuitos. Retornos pelo preço de fechamento (ajustado por desdobramentos), sem contar proventos. Volatilidade: desvio-padrão dos retornos diários dos últimos 3 meses, anualizado.</p>
         </>
       )}
