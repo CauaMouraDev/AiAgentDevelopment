@@ -2,6 +2,7 @@ import { OFERTAS, type Indexer, type ProductKind, type TermBucket } from "@/cont
 import { cdiPctAnnual, irRate } from "@/lib/finance";
 import { getMacroIndicators, getPoupanca } from "@/lib/market";
 import { getTesouroBonds } from "@/lib/tesouro";
+import type { DebentureSet } from "@/lib/anbima";
 import { ir5Alcanca, ir5Rate } from "./ir-isentos";
 
 export type FixedIncomeRow = {
@@ -24,6 +25,10 @@ export type FixedIncomeRow = {
   source: string;
   referenceDate: string; // aaaa-mm-dd ou dd/mm/aaaa como publicado
   stale?: boolean; // taxa do último fechamento (fora da vitrine de compra agora)
+  code?: string; // código de negociação (debêntures)
+  note?: string; // observação curta exibida sob a taxa
+  alert?: string; // aviso de risco (ex.: taxa de estresse)
+  link?: string; // ficha oficial do papel
 };
 
 export type FixedIncomeCatalog = {
@@ -58,6 +63,58 @@ function netOf(grossAnnual: number, years: number, exempt: boolean, fixedTax?: n
 
 const realOf = (netAnnual: number | null, ipca: number | null) =>
   netAnnual === null || ipca === null ? null : ((1 + netAnnual / 100) / (1 + ipca / 100) - 1) * 100;
+
+/** Linhas de debêntures do mercado secundário (taxa indicativa ANBIMA), para quem compra hoje pelo PU de mercado. */
+export function debentureRowsOf(set: DebentureSet, cdi: number | null, ipca: number | null): FixedIncomeRow[] {
+  const ref = set.refDate ?? "";
+  const refBr = ref ? ref.split("-").reverse().join("/") : "data não informada";
+  const out: FixedIncomeRow[] = [];
+  for (const d of set.rows) {
+    const years = yearsUntil(d.maturity);
+    if (years < 30 / 365) continue;
+    let gross: number | null, indexer: Indexer, rateLabel: string, stress: boolean;
+    if (d.kind === "di+") {
+      indexer = "CDI"; rateLabel = `CDI + ${pct(d.rate)}%`; stress = d.rate > 4;
+      gross = cdi === null ? null : ((1 + cdi / 100) * (1 + d.rate / 100) - 1) * 100;
+    } else if (d.kind === "di%") {
+      indexer = "CDI"; rateLabel = `${pct(d.rate)}% do CDI`; stress = d.rate > 150;
+      gross = cdi === null ? null : cdiPctAnnual(cdi / 100, d.rate / 100) * 100;
+    } else if (d.kind === "ipca+") {
+      indexer = "IPCA+"; rateLabel = `IPCA + ${pct(d.rate)}%`; stress = d.rate > 11;
+      gross = ipca === null ? null : ((1 + d.rate / 100) * (1 + ipca / 100) - 1) * 100;
+    } else {
+      indexer = "Prefixado"; rateLabel = `${pct(d.rate)}% a.a.`; stress = cdi !== null && d.rate > cdi + 5;
+      gross = d.rate;
+    }
+    const net = gross === null ? null : netOf(gross, years, false);
+    const issuer = d.issuer.replace(/\s*\(\*+\)/g, "").replace(/\s+/g, " ").trim();
+    out.push({
+      id: `deb-${d.code}`,
+      kind: "Debênture",
+      code: d.code,
+      name: `Debênture ${d.code}`,
+      issuer,
+      indexer,
+      rateLabel,
+      note: `Remuneração da emissão: ${d.index.replace(/^DI\b/, "CDI")}`,
+      alert: stress ? "Taxa de estresse: muito acima de papéis parecidos, sinal de que o mercado vê risco alto de calote" : undefined,
+      maturity: d.maturity,
+      years,
+      term: termBucket(years),
+      grossAnnual: gross,
+      netAnnual: net,
+      realNetAnnual: realOf(net, ipca),
+      taxExempt: false,
+      guarantee: "Sem FGC (crédito privado: depende da empresa pagar)",
+      liquidity: "Compra e venda no mercado secundário, pela corretora; preço varia e pode faltar comprador",
+      minimum: d.pu != null && d.pu > 0 ? Math.round(d.pu * 100) / 100 : null,
+      source: `ANBIMA · taxa indicativa de ${refBr}`,
+      referenceDate: ref,
+      link: `https://data.anbima.com.br/debentures/${d.code}/caracteristicas`,
+    });
+  }
+  return out;
+}
 
 export async function getFixedIncomeCatalog(): Promise<FixedIncomeCatalog> {
   const [macro, tesouro, poupanca] = await Promise.all([getMacroIndicators(), getTesouroBonds(), getPoupanca()]);

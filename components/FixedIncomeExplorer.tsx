@@ -1,15 +1,21 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { PRODUTOS, TERM_BUCKETS, type Indexer, type ProductKind, type TermBucket } from "@/content/produtos";
-import type { FixedIncomeCatalog } from "@/lib/fixed-income-catalog";
+import type { FixedIncomeCatalog, FixedIncomeRow } from "@/lib/fixed-income-catalog";
 import { fmtBRL, fmtPct } from "@/lib/format";
 import { IR5_CURTO } from "@/lib/ir-isentos";
 
 const INDEXERS: Indexer[] = ["Selic", "CDI", "IPCA+", "Prefixado", "Poupança"];
 const KINDS: ProductKind[] = ["Tesouro Direto", "CDB", "LCI", "LCA", "LC", "Debênture", "Debênture incentivada", "CRI", "CRA", "Poupança"];
 
-type SortKey = "net" | "maturity" | "real";
+type SortKey = "net" | "maturity" | "real" | "minimum";
+type Guarantee = "FGC" | "Governo" | "Sem garantia";
+const GUARANTEES: Guarantee[] = ["FGC", "Governo", "Sem garantia"];
+const guaranteeOf = (r: FixedIncomeRow): Guarantee => (r.guarantee.startsWith("FGC") ? "FGC" : r.guarantee.startsWith("Governo") ? "Governo" : "Sem garantia");
+const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const PAGE = 25;
+type DebState = { status: "loading" } | { status: "ok"; rows: FixedIncomeRow[]; refDate: string | null; restored: boolean } | { status: "error"; error: string };
 
 function Chips<T extends string>({ label, options, value, onChange, render }: {
   label: string;
@@ -41,26 +47,58 @@ export function FixedIncomeExplorer({ catalog }: { catalog: FixedIncomeCatalog }
   const [term, setTerm] = useState<TermBucket | "todos">("todos");
   const [exemptOnly, setExemptOnly] = useState(false);
   const [sort, setSort] = useState<SortKey>("net");
+  const [guarantee, setGuarantee] = useState<Guarantee | "todos">("todos");
+  const [amount, setAmount] = useState("");
+  const [minRate, setMinRate] = useState("");
+  const [query, setQuery] = useState("");
+  const [showStress, setShowStress] = useState(false);
+  const [limit, setLimit] = useState(PAGE);
+  const [deb, setDeb] = useState<DebState>({ status: "loading" });
+
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/renda-fixa/debentures")
+      .then((r) => r.json())
+      .then((j) => alive && setDeb(j.ok ? { status: "ok", rows: j.rows, refDate: j.refDate, restored: j.restored } : { status: "error", error: j.error ?? "indisponível" }))
+      .catch(() => alive && setDeb({ status: "error", error: "não foi possível carregar" }));
+    return () => { alive = false; };
+  }, []);
+  useEffect(() => setLimit(PAGE), [indexer, kind, term, exemptOnly, sort, guarantee, amount, minRate, query, showStress]);
 
   const termLabel = (t: TermBucket) => TERM_BUCKETS.find((b) => b.id === t)!.label;
 
-  const rows = useMemo(() => {
-    const filtered = catalog.rows.filter(
-      (r) =>
+  const allRows = useMemo(() => (deb.status === "ok" ? [...catalog.rows, ...deb.rows] : catalog.rows), [catalog.rows, deb]);
+  const money = Number(amount.replace(/\./g, "").replace(",", "."));
+  const rateMin = Number(minRate.replace(",", "."));
+
+  const { rows, stressHidden } = useMemo(() => {
+    const q = norm(query.trim());
+    let stressHidden = 0;
+    const filtered = allRows.filter((r) => {
+      const ok =
         (indexer === "todos" || r.indexer === indexer) &&
         (kind === "todos" || r.kind === kind) &&
         (term === "todos" || r.term === null || r.term === term) &&
-        (!exemptOnly || r.taxExempt),
-    );
+        (!exemptOnly || r.taxExempt) &&
+        (guarantee === "todos" || guaranteeOf(r) === guarantee) &&
+        (!(money > 0) || r.minimum === null || r.minimum <= money) &&
+        (!(rateMin > 0) || (r.netAnnual !== null && r.netAnnual >= rateMin)) &&
+        (!q || norm(`${r.name} ${r.issuer} ${r.code ?? ""}`).includes(q));
+      if (ok && r.alert && !showStress) { stressHidden++; return false; }
+      return ok;
+    });
     const val = (n: number | null) => (n === null ? -Infinity : n);
-    return filtered.sort((a, b) =>
+    filtered.sort((a, b) =>
       sort === "maturity"
-        ? (a.maturity ?? "0").localeCompare(b.maturity ?? "0")
+        ? (a.maturity ?? "9").localeCompare(b.maturity ?? "9")
         : sort === "real"
           ? val(b.realNetAnnual) - val(a.realNetAnnual)
-          : val(b.netAnnual) - val(a.netAnnual),
+          : sort === "minimum"
+            ? (a.minimum ?? 0) - (b.minimum ?? 0)
+            : val(b.netAnnual) - val(a.netAnnual),
     );
-  }, [catalog.rows, indexer, kind, term, exemptOnly, sort]);
+    return { rows: filtered, stressHidden };
+  }, [allRows, indexer, kind, term, exemptOnly, sort, guarantee, money, rateMin, query, showStress]);
 
   const guides = PRODUTOS.filter(
     (p) =>
@@ -69,7 +107,7 @@ export function FixedIncomeExplorer({ catalog }: { catalog: FixedIncomeCatalog }
       (term === "todos" || p.terms.includes(term)) &&
       (!exemptOnly || p.tax.startsWith("Isent")),
   );
-  const hasOffers = catalog.rows.some((r) => r.kind !== "Tesouro Direto" && r.kind !== "Poupança");
+  const hasOffers = allRows.some((r) => r.kind !== "Tesouro Direto" && r.kind !== "Poupança");
   const bankKindSelected = kind !== "todos" && kind !== "Tesouro Direto" && kind !== "Poupança";
 
   return (
@@ -78,15 +116,32 @@ export function FixedIncomeExplorer({ catalog }: { catalog: FixedIncomeCatalog }
         <Chips label="Indexador" options={INDEXERS} value={indexer} onChange={setIndexer} />
         <Chips label="Produto" options={KINDS} value={kind} onChange={setKind} />
         <Chips label="Prazo" options={TERM_BUCKETS.map((b) => b.id)} value={term} onChange={setTerm} render={termLabel} />
+        <Chips label="Garantia" options={GUARANTEES} value={guarantee} onChange={setGuarantee} />
+        <div className="filter-row fi-inputs">
+          <div className="field">
+            <label htmlFor="fi-amount">Quanto quer investir (R$)</label>
+            <input id="fi-amount" inputMode="decimal" placeholder="ex.: 5000" value={amount} onChange={(e) => setAmount(e.target.value)} />
+          </div>
+          <div className="field">
+            <label htmlFor="fi-rate">Rentabilidade líquida mínima (% a.a.)</label>
+            <input id="fi-rate" inputMode="decimal" placeholder="ex.: 12" value={minRate} onChange={(e) => setMinRate(e.target.value)} />
+          </div>
+          <div className="field">
+            <label htmlFor="fi-q">Emissor ou código</label>
+            <input id="fi-q" type="search" placeholder="ex.: Petrobras, Sabesp, VALE" value={query} onChange={(e) => setQuery(e.target.value)} />
+          </div>
+        </div>
         <div className="filter-row">
           <span className="filter-label">Opções</span>
           <div className="choice-group">
             <button type="button" className="choice" aria-pressed={exemptOnly} onClick={() => setExemptOnly((v) => !v)}>Só isentos de IR</button>
+            <button type="button" className="choice" aria-pressed={showStress} onClick={() => setShowStress((v) => !v)}>Mostrar papéis em estresse</button>
             <label className="sr-only" htmlFor="fi-sort">Ordenar por</label>
             <select id="fi-sort" value={sort} onChange={(e) => setSort(e.target.value as SortKey)} style={{ width: "auto" }}>
               <option value="net">Maior rentabilidade líquida</option>
               <option value="real">Maior rentabilidade real</option>
               <option value="maturity">Vencimento mais próximo</option>
+              <option value="minimum">Menor valor para começar</option>
             </select>
           </div>
         </div>
@@ -96,7 +151,11 @@ export function FixedIncomeExplorer({ catalog }: { catalog: FixedIncomeCatalog }
         {rows.length} {rows.length === 1 ? "opção encontrada" : "opções encontradas"}
         {catalog.market.cdi !== null && ` · CDI ${fmtPct(catalog.market.cdi)} a.a. (BCB, ${catalog.market.cdiRef})`}
         {catalog.market.ipca !== null && ` · IPCA 12m ${fmtPct(catalog.market.ipca)} (BCB, ${catalog.market.ipcaRef})`}
+        {deb.status === "loading" && " · carregando debêntures da ANBIMA…"}
+        {deb.status === "ok" && ` · ${deb.rows.length} debêntures com taxa da ANBIMA de ${fmtDate(deb.refDate)}${deb.restored ? " (cópia salva; a fonte não respondeu agora)" : ""}`}
+        {stressHidden > 0 && ` · ${stressHidden} em estresse ocultas`}
       </p>
+      {deb.status === "error" && <p className="notice" style={{ marginBottom: 14 }}>Debêntures (ANBIMA): {deb.error}. As demais opções seguem abaixo.</p>}
 
       {catalog.unavailable.length > 0 && (
         <p className="notice" style={{ marginBottom: 14 }}>Dados indisponíveis no momento: {catalog.unavailable.join(" · ")}</p>
@@ -118,15 +177,20 @@ export function FixedIncomeExplorer({ catalog }: { catalog: FixedIncomeCatalog }
               </tr>
             </thead>
             <tbody>
-              {rows.map((r) => (
+              {rows.slice(0, limit).map((r) => (
                 <tr key={r.id}>
                   <td>
                     <strong>{r.name}</strong>
                     <div className="dim">
                       <span className="tag">{r.kind}</span> {r.taxExempt && <span className="tag tag-good">Isento de IR</span>} {r.issuer}
                     </div>
+                    {r.link && <a className="dim" href={r.link} target="_blank" rel="noopener noreferrer">Ficha na ANBIMA (incentivada? rating?)</a>}
                   </td>
-                  <td>{r.rateLabel}{r.stale && <div className="dim">último fechamento ({fmtDate(r.referenceDate)}); fora da vitrine de compra agora</div>}</td>
+                  <td>
+                    {r.rateLabel}
+                    {r.note && <div className="dim">{r.note}</div>}
+                    {r.alert && <div className="fi-alert">{r.alert}</div>}
+                    {r.stale && <div className="dim">último fechamento ({fmtDate(r.referenceDate)}); fora da vitrine de compra agora</div>}</td>
                   <td>
                     {fmtDate(r.maturity)}
                     {r.years !== null && <div className="dim">{r.years < 1 ? (Math.max(1, Math.round(r.years * 12)) === 1 ? "1 mês" : `${Math.round(r.years * 12)} meses`) : `${r.years.toFixed(1).replace(".", ",")} anos`}</div>}
@@ -135,11 +199,16 @@ export function FixedIncomeExplorer({ catalog }: { catalog: FixedIncomeCatalog }
                   <td className="num"><strong>{r.netAnnual === null ? "—" : fmtPct(r.netAnnual)}</strong></td>
                   <td className="num">{r.realNetAnnual === null ? "—" : fmtPct(r.realNetAnnual)}</td>
                   <td className="dim" style={{ whiteSpace: "normal", minWidth: 180 }}>{r.guarantee} · {r.liquidity}</td>
-                  <td className="num">{r.minimum === null ? "—" : fmtBRL(r.minimum)}</td>
+                  <td className="num">{r.minimum === null ? "—" : fmtBRL(r.minimum)}{r.code && <div className="dim">1 unidade (PU)</div>}</td>
                 </tr>
               ))}
             </tbody>
           </table>
+          {rows.length > limit && (
+            <div style={{ textAlign: "center", padding: 12 }}>
+              <button type="button" className="btn btn-ghost" onClick={() => setLimit((l) => l + PAGE * 2)}>Mostrar mais ({rows.length - limit} restantes)</button>
+            </div>
+          )}
         </div>
       ) : (
         <p className="notice notice-info">
@@ -153,6 +222,7 @@ export function FixedIncomeExplorer({ catalog }: { catalog: FixedIncomeCatalog }
         <summary style={{ cursor: "pointer" }}>* Como as rentabilidades foram estimadas</summary>
         <ul style={{ paddingLeft: "1.2em" }}>
           {catalog.assumptions.map((a) => <li key={a}>{a}</li>)}
+          <li>Debêntures: taxa indicativa diária da ANBIMA (referência oficial do mercado secundário), que é o retorno de quem compra hoje pelo preço de mercado e leva até o vencimento. O valor mínimo é o preço de 1 debênture (PU). Compra pela corretora no mercado secundário: a oferta e o preço variam entre corretoras e podem não estar disponíveis. O líquido supõe IR regressivo; debêntures incentivadas (Lei 12.431) são isentas para pessoa física, confira na ficha da ANBIMA. Não têm FGC.</li>
           <li>Fontes: Tesouro Direto (taxas de compra de agora, da vitrine oficial; títulos fora da vitrine aparecem com o último fechamento do Tesouro Transparente), Banco Central (Selic, CDI, IPCA, poupança) e ofertas cadastradas pela Monixing com data e fonte.</li>
         </ul>
       </details>

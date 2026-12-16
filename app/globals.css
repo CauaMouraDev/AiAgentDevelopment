@@ -2494,3 +2494,8 @@ html[data-motion="off"] .ad { animation: none; }
 .ad-dre th, .ad-dre td { text-transform: none; letter-spacing: normal; white-space: normal; }
 .ad-dre thead th { text-transform: uppercase; }
 .ad-kpis > .is-next { border-color: color-mix(in srgb, var(--good) 55%, var(--border)); }
+
+/* Explorador de renda fixa: campos de valor/taxa/busca e aviso de estresse */
+.fi-inputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 12px; }
+.fi-inputs .field { margin: 0; }
+.fi-alert { color: var(--bad); font-size: 0.82rem; margin-top: 2px; white-space: normal; max-width: 260px; }
