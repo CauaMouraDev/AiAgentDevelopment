@@ -111,7 +111,7 @@ export function parseDocs(html: string, base: string): DocLink[] {
     for (const [, href, text] of links) {
       let url: string;
       try { url = new URL(href.replace(/&amp;/g, "&"), base).toString(); } catch { continue; }
-      if (!/^https:\/\//.test(url)) continue;
+      if (!/^https:\/\//.test(url) || url.endsWith("#") || /javascript:/i.test(href)) continue;
       const title = decode(text) || cells.filter((c) => c && c !== date).join(" · ");
       if (!title || /^(ver|baixar|download|exibir)$/i.test(title) && !cells.length) continue;
       out.push({ title: title === "Exibir" || title === "Ver" || title === "Download" ? cells.filter((c) => c && c !== date && c !== title).join(" · ") || title : title, date, url });
@@ -129,8 +129,46 @@ export type Dossier = {
   docsLabel: string;
   links: Array<{ label: string; url: string }>;
   sources: Array<{ label: string; url: string; ok: boolean }>;
+  /** Data do último demonstrativo processado pela fonte (dd/mm/aaaa) e se está defasado (> 7 meses). */
+  refDate: string | null;
+  stale: boolean;
+  notes: string[];
   fetchedAt: string;
 };
+
+const brDate = (v: string) => { const m = v.match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m ? new Date(`${m[3]}-${m[2]}-${m[1]}T12:00:00-03:00`) : null; };
+
+/** Arruma a leitura das tabelas de fundos e remove zeros que a fonte não registrou (não afirmar o que não se sabe). */
+function tidy(sections: Section[], type: "acao" | "fii", notes: string[]): Section[] {
+  const out = sections.map((x) => ({ title: x.title, pairs: [...x.pairs] }));
+  const osc = out.find((x) => /oscila/i.test(x.title));
+  for (const x of out) {
+    if (/resultado/i.test(x.title) && !/·/.test(x.title)) {
+      // Fundos: anos vão para Oscilações; rótulos repetidos são as colunas "últimos 12 meses" e "últimos 3 meses"
+      const years = x.pairs.filter((p) => /^\d{4}$/.test(p.label));
+      if (years.length && osc) { osc.pairs.push(...years); x.pairs = x.pairs.filter((p) => !years.includes(p)); }
+      const seen = new Map<string, number>();
+      const n = new Map<string, number>();
+      for (const p of x.pairs) n.set(p.label, (n.get(p.label) ?? 0) + 1);
+      x.pairs = x.pairs.map((p) => {
+        if (n.get(p.label) !== 2) return p;
+        const i = seen.get(p.label) ?? 0; seen.set(p.label, i + 1);
+        return { label: `${p.label} (${i ? "últimos 3 meses" : "últimos 12 meses"})`, value: p.value };
+      });
+    }
+  }
+  if (type === "fii") {
+    const zero = (v: string) => /^0+(,0+)?%?$/.test(v.trim());
+    let dropped = false;
+    for (const x of out) {
+      const before = x.pairs.length;
+      x.pairs = x.pairs.filter((p) => !(/div\. yield|dividendo\/cota|rend\. distribu/i.test(p.label) && zero(p.value)));
+      if (x.pairs.length < before) dropped = true;
+    }
+    if (dropped) notes.push("A fonte não registra rendimentos distribuídos por este fundo (comum em Fiagros e FI-Infra). Confira os informes mensais e o histórico de rendimentos no FNET da B3, no link abaixo.");
+  }
+  return out.filter((x) => x.pairs.length);
+}
 
 async function settle<T>(p: Promise<T>): Promise<{ ok: true; v: T } | { ok: false }> {
   try { return { ok: true, v: await p }; } catch { return { ok: false }; }
@@ -148,6 +186,13 @@ async function build(ticker: string): Promise<Dossier> {
     if (f.ok && !looksEmpty(f.v)) { detail = f; type = "fii"; }
   }
   if (!detail.ok || looksEmpty(detail.v)) throw new Error("Ativo não encontrado no Fundamentus");
+  // A página de ações também atende fundos: o primeiro rótulo diz "FII"
+  if (detail.v[0]?.pairs[0]?.label === "FII") type = "fii";
+  const all = detail.v.flatMap((x) => x.pairs);
+  const refDate = all.find((p) => /últ(\.|imo)? (info trimestral|balanço processado)|ult balanco processado/i.test(p.label))?.value ?? null;
+  const ref = refDate ? brDate(refDate) : null;
+  const stale = !!ref && Date.now() - ref.getTime() > 213 * 86400_000;
+  const notes: string[] = [];
 
   const provUrl = type === "fii" ? `${FUND}/fii_proventos.php?papel=${t}&tipo=2` : `${FUND}/proventos.php?papel=${t}&tipo=2`;
   const docsUrl = type === "fii" ? `${FUND}/fii_relatorios.php?papel=${t}` : `${FUND}/resultados_trimestrais.php?papel=${t}`;
@@ -159,7 +204,7 @@ async function build(ticker: string): Promise<Dossier> {
 
   const root = ticker.slice(0, 4);
   return {
-    ticker, type, sections: detail.v, dividends,
+    ticker, type, sections: tidy(detail.v, type, notes), dividends, refDate, stale, notes,
     docs: docs.ok ? docs.v : [],
     docsLabel: type === "fii" ? "Relatórios e informes do fundo (FNET/B3)" : "Resultados trimestrais e demonstrações (CVM)",
     links: type === "fii"
@@ -193,5 +238,5 @@ export async function getDossier(ticker: string): Promise<Dossier & { restored?:
       if (snap) return { ...snap, restored: true };
       throw err;
     }
-  }, ["dossie-v1", ticker], { revalidate: 6 * 3600 })();
+  }, ["dossie-v2", ticker], { revalidate: 6 * 3600 })();
 }

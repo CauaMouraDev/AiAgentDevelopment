@@ -32,6 +32,15 @@ export function AssetDossier({ symbol }: { symbol: string }) {
         <span className="dim ad-time">Lido em {when(d.fetchedAt)}{d.restored ? " (última leitura salva; a fonte não respondeu agora)" : ""}</span>
       </p>
 
+      {d.refDate && (
+        <p className={d.stale ? "notice ad-stale" : "dim ad-ref"} role={d.stale ? "note" : undefined}>
+          {d.stale
+            ? <>Atenção: os dados contábeis desta fonte são do demonstrativo de <strong>{d.refDate}</strong>, defasados. Preço e oscilações são atuais; para balanço e rendimentos recentes, use os documentos oficiais abaixo.</>
+            : <>Dados contábeis do demonstrativo de {d.refDate}.</>}
+        </p>
+      )}
+      {(d.notes ?? []).map((n, i) => <p key={i} className="notice ad-stale">{n}</p>)}
+
       <div className="ad-grid">
         {d.sections.map((s, i) => (
           <section key={i} className="ad-sec" aria-label={s.title || "Dados"}>
