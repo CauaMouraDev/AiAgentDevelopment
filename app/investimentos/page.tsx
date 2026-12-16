@@ -30,7 +30,7 @@ export default async function InvestimentosPage() {
           <h1>Encontre o investimento certo para o seu objetivo</h1>
           <p className="lead">
             Filtre a renda fixa por indexador (Selic, CDI, IPCA+, prefixado), por produto e por prazo, e compare pelo
-            rendimento líquido e real. Na renda variável, explore centenas de ações, FIIs, ETFs, BDRs e criptos.
+            rendimento líquido e real. Na renda variável, explore a lista completa da B3: ações, FIIs, Fiagro, FI-Infra, ETFs e BDRs, além das maiores criptos.
           </p>
           <div className="btn-row">
             <a href="#renda-fixa" className="btn btn-primary">Renda fixa</a>

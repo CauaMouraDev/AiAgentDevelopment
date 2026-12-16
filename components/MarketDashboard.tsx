@@ -87,7 +87,10 @@ export async function MarketDashboard() {
     macro.selic.ok && macro.ipca12m.ok ? ((1 + macro.selic.data.value / 100) / (1 + macro.ipca12m.data.value / 100) - 1) * 100 : null;
 
   // Ações: amplitude e maiores variações (só papéis com liquidez)
-  const stocks = listed.ok ? listed.data.filter((a) => a.assetClass === "Ações" && a.changePercent != null) : [];
+  // A lista é completa (inclui papéis sem negócios): o termômetro usa as 300 ações mais negociadas
+  const stocks = listed.ok
+    ? listed.data.filter((a) => a.assetClass === "Ações" && a.changePercent != null && (a.volume ?? 0) > 0).sort((a, b) => (b.volume ?? 0) - (a.volume ?? 0)).slice(0, 300)
+    : [];
   const upN = stocks.filter((a) => a.changePercent! > 0).length;
   const downN = stocks.filter((a) => a.changePercent! < 0).length;
   const flatN = stocks.length - upN - downN;

@@ -25,6 +25,7 @@ export function VariableIncomeExplorer({ assets, updatedAt }: { assets: ListedAs
   const [sort, setSort] = useState<Sort>("volume");
   const [limit, setLimit] = useState(PAGE);
   const [open, setOpen] = useState<string | null>(null);
+  const [tradedOnly, setTradedOnly] = useState(false);
 
   const counts = useMemo(() => {
     const c = new Map<AssetClass, number>();
@@ -43,6 +44,7 @@ export function VariableIncomeExplorer({ assets, updatedAt }: { assets: ListedAs
       (a) =>
         a.assetClass === cls &&
         (sector === "todos" || a.sector === sector) &&
+        (!tradedOnly || (a.volume ?? 0) > 0) &&
         (!q || a.symbol.toLowerCase().includes(q) || a.name.toLowerCase().includes(q)),
     );
     const v = (n: number | null) => n ?? -Infinity;
@@ -52,7 +54,7 @@ export function VariableIncomeExplorer({ assets, updatedAt }: { assets: ListedAs
           : sort === "valor" ? v(b.marketCap) - v(a.marketCap)
             : v(b.volume) - v(a.volume),
     );
-  }, [assets, cls, sector, query, sort]);
+  }, [assets, cls, sector, query, sort, tradedOnly]);
 
   const pick = (c: AssetClass) => { setCls(c); setSector("todos"); setLimit(PAGE); setOpen(null); };
 
@@ -105,6 +107,11 @@ export function VariableIncomeExplorer({ assets, updatedAt }: { assets: ListedAs
             {showCap && <option value="valor">Maior valor de mercado</option>}
           </select>
         </div>
+        {cls !== "Cripto" && (
+          <button type="button" className="choice" aria-pressed={tradedOnly} onClick={() => { setTradedOnly((v) => !v); setLimit(PAGE); }}>
+            Só com negócios hoje
+          </button>
+        )}
       </div>
 
       {breadth.n > 0 && (
@@ -143,7 +150,7 @@ export function VariableIncomeExplorer({ assets, updatedAt }: { assets: ListedAs
                 {sectors.length > 0 && <td className="muted">{a.sector ?? "—"}</td>}
                 <td className="num">{fmtBRL(a.price)}</td>
                 <td className={`num ${trendClass(a.changePercent)}`}>{fmtPct(a.changePercent, true)}</td>
-                <td className="num">{a.volume === null ? "—" : cls === "Cripto" ? fmtBRLCompact(a.volume) : fmtCompact(a.volume)}</td>
+                <td className="num">{a.volume === null ? "—" : cls === "Cripto" ? fmtBRLCompact(a.volume) : a.volume === 0 ? <span className="dim">sem negócios</span> : fmtCompact(a.volume)}</td>
                 {showCap && <td className="num">{fmtBRLCompact(a.marketCap)}</td>}
               </tr>
               {open === a.symbol && (
@@ -163,6 +170,7 @@ export function VariableIncomeExplorer({ assets, updatedAt }: { assets: ListedAs
         </div>
       )}
       <p className="dim" style={{ marginTop: 10 }}>
+        {cls !== "Cripto" && `Lista completa da B3 nesta classe: ${counts.get(cls) ?? 0} ativos, inclusive os de pouca negociação (mercado fracionário e direitos de subscrição ficam de fora). `}
         Fontes: brapi.dev (B3) e CoinGecko (cripto) · atualizado em{" "}
         {new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" }).format(new Date(updatedAt))}.
         Cotações podem ter atraso. Variação de preço não é recomendação de compra ou venda.

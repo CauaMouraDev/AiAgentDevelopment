@@ -496,17 +496,19 @@ function classOf(type: unknown, subType: unknown): AssetClass | null {
 }
 
 /**
- * Lista os ativos mais negociados da B3 por tipo (ações, fundos listados e BDRs).
- * Poucas requisições por hora: cada chamada traz até 300 ativos.
+ * Lista todos os ativos listados na B3 por tipo (ações, FIIs, Fiagro, FI-Infra, ETFs e BDRs), inclusive os de pouca negociação.
+ * Três requisições a cada 3 h, cada uma com a lista completa do tipo.
  */
 export async function getListedAssets(): Promise<Result<ListedAsset[]>> {
   const source = "brapi.dev";
   const token = process.env.BRAPI_TOKEN;
   const headers = token ? { Authorization: `Bearer ${token}` } : undefined;
+  const seen = new Set<string>();
   const queries = [
-    { type: "stock", limit: 300 },
-    { type: "fund", limit: 300 },
-    { type: "bdr", limit: 100 },
+    // limit=1000 traz a lista inteira de cada tipo numa só requisição (hoje ~750 ações, ~700 fundos, ~870 BDRs)
+    { type: "stock", limit: 1000 },
+    { type: "fund", limit: 1000 },
+    { type: "bdr", limit: 1000 },
   ];
   const settled = await Promise.allSettled(
     queries.map((q) =>
@@ -529,11 +531,11 @@ export async function getListedAssets(): Promise<Result<ListedAsset[]>> {
       if (!assetClass || !symbol || num(s.close) === null) continue;
       // Ignora tickers do mercado fracionário (BPAC3F etc.): mesmo ativo do lote padrão
       if (/\dF$/.test(symbol)) continue;
-      // Ignora ativos praticamente sem negociação
-      if ((num(s.volume) ?? 0) < 100) continue;
       // Ignora direitos e recibos de subscrição (ações: finais 1, 2, 9, 10; fundos: finais 12 a 15)
       if (assetClass === "Ações" ? /[A-Z](1|2|9|10)$/.test(symbol) : /1[2-5]$/.test(symbol)) continue;
       const sector = str(s.sector);
+      if (seen.has(symbol)) continue;
+      seen.add(symbol);
       assets.push({
         symbol,
         name: str(s.name) ?? symbol,
