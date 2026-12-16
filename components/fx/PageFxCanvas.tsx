@@ -82,7 +82,7 @@ function curveScene(data?: FxData): Scene {
       g.addColorStop(0, "rgba(56, 189, 248, 0.22)"); g.addColorStop(1, "rgba(56, 189, 248, 0)");
       ctx.fillStyle = g; ctx.fill(area);
       ctx.strokeStyle = "rgba(125, 211, 252, 0.95)"; ctx.lineWidth = 1.6; ctx.stroke(path);
-      ctx.font = "10px 'JetBrains Mono', monospace"; ctx.textAlign = "center";
+      ctx.font = "10px 'Monixing Sans Tab', monospace"; ctx.textAlign = "center";
       const step = W > 900 ? 1 : 2;
       c.pts.forEach((p, j) => {
         const pulse = t < 0 ? 0.5 : 0.5 + 0.5 * Math.sin(t / 600 - j * 0.7);
@@ -123,7 +123,7 @@ function rainScene(data?: FxData): Scene {
     init(W, H) { const n = Math.round((W * H) / (W > 760 ? 14000 : 9000)); drops = Array.from({ length: Math.min(90, n) }, () => make(W, H, rnd() * H)); },
     draw(ctx, W, H, t, dt) {
       ctx.clearRect(0, 0, W, H);
-      ctx.font = "11px 'JetBrains Mono', monospace"; ctx.textAlign = "left";
+      ctx.font = "11px 'Monixing Sans Tab', monospace"; ctx.textAlign = "left";
       for (let k = 0; k < drops.length; k++) {
         const d = drops[k];
         d.y += d.v * dt;
@@ -148,7 +148,7 @@ function rainScene(data?: FxData): Scene {
 
 // ───────────────────────── Cenas de mercado (dados reais) ─────────────────────────
 
-const MONO = "10px 'JetBrains Mono', monospace";
+const MONO = "10px 'Monixing Sans Tab', monospace";
 const C = { grid: "rgba(125, 211, 252, 0.07)", text: "rgba(159, 176, 201, 0.78)", acc: "125, 211, 252", good: "16, 217, 138", bad: "255, 107, 107", amber: "245, 158, 11" };
 const nf = (v: number, d = 0) => v.toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
 const ease = (x: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);

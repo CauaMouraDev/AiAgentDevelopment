@@ -10,7 +10,7 @@ const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", curren
 const pct = (v: number) => `${v.toFixed(2).replace(".", ",")}%`;
 const calm = () => document.documentElement.dataset.motion === "off" || matchMedia("(prefers-reduced-motion: reduce)").matches;
 const ACC = "125, 211, 252";
-const MONO = "10px 'JetBrains Mono', monospace";
+const MONO = "10px 'Monixing Sans Tab', monospace";
 const YEARS = [5, 10, 20, 30];
 const CYCLE = 9000; // ms por prazo: cresce, mostra o resultado e passa ao próximo
 

@@ -1,3 +1,14 @@
+/* Monixing Sans: fonte própria do Monixing em todo o site.
+   "Monixing Sans Tab" é a mesma fonte com algarismos de largura fixa, para números e cotações. */
+@font-face { font-family: "Monixing Sans"; src: url("/fonts/MonixingSans-Regular.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "Monixing Sans"; src: url("/fonts/MonixingSans-Medium.woff2") format("woff2"); font-weight: 500; font-style: normal; font-display: swap; }
+@font-face { font-family: "Monixing Sans"; src: url("/fonts/MonixingSans-SemiBold.woff2") format("woff2"); font-weight: 600; font-style: normal; font-display: swap; }
+@font-face { font-family: "Monixing Sans"; src: url("/fonts/MonixingSans-Bold.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "Monixing Sans Tab"; src: url("/fonts/MonixingSansTab-Regular.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "Monixing Sans Tab"; src: url("/fonts/MonixingSansTab-Medium.woff2") format("woff2"); font-weight: 500; font-style: normal; font-display: swap; }
+@font-face { font-family: "Monixing Sans Tab"; src: url("/fonts/MonixingSansTab-SemiBold.woff2") format("woff2"); font-weight: 600; font-style: normal; font-display: swap; }
+@font-face { font-family: "Monixing Sans Tab"; src: url("/fonts/MonixingSansTab-Bold.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+
 :root {
   --bg: #050b16;
   --bg-2: #071122;
@@ -27,10 +38,10 @@
 
   --radius: 4px;
   --radius-sm: 3px;
-  --font-display: "Space Grotesk", "IBM Plex Sans", sans-serif;
-  --font-body: "IBM Plex Sans", system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", monospace;
-  --font-brand: "Space Grotesk", "IBM Plex Sans", sans-serif;
+  --font-display: "Monixing Sans", system-ui, sans-serif;
+  --font-body: "Monixing Sans", system-ui, sans-serif;
+  --font-mono: "Monixing Sans Tab", "Monixing Sans", ui-monospace, monospace;
+  --font-brand: "Monixing Sans", system-ui, sans-serif;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);      /* entradas e saídas */
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1); /* movimento na tela */
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);  /* painéis e gavetas */
@@ -1601,10 +1612,10 @@ html[data-motion="off"] .gx-sync.is-saving .gx-dot { animation: none; }
 .auth-btn.is-soon:hover { filter: none; }
 .auth-soon { margin-left: 6px; font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.06em; padding: 2px 6px; border: 1px solid currentColor; border-radius: 3px; opacity: 0.8; }
 
-/* Tipografia da marca (Inter, Space Grotesk, JetBrains Mono): títulos firmes e compactos, números tabulares em todo o site */
+/* Tipografia da marca (Monixing Sans): títulos firmes, números tabulares em todo o site */
 body { font-feature-settings: "tnum" 1; }
-h1, h2, h3, h4 { font-weight: 600; letter-spacing: -0.015em; }
-h1 { letter-spacing: -0.025em; }
+h1, h2, h3, h4 { font-weight: 600; letter-spacing: -0.005em; }
+h1 { letter-spacing: -0.01em; }
 .wordmark, .brand { font-family: var(--font-brand); }
 
 /* ---------- Medo e ganância ---------- */
