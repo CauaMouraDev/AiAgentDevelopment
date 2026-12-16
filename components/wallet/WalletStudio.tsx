@@ -499,6 +499,7 @@ export function WalletStudio({ cdi, ipca, cdiLive, tesouro, tesouroAsOf }: { cdi
                 <li>Rebalanceie só as classes marcadas como “fora da banda”: mexer em desvios pequenos gera custo e imposto sem ganho de risco.</li>
               </>}
               {report.overFgc > 0 && <li className="down"><b>FGC:</b> {report.fgc.filter((x) => x.over > 0).map((x) => `${x.issuer} (${brl(x.total)})`).join(", ")} passa{report.fgc.filter((x) => x.over > 0).length > 1 ? "m" : ""} do limite de R$ 250 mil por instituição. Divida entre emissores diferentes. Lembre também do teto global de R$ 1 milhão a cada 4 anos.</li>}
+              {report.noIssuer > 250_000 && <li><b>FGC:</b> {brl(report.noIssuer)} em CDB, LCI, LCA ou LC sem banco emissor informado. Informe o emissor em “Detalhes” para conferir o limite de R$ 250 mil por instituição.</li>}
               {report.maxPos > 15 && <li><b>Concentração:</b> uma única posição de risco passa de 15% do patrimônio. O risco de um evento específico daquela empresa ou fundo pesa demais.</li>}
             </ul>
             <details className="ws-method">

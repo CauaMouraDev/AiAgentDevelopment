@@ -246,7 +246,10 @@ export function portfolioStats(weights: Record<ClassKey, number>, cdi: number, i
 }
 
 /** Simulação de Monte Carlo (semente fixa): percentis 10, 50 e 90 do patrimônio ano a ano. */
-export function project(initial: number, monthly: number, years: number, retPct: number, volPct: number, goal: number, paths = 600) {
+/**
+ * `skip`: parte dos primeiros aportes que vai para a reserva de emergência (não entra na carteira).
+ */
+export function project(initial: number, monthly: number, years: number, retPct: number, volPct: number, goal: number, paths = 600, skip = 0) {
   const months = Math.max(1, Math.round(years * 12));
   const mu = Math.log(1 + retPct / 100) / 12, sig = volPct / 100 / Math.sqrt(12);
   let seed = 42;
@@ -255,17 +258,19 @@ export function project(initial: number, monthly: number, years: number, retPct:
   const yearly: number[][] = Array.from({ length: Math.ceil(months / 12) + 1 }, () => []);
   let hits = 0;
   for (let p = 0; p < paths; p++) {
-    let v = initial;
+    let v = initial, left = skip;
     yearly[0].push(v);
     for (let m = 1; m <= months; m++) {
-      v = v * Math.exp(mu - (sig * sig) / 2 + sig * gauss()) + monthly;
+      const toRes = Math.min(left, monthly);
+      left -= toRes;
+      v = v * Math.exp(mu - (sig * sig) / 2 + sig * gauss()) + monthly - toRes;
       if (m % 12 === 0 || m === months) yearly[Math.ceil(m / 12)].push(v);
     }
     if (goal > 0 && v >= goal) hits++;
   }
   const q = (arr: number[], t: number) => { const s = [...arr].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(t * s.length))]; };
   const rows = yearly.filter((r) => r.length).map((r, year) => ({ year, p10: q(r, 0.1), p50: q(r, 0.5), p90: q(r, 0.9) }));
-  const invested = initial + monthly * months;
+  const invested = initial + Math.max(0, monthly * months - skip);
   return { rows, invested, prob: goal > 0 ? hits / paths : null };
 }
 

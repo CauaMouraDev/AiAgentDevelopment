@@ -40,7 +40,7 @@ const STEPS: Array<{ title: string; intro: string; questions: Question[] }> = [
       { key: "prazo", q: "Em quantos anos você vai precisar da maior parte do dinheiro?", range: [1, 40] },
       { key: "inicial", q: "Quanto você vai investir agora (R$)?", money: true },
       { key: "aporte", q: "Quanto pretende aportar por mês (R$)?", money: true },
-      { key: "meta", q: "Tem um valor-meta ao fim do prazo? (R$, opcional)", help: "Deixe 0 se não tiver uma meta definida.", money: true },
+      { key: "meta", q: "Tem um valor-meta ao fim do prazo? (R$, opcional)", help: "Em reais de hoje: corrigimos pela inflação até o fim do prazo. Deixe 0 se não tiver uma meta definida.", money: true },
       { key: "resgates", q: "Vai precisar resgatar parte do dinheiro antes do prazo?", options: [["Não", 0], ["Talvez uma parte", 1], ["Sim, com frequência", 2]] },
     ],
   },
@@ -136,12 +136,15 @@ export function PortfolioBuilder({ cdi, ipca }: { cdi?: number | null; ipca?: nu
     const a = ans as Answers;
     const b = buildPortfolio(a);
     const stats = portfolioStats(b.weights, CDI, IPCA);
-    const proj = project(b.investable, a.aporte, a.prazo, stats.ret, stats.vol, a.meta);
-    const need = a.meta > 0 ? requiredMonthly(a.meta, b.investable, a.prazo, stats.ret) : null;
+    // Meta digitada em reais de hoje; a projeção é nominal, então a meta é corrigida pelo IPCA até o fim do prazo
+    const goal = a.meta * Math.pow(1 + IPCA / 100, a.prazo);
+    const skip = Math.max(0, b.reserve.gap - b.reserve.fromInitial);
+    const proj = project(b.investable, a.aporte, a.prazo, stats.ret, stats.vol, goal, 600, skip);
+    const need = a.meta > 0 ? requiredMonthly(goal, b.investable, a.prazo, stats.ret) : null;
     const income = b.subs.reduce((s, x) => s + (x.pct / 100) * x.income, 0);
     const exempt = b.subs.filter((x) => x.exempt).reduce((s, x) => s + x.pct, 0);
     const liquid = b.subs.filter((x) => /^D\+[0-2]/.test(x.liquidity)).reduce((s, x) => s + x.pct, 0);
-    return { a, b, stats, proj, need, income, exempt, liquid };
+    return { a, b, stats, proj, need, income, exempt, liquid, goal, skip };
   }, [ans, complete, CDI, IPCA]);
 
   const current = STEPS[step];
@@ -230,11 +233,12 @@ export function PortfolioBuilder({ cdi, ipca }: { cdi?: number | null; ipca?: nu
 
 type R = {
   a: Answers; b: Built; stats: ReturnType<typeof portfolioStats>; proj: ReturnType<typeof project>;
-  need: number | null; income: number; exempt: number; liquid: number;
+  need: number | null; income: number; exempt: number; liquid: number; goal: number; skip: number;
 };
 
 function Dashboard({ id, r, cdi, ipca }: { id: string; r: R; cdi: number; ipca: number }) {
-  const { a, b, stats, proj, need, income, exempt, liquid } = r;
+  const { a, b, stats, proj, need, income, exempt, liquid, goal, skip } = r;
+  const deflate = (v: number) => v / Math.pow(1 + ipca / 100, a.prazo);
   const prof = PROFILES.find((p) => p.id === b.profile)!;
   const profIdx = PROFILES.findIndex((p) => p.id === b.profile);
   const last = proj.rows[proj.rows.length - 1];
@@ -242,8 +246,10 @@ function Dashboard({ id, r, cdi, ipca }: { id: string; r: R; cdi: number; ipca: 
   const sobra = a.renda - a.gastos;
   const as = assumptions(cdi, ipca);
   const capital = b.investable;
-  const base = capital > 0 ? capital : proj.rows[1]?.p50 ?? 0;
-  const baseLbl = capital > 0 ? fmtBRL(capital) : `${fmtBRL(base)} (patrimônio previsto em 1 ano)`;
+  // Sem capital inicial: usa o primeiro ano em que a carteira já tem dinheiro (os aportes podem ir antes para a reserva)
+  const firstRow = proj.rows.find((x) => x.year > 0 && x.p50 > 0);
+  const base = capital > 0 ? capital : firstRow?.p50 ?? 0;
+  const baseLbl = capital > 0 ? fmtBRL(capital) : firstRow ? `${fmtBRL(base)} (patrimônio previsto em ${firstRow.year} ${firstRow.year === 1 ? "ano" : "anos"})` : "";
   const steps: string[] = [];
   if (a.dividas === 2) steps.push("Quite primeiro as dívidas caras (cartão, cheque especial, empréstimo pessoal): os juros delas superam qualquer investimento.");
   if (b.reserve.gap > 0) steps.push(`Complete a reserva de emergência: faltam ${fmtBRL(b.reserve.gap)} (meta de ${fmtBRL(b.reserve.target)}). ${fmtBRL(b.reserve.fromInitial)} do valor inicial vão para ela${b.reserve.monthsToFill ? ` e o restante sai dos aportes em cerca de ${b.reserve.monthsToFill} ${b.reserve.monthsToFill === 1 ? "mês" : "meses"}` : ""}.`);
@@ -270,9 +276,9 @@ function Dashboard({ id, r, cdi, ipca }: { id: string; r: R; cdi: number; ipca: 
       <div className="pb-kpis">
         <Kpi label="Retorno esperado" value={`${stats.ret.toFixed(1).replace(".", ",")}% a.a.`} foot={`≈ ${(((1 + stats.ret / 100) / (1 + ipca / 100) - 1) * 100).toFixed(1).replace(".", ",")}% acima da inflação (bruto)`} />
         <Kpi label="Volatilidade estimada" value={`${stats.vol.toFixed(1).replace(".", ",")}% a.a.`} foot="Oscilação típica em um ano" />
-        <Kpi label="Ano ruim (≈ 1 em 40)" value={`${worst >= 0 ? "+" : ""}${worst.toFixed(1).replace(".", ",")}%`} foot={`Em ${baseLbl}: ${fmtBRL((base * worst) / 100)}`} tone={worst < 0 ? "down" : "up"} />
-        <Kpi label={`Patrimônio em ${a.prazo} ${a.prazo === 1 ? "ano" : "anos"}`} value={fmtBRLCompact(last.p50)} foot={`Cenário mediano · investido ${fmtBRLCompact(proj.invested)}`} />
-        <Kpi label="Renda passiva estimada" value={`${fmtBRL((base * income) / 12)}/mês`} foot={`${(income * 100).toFixed(1).replace(".", ",")}% a.a. sobre ${baseLbl}`} />
+        <Kpi label="Ano ruim (≈ 1 em 40)" value={`${worst >= 0 ? "+" : ""}${worst.toFixed(1).replace(".", ",")}%`} foot={base > 0 ? `Em ${baseLbl}: ${fmtBRL((base * worst) / 100)}` : "A carteira começa depois de completar a reserva"} tone={worst < 0 ? "down" : "up"} />
+        <Kpi label={`Patrimônio em ${a.prazo} ${a.prazo === 1 ? "ano" : "anos"}`} value={fmtBRLCompact(last.p50)} foot={`Cenário mediano · ≈ ${fmtBRLCompact(deflate(last.p50))} em reais de hoje · investido ${fmtBRLCompact(proj.invested)}`} />
+        <Kpi label="Renda passiva estimada" value={`${fmtBRL((base * income) / 12)}/mês`} foot={base > 0 ? `${(income * 100).toFixed(1).replace(".", ",")}% a.a. sobre ${baseLbl}` : `${(income * 100).toFixed(1).replace(".", ",")}% a.a. sobre o valor da carteira`} />
         <Kpi label="Isento de IR" value={`${exempt.toFixed(0)}%`} foot={`Liquidez em até D+2: ${liquid.toFixed(0)}%`} />
       </div>
 
@@ -302,18 +308,18 @@ function Dashboard({ id, r, cdi, ipca }: { id: string; r: R; cdi: number; ipca: 
 
       <div className="card pb-proj">
         <h3>Projeção do patrimônio da carteira</h3>
-        <p className="dim">600 simulações com as premissas abaixo, sem descontar IR. A faixa vai do cenário pessimista (10% piores) ao otimista (10% melhores).</p>
+        <p className="dim">600 simulações com as premissas abaixo, em valores nominais e sem descontar IR. A faixa vai do cenário pessimista (10% piores) ao otimista (10% melhores).{skip > 0 ? ` Os primeiros ${fmtBRL(skip)} dos aportes completam a reserva e não entram na carteira.` : ""}</p>
         <ul className="pb-chart-key" aria-hidden>
           <li><i className="k-band" />Faixa 10%–90%</li><li><i className="k-med" />Mediano</li><li><i className="k-inv" />Total investido</li>
           {a.meta > 0 && <li><i className="k-goal" />Meta</li>}
         </ul>
-        <ProjectionChart rows={proj.rows} invested={(y) => capital + a.aporte * 12 * y} goal={a.meta} />
+        <ProjectionChart rows={proj.rows} invested={(y) => capital + Math.max(0, a.aporte * 12 * y - skip)} goal={goal} />
         <div className="pb-proj-foot">
           <span>Pessimista: <strong>{fmtBRL(last.p10)}</strong></span>
           <span>Mediano: <strong>{fmtBRL(last.p50)}</strong></span>
           <span>Otimista: <strong>{fmtBRL(last.p90)}</strong></span>
-          {proj.prob !== null && <span>Chance de atingir a meta de {fmtBRL(a.meta)}: <strong>{Math.round(proj.prob * 100)}%</strong></span>}
-          {need !== null && need > 0 && <span>Aporte para a meta no cenário mediano: <strong>{fmtBRL(need)}/mês</strong></span>}
+          {proj.prob !== null && <span>Chance de atingir a meta de {fmtBRL(a.meta)} em reais de hoje ({fmtBRL(goal)} corrigida pelo IPCA de {ipca.toFixed(2).replace(".", ",")}% a.a.): <strong>{Math.round(proj.prob * 100)}%</strong></span>}
+          {need !== null && need > 0 && <span>Aporte para a meta no cenário mediano: <strong>{fmtBRL(need)}/mês</strong>{skip > 0 ? " depois de completar a reserva" : ""}</span>}
         </div>
       </div>
 

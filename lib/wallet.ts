@@ -420,8 +420,11 @@ export function fitReport(items: Valued[], target: Record<ClassKey, number>, pro
 
   // 4. Crédito: FGC por emissor e crédito privado sem garantia
   const byIssuer = new Map<string, number>();
+  // Sem emissor informado não dá para saber se é a mesma instituição: fica de fora da conta do limite
+  let noIssuer = 0;
   for (const h of items) if (FGC_KINDS.includes(h.kind)) {
-    const k = (h.issuer || h.name || "Emissor não informado").trim();
+    const k = (h.issuer ?? "").trim();
+    if (!k) { noIssuer += h.v; continue; }
     byIssuer.set(k, (byIssuer.get(k) ?? 0) + h.v);
   }
   const fgc = [...byIssuer].map(([issuer, v]) => ({ issuer, total: v, over: Math.max(0, v - FGC_LIMIT) })).sort((a, b) => b.total - a.total);
@@ -438,13 +441,13 @@ export function fitReport(items: Valued[], target: Record<ClassKey, number>, pro
     { id: "alloc", label: "Alocação × perfil", score: sAlloc, weight: 35, detail: `Desvio total de ${td.toFixed(1).replace(".", ",")} p.p. da carteira-modelo; ${outN ? `${outN} classe${outN > 1 ? "s" : ""} fora da banda de rebalanceamento` : "todas as classes dentro da banda"}` },
     { id: "risk", label: "Risco estimado", score: sRisk, weight: 20, detail: `Volatilidade estimada de ${actualStats.vol.toFixed(1).replace(".", ",")}% a.a. contra ${targetStats.vol.toFixed(1).replace(".", ",")}% do perfil` },
     { id: "conc", label: "Concentração", score: sConc, weight: 15, detail: risky.length ? `Maior posição de risco: ${biggest?.name} com ${maxPos.toFixed(1).replace(".", ",")}% da carteira; equivale a ${nEff.toFixed(1).replace(".", ",")} ativos de mesmo peso` : "Sem ativos de risco" },
-    { id: "credit", label: "Risco de crédito", score: sCredit, weight: 10, detail: `${overFgc > 0 ? `${brl(overFgc)} acima da garantia do FGC` : "Tudo dentro da garantia do FGC"} · crédito privado sem FGC: ${credit.toFixed(1).replace(".", ",")}% (limite do perfil ${CREDIT_CAP[profile]}%)` },
+    { id: "credit", label: "Risco de crédito", score: sCredit, weight: 10, detail: `${overFgc > 0 ? `${brl(overFgc)} acima da garantia do FGC` : noIssuer > FGC_LIMIT ? "Emissor não informado em parte da renda fixa com FGC" : "Tudo dentro da garantia do FGC"} · crédito privado sem FGC: ${credit.toFixed(1).replace(".", ",")}% (limite do perfil ${CREDIT_CAP[profile]}%)` },
     ...(sQual !== null ? [{ id: "qual", label: "Qualidade das ações e FIIs", score: sQual, weight: 20, detail: `Média ponderada pelo valor: fundamentos fortes = 100, mistos = 60, fracos = 15 (${rated.length} ativo${rated.length > 1 ? "s" : ""} analisado${rated.length > 1 ? "s" : ""})` }] : []),
   ];
   const wsum = comps.reduce((s, c) => s + c.weight, 0);
   const score = comps.reduce((s, c) => s + c.score * c.weight, 0) / wsum;
   return {
-    total, weights: w, rows, comps, score, td, outN, fgc, overFgc, credit, maxPos, nEff,
+    total, weights: w, rows, comps, score, td, outN, fgc, overFgc, noIssuer, credit, maxPos, nEff,
     stats: { vol: actualStats.vol, ret: actualStats.ret, volT: targetStats.vol, retT: targetStats.ret },
     assumptions: assumptions(cdi, ipca),
   };
@@ -516,7 +519,7 @@ export function reinvestOptions(h: Holding, horizonDays: number, tesouro: Tesour
     opts.unshift({
       id: "same", title: `${kindLabel(h.kind)} com pelo menos ${String(+h.rate.toFixed(1)).replace(".", ",")}% do CDI`, where: "Seus bancos e corretoras", rateText: rateLabel(h),
       gross: cdiPctAnnual(cdi, h.rate / 100), net: cur,
-      note: free ? `Isento de IR. Um CDB precisaria pagar ${(h.rate / (1 - ir)).toFixed(1).replace(".", ",")}% do CDI para empatar.${plNote(cur)}` : `Uma LCI ou LCA empata pagando ${(h.rate * (1 - ir)).toFixed(1).replace(".", ",")}% do CDI`,
+      note: free ? `Isento de IR. Um CDB precisaria pagar ${(cdiPctFor(cdi, cur / (1 - ir)) * 100).toFixed(1).replace(".", ",")}% do CDI para empatar.${plNote(cur)}` : `Uma LCI ou LCA empata pagando ${(cdiPctFor(cdi, cur) * 100).toFixed(1).replace(".", ",")}% do CDI`,
       line: true,
     });
   }
@@ -614,7 +617,7 @@ export function rfEstimate(h: Holding, cdi: number, ipca: number, today = new Da
   let annual: number;
   if (h.kind === "poupanca") annual = cdi > 0.085 ? Math.pow(1.005, 12) - 1 : cdi * 0.7;
   else switch (h.indexer) {
-    case "cdi": annual = Math.pow(1 + (Math.pow(1 + cdi, 1 / 252) - 1) * r, 252) - 1; break;
+    case "cdi": annual = cdiPctAnnual(cdi, r); break;
     case "cdi+": annual = (1 + cdi) * (1 + r) - 1; break;
     case "ipca+": annual = (1 + ipca) * (1 + r) - 1; break;
     case "pre": annual = r; break;
