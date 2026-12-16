@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { PRODUTOS, TERM_BUCKETS, type Indexer, type ProductKind, type TermBucket } from "@/content/produtos";
 import type { FixedIncomeCatalog } from "@/lib/fixed-income-catalog";
 import { fmtBRL, fmtPct } from "@/lib/format";
+import { IR5_CURTO } from "@/lib/ir-isentos";
 
 const INDEXERS: Indexer[] = ["Selic", "CDI", "IPCA+", "Prefixado", "Poupança"];
 const KINDS: ProductKind[] = ["Tesouro Direto", "CDB", "LCI", "LCA", "LC", "Debênture", "Debênture incentivada", "CRI", "CRA", "Poupança"];
@@ -183,17 +184,20 @@ function OfferSimulator({ cdi, ipca }: { cdi: number | null; ipca: number | null
   const [indexer, setIndexer] = useState<"CDI" | "Prefixado" | "IPCA+">("CDI");
   const [rate, setRate] = useState(110);
   const [years, setYears] = useState(2);
-  const [exempt, setExempt] = useState(false);
+  const [taxMode, setTaxMode] = useState<"tributado" | "isento" | "isento2027">("tributado");
+  const exempt = taxMode !== "tributado";
 
   const base = indexer === "CDI" ? cdi : indexer === "IPCA+" ? ipca : 0;
   const gross =
     base === null ? null : indexer === "CDI" ? (base * rate) / 100 : indexer === "IPCA+" ? ((1 + rate / 100) * (1 + base / 100) - 1) * 100 : rate;
   const days = Math.round(years * 365);
-  const ir = exempt ? 0 : days <= 180 ? 22.5 : days <= 360 ? 20 : days <= 720 ? 17.5 : 15;
+  const regIr = days <= 180 ? 22.5 : days <= 360 ? 20 : days <= 720 ? 17.5 : 15;
+  const ir = taxMode === "isento" ? 0 : taxMode === "isento2027" ? 5 : regIr; // Lei 15.588/2026: 5% para LCI/LCA/CRI/CRA emitidas a partir de 2027
   const net = gross === null ? null : (Math.pow(1 + (Math.pow(1 + gross / 100, years) - 1) * (1 - ir / 100), 1 / years) - 1) * 100;
   const real = net === null || ipca === null ? null : ((1 + net / 100) / (1 + ipca / 100) - 1) * 100;
   // Taxa equivalente: quanto um título tributado precisa pagar para empatar com um isento (e vice-versa)
-  const equivalent = indexer === "CDI" ? (exempt ? rate / (1 - (days <= 180 ? 0.225 : days <= 360 ? 0.2 : days <= 720 ? 0.175 : 0.15)) : rate * (1 - ir / 100)) : null;
+  const equivalent = indexer === "CDI" ? (exempt ? (rate * (1 - ir / 100)) / (1 - regIr / 100) : rate * (1 - ir / 100)) : null;
+  const equivalent2027 = indexer === "CDI" && !exempt ? (rate * (1 - ir / 100)) / 0.95 : null;
 
   return (
     <div className="card" style={{ marginTop: 36 }} id="simulador-oferta">
@@ -218,9 +222,10 @@ function OfferSimulator({ cdi, ipca }: { cdi: number | null; ipca: number | null
         </div>
         <div className="field">
           <label htmlFor="os-ir">Imposto de renda</label>
-          <select id="os-ir" value={exempt ? "isento" : "tributado"} onChange={(e) => setExempt(e.target.value === "isento")}>
+          <select id="os-ir" value={taxMode} onChange={(e) => setTaxMode(e.target.value as typeof taxMode)}>
             <option value="tributado">Tributado (CDB, LC, debênture)</option>
-            <option value="isento">Isento (LCI, LCA, CRI, CRA, incentivada)</option>
+            <option value="isento">Isento (LCI, LCA, CRI, CRA emitidos até 2026; incentivada)</option>
+            <option value="isento2027">IR de 5% (LCI, LCA, CRI, CRA emitidos a partir de 2027)</option>
           </select>
         </div>
       </div>
@@ -232,12 +237,13 @@ function OfferSimulator({ cdi, ipca }: { cdi: number | null; ipca: number | null
           <div className="stat"><div className="stat-label">Líquido (IR {fmtPct(ir).replace(",00", "")})</div><div className="stat-value" style={{ fontSize: "1.4rem" }}>{fmtPct(net)} a.a.</div></div>
           <div className="stat"><div className="stat-label">Real (descontado IPCA)</div><div className="stat-value" style={{ fontSize: "1.4rem" }}>{real === null ? "—" : `${fmtPct(real)} a.a.`}</div></div>
           <div className="stat">
-            <div className="stat-label">{exempt ? "Equivale a um CDB de" : "Equivale a uma LCI/LCA de"}</div>
+            <div className="stat-label">{exempt ? "Equivale a um CDB de" : "Equivale a uma LCI/LCA isenta de"}</div>
             <div className="stat-value" style={{ fontSize: "1.4rem" }}>{equivalent === null ? "—" : `${fmtPct(equivalent).replace(",00", "")} do CDI`}</div>
+            {equivalent2027 !== null && <div className="stat-foot">ou {fmtPct(equivalent2027).replace(",00", "")} do CDI numa emitida a partir de 2027 (IR de 5%)</div>}
           </div>
         </div>
       )}
-      <p className="dim" style={{ marginTop: 10 }}>Supõe CDI e IPCA constantes até o vencimento. Não considera risco de crédito, liquidez nem IOF.</p>
+      <p className="dim" style={{ marginTop: 10 }}>Supõe CDI e IPCA constantes até o vencimento. Não considera risco de crédito, liquidez nem IOF. {IR5_CURTO}.</p>
     </div>
   );
 }

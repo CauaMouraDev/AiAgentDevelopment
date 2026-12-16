@@ -175,7 +175,7 @@ export function CashVsInstallmentsTool({ cdi, cdiLive, cdiDate, id = "avista-par
             {tie ? "Dá praticamente no mesmo: escolha pelo que for mais confortável para o seu caixa."
               : parcWins ? <>Reservando {R$(r.cash)} hoje e pagando as parcelas com esse dinheiro aplicado, ainda sobram <strong>{R$(Math.max(0, r.futureSaving))}</strong> no fim. Só vale se o dinheiro ficar guardado até a última parcela.</>
                 : <>O desconto {kind === "com" ? "e os juros da loja pesam" : "pesa"} mais que o rendimento: parcelar equivale a pagar <strong>{pct(r.implied)} ao mês</strong>, e a aplicação rende {pct(r.netMonthly)} ao mês líquido.</>}
-            {where === "lci" && " LCI e LCA novas têm prazo mínimo de 6 meses (CMN, desde ago/2025): só funcionam se o dinheiro puder ficar parado nesse prazo."}
+            {where === "lci" && " LCI e LCA novas têm prazo mínimo de 6 meses (CMN, desde ago/2025): só funcionam se o dinheiro puder ficar parado nesse prazo. As emitidas a partir de 1º/01/2027 pagam 5% de IR (Lei 15.588/2026), e a conta já considera isso pela data de hoje."}
           </p>
 
           {pro && (

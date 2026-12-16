@@ -106,7 +106,7 @@ export default async function OportunidadesPage() {
   ];
   const fixed = cdi === null ? null : horizons.map((h) => ({
     ...h,
-    cmp: compareFixedIncome(AMOUNT, h.days, RADAR.rendaFixa.map((r) => ({ name: r.nome, kind: r.tipo, rate: r.taxa, taxExempt: r.isento, spread: r.nome === "Tesouro Selic" && tdSelic ? tdSelic.buyRate / 100 : 0 })), { cdi, ipca }),
+    cmp: compareFixedIncome(AMOUNT, h.days, RADAR.rendaFixa.map((r) => ({ name: r.nome, kind: r.tipo, rate: r.taxa, taxExempt: r.isento, taxRate: "ir" in r ? r.ir : undefined, spread: r.nome === "Tesouro Selic" && tdSelic ? tdSelic.buyRate / 100 : 0 })), { cdi, ipca }),
   }));
   const notes = Object.fromEntries(RADAR.rendaFixa.map((r) => [r.nome, r.nota]));
 

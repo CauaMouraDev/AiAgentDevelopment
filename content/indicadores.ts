@@ -219,7 +219,7 @@ export const INDICATOR_GROUPS: IndicatorGroup[] = [
         what: "Bruto é antes de impostos e taxas; líquido é o que efetivamente fica com você.",
         formula: "IR renda fixa: 22,5% (até 180 dias), 20% (181 a 360), 17,5% (361 a 720), 15% (acima de 720)",
         example: "Exemplo hipotético: lucro de R$ 1.000 em 1 ano (17,5%) → R$ 825 líquido.",
-        read: "LCI, LCA, CRI, CRA, poupança e debêntures incentivadas são isentas para pessoa física: compare pelo líquido.",
+        read: "Poupança e debêntures incentivadas são isentas para pessoa física. LCI, LCA, CRI e CRA também, se emitidas até 31/12/2026; as emitidas a partir de 1º/01/2027 pagam 5% (Lei 15.588/2026). Compare pelo líquido.",
         quiz: {
           q: "Qual alíquota de IR vale para um CDB resgatado após 400 dias?",
           options: ["22,5%", "20%", "17,5%"],
@@ -345,7 +345,7 @@ export const INDICATOR_GROUPS: IndicatorGroup[] = [
         name: "Debêntures, CRI e CRA",
         what: "Títulos de dívida de empresas (debêntures) ou ligados aos setores imobiliário (CRI) e do agronegócio (CRA). Pagam mais que títulos públicos em troca de risco de crédito.",
         read: "Debêntures incentivadas (infraestrutura), CRI e CRA são isentos de IR para pessoa física. Leia o emissor, as garantias e o rating.",
-        caveat: "Não têm FGC e podem ter pouca liquidez antes do vencimento. O PL 6.155/2026, enviado à sanção em 11/12/2026, prevê IR de 5% na fonte para LCI, LCA, CRI e CRA emitidas a partir de 2027; os títulos emitidos até 31/12/2026 continuam isentos.",
+        caveat: "Não têm FGC e podem ter pouca liquidez antes do vencimento. Pela Lei 15.588/2026, sancionada em 16/12/2026, LCI, LCA, CRI e CRA emitidas a partir de 1º/01/2027 pagam IR de 5% na fonte; os títulos emitidos até 31/12/2026 continuam isentos até o vencimento.",
       },
       {
         id: "rating",

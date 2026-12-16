@@ -2399,3 +2399,6 @@ html[data-motion="off"] .ws *, html[data-motion="off"] .ws *::before { animation
 @media (prefers-reduced-motion: reduce) { .nl-seal { animation: none; } }
 .cta .lead { margin-left: auto; margin-right: auto; }
 .gx-simonly { font-size: 0.78rem; }
+.ir5-sec { padding-top: 8px; padding-bottom: 8px; }
+.ir5-notice { line-height: 1.55; }
+.ir5-notice a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }

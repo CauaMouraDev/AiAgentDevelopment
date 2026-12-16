@@ -3,17 +3,18 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { cdiPctAnnual, irRate } from "@/lib/finance";
 import { motionOff, useInView } from "./useInView";
+import { IR5 } from "@/lib/ir-isentos";
 
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const p2 = (v: number) => v.toFixed(2).replace(".", ",");
 const TERMS = [6, 12, 24, 36, 60];
 
-type Lane = { id: string; name: string; note: string; annual: number; taxed: boolean; color: string };
+type Lane = { id: string; name: string; note: string; annual: number; taxed: boolean; fixed?: number; color: string };
 
 /**
  * Corrida dos investimentos: R$ X aplicados ao mesmo tempo em CDB, LCI, poupança e Tesouro IPCA+.
  * As barras correm mês a mês até o prazo e chegam no valor LÍQUIDO (com IR quando há),
- * mostrando na prática quando a isenção da LCI compensa a taxa menor.
+ * mostrando na prática quando a isenção da LCI compensa a taxa menor, e o efeito do IR de 5% nas emitidas a partir de 2027.
  */
 export function InvestRace({ cdi, ipca, poup, ipcaPlus }: { cdi: number; ipca: number; poup: number | null; ipcaPlus: { name: string; rate: number } | null }) {
   const [amount, setAmount] = useState(10000);
@@ -26,7 +27,8 @@ export function InvestRace({ cdi, ipca, poup, ipcaPlus }: { cdi: number; ipca: n
 
   const lanes: Lane[] = useMemo(() => [
     { id: "cdb", name: `CDB ${cdbPct}% do CDI`, note: "IR regressivo", annual: cdiPctAnnual(cdi, cdbPct / 100), taxed: true, color: "var(--accent)" },
-    { id: "lci", name: `LCI/LCA ${lciPct}% do CDI`, note: "isenta de IR", annual: cdiPctAnnual(cdi, lciPct / 100), taxed: false, color: "var(--good)" },
+    { id: "lci", name: `LCI/LCA ${lciPct}% do CDI`, note: "emitida até 31/12/2026 · isenta de IR", annual: cdiPctAnnual(cdi, lciPct / 100), taxed: false, color: "var(--good)" },
+    { id: "lci27", name: `LCI/LCA ${lciPct}% do CDI · emitida em 2027`, note: "IR de 5% (Lei 15.588/2026)", annual: cdiPctAnnual(cdi, lciPct / 100), taxed: false, fixed: IR5, color: "#5eead4" },
     ...(ipcaPlus ? [{ id: "ipca", name: `${ipcaPlus.name} · IPCA + ${p2(ipcaPlus.rate)}%`, note: `IPCA de ${p2(ipca)}% constante · IR`, annual: ((1 + ipcaPlus.rate / 100) * (1 + ipca / 100) - 1) * 100, taxed: true, color: "#a78bfa" }] : []),
     ...(poup != null ? [{ id: "poup", name: "Poupança", note: "isenta de IR", annual: poup, taxed: false, color: "#f2b84b" }] : []),
   ], [cdi, ipca, poup, ipcaPlus, cdbPct, lciPct]);
@@ -35,8 +37,9 @@ export function InvestRace({ cdi, ipca, poup, ipcaPlus }: { cdi: number; ipca: n
     const ir = irRate(Math.round((months * 365) / 12));
     return lanes.map((l) => {
       const gross = amount * Math.pow(1 + l.annual / 100, months / 12);
-      const tax = l.taxed ? (gross - amount) * ir : 0;
-      return { ...l, gross, tax, net: gross - tax, ir: l.taxed ? ir : 0 };
+      const rate = l.taxed ? ir : l.fixed ?? 0;
+      const tax = (gross - amount) * rate;
+      return { ...l, gross, tax, net: gross - tax, ir: rate };
     });
   }, [lanes, amount, months]);
 
@@ -67,6 +70,7 @@ export function InvestRace({ cdi, ipca, poup, ipcaPlus }: { cdi: number; ipca: n
   const cdb = res.find((r) => r.id === "cdb");
   const lci = res.find((r) => r.id === "lci");
   const equiv = lci && cdb ? lciPct / (1 - cdb.ir) : null;
+  const equiv27 = lci && cdb ? (lciPct * (1 - IR5)) / (1 - cdb.ir) : null;
 
   return (
     <div className="race" ref={ref}>
@@ -106,6 +110,7 @@ export function InvestRace({ cdi, ipca, poup, ipcaPlus }: { cdi: number; ipca: n
         <p className="race-why">
           <strong>Por quê?</strong> Em {months} meses o IR do CDB é {(Math.round(cdb!.ir * 1000) / 10).toLocaleString("pt-BR")}%. Então uma LCI de {lciPct}% do CDI equivale a um CDB de
           <b> {(Math.round(equiv * 10) / 10).toLocaleString("pt-BR")}% do CDI</b>. {cdbPct > equiv ? "O CDB paga mais que isso e vence." : cdbPct < equiv ? "O CDB paga menos que isso e a LCI vence." : "Empate técnico."}
+          {equiv27 != null && <> Emitida a partir de 2027, a mesma LCI paga 5% de IR e passa a equivaler a um CDB de <b>{(Math.round(equiv27 * 10) / 10).toLocaleString("pt-BR")}% do CDI</b>.</>}
         </p>
       )}
       <div className="race-foot-row">
