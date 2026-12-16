@@ -375,7 +375,7 @@ export const COURSES: Course[] = [
         minutes: 7,
         ref: "Banco Central do Brasil (Copom e Relatório de Política Monetária)",
         body: [
-          "Desde 1999, o Brasil adota o regime de metas para a inflação: o Conselho Monetário Nacional fixa a meta (medida pelo IPCA) e o Banco Central usa a Selic para cumpri-la.",
+          "Desde 1999, o Brasil adota o regime de metas para a inflação: o Conselho Monetário Nacional fixa a meta (medida pelo IPCA) e o Banco Central usa a Selic para cumpri-la. Desde 2025 a meta é contínua: 3% ao ano, com tolerância de 1,5 ponto para cima ou para baixo, conferida todo mês pelo IPCA acumulado em 12 meses. Se a inflação ficar fora do intervalo por seis meses seguidos, o Banco Central publica uma nota explicando as causas e o que fará (Decreto 12.079/2024).",
           "Quando a inflação ameaça ficar acima da meta, o Copom sobe a Selic: o crédito fica mais caro, o consumo desacelera e os preços sobem menos. Quando a inflação está controlada, há espaço para cortes.",
           "Acompanhe o comunicado e a ata do Copom e o Boletim Focus, que reúne semanalmente as projeções de economistas para inflação, Selic, câmbio e PIB.",
         ],
@@ -736,7 +736,7 @@ export const COURSES: Course[] = [
         body: [
           "O Pix, lançado pelo Banco Central em novembro de 2020, liquida pagamentos em segundos, 24 horas por dia, diretamente nas contas de reservas das instituições no Banco Central. Reduziu custos e ampliou a concorrência nos pagamentos.",
           "O Open Finance permite que o cliente autorize o compartilhamento dos seus dados financeiros entre instituições por APIs padronizadas, com consentimento com prazo e finalidade definidos. Isso viabiliza comparação de ofertas, crédito com base no histórico real e agregadores de investimentos.",
-          "O Drex é a plataforma do Banco Central para ativos financeiros tokenizados e liquidação programável, testada em fases de piloto com instituições do mercado. Acompanhe o cronograma oficial no site do Banco Central, porque o desenho ainda está em evolução.",
+          "O Drex nasceu como a plataforma do Banco Central para ativos tokenizados e liquidação programável, testada em duas fases de piloto com instituições do mercado. Em 2025 o Banco Central revisou o projeto: a primeira entrega passou a focar soluções para registro de garantias de crédito, sem usar blockchain nesse começo. Acompanhe o cronograma oficial no site do Banco Central, porque o desenho ainda está em evolução.",
         ],
         points: ["Pix liquida em tempo real no Banco Central.", "Open Finance funciona por consentimento e APIs padronizadas.", "Tokenização e Drex ainda estão em desenvolvimento."],
         quiz: {

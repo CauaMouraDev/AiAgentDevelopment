@@ -21,6 +21,18 @@ export function CourseLibrary({ courses }: { courses: Course[] }) {
   const [open, setOpen] = useState<string | null>(null);
   const [lesson, setLesson] = useState(0);
   const panel = useRef<HTMLDivElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+
+  /** Troca de aula levando o leitor ao início dela (no celular o botão fica no fim do texto). */
+  const goTo = (i: number) => {
+    setLesson(i);
+    requestAnimationFrame(() => {
+      const h = title.current;
+      if (!h) return;
+      if (h.getBoundingClientRect().top < 0) h.scrollIntoView({ block: "start" });
+      h.focus({ preventScroll: true });
+    });
+  };
 
   const key = (c: Course, li: number) => `aula:${c.id}:${c.lessons[li].id}`;
 
@@ -93,7 +105,7 @@ export function CourseLibrary({ courses }: { courses: Course[] }) {
                       const d = done.has(key(course, i));
                       return (
                         <li key={l.id}>
-                          <button type="button" aria-current={i === lesson ? "step" : undefined} className={`${i === lesson ? "is-on" : ""}${d ? " is-done" : ""}`} onClick={() => setLesson(i)}>
+                          <button type="button" aria-current={i === lesson ? "step" : undefined} className={`${i === lesson ? "is-on" : ""}${d ? " is-done" : ""}`} onClick={() => goTo(i)}>
                             <span className="cn-n" aria-hidden>{d ? <IconOk className="ok-ico" /> : i + 1}</span>
                             <span>{l.title}<small>{l.minutes} min{d ? " · concluída" : ""}</small></span>
                           </button>
@@ -104,9 +116,9 @@ export function CourseLibrary({ courses }: { courses: Course[] }) {
                   <button type="button" className="link-btn" onClick={() => reset(course.lessons.map((_, i) => key(course, i)))}>Reiniciar progresso</button>
                 </nav>
 
-                <article className="lesson" aria-live="polite">
+                <article className="lesson">
                   <p className="lesson-meta">Aula {lesson + 1} de {course.lessons.length} · {L.minutes} min de leitura</p>
-                  <h4>{L.title}</h4>
+                  <h4 ref={title} tabIndex={-1}>{L.title}</h4>
                   {L.body.map((p, i) => <p key={i}>{p}</p>)}
                   <div className="lesson-points">
                     <strong>Pontos-chave</strong>
@@ -115,8 +127,8 @@ export function CourseLibrary({ courses }: { courses: Course[] }) {
                   {L.quiz && <QuizCard key={L.id} quiz={L.quiz} />}
                   {L.ref && <p className="lesson-ref"><span>Base:</span> {L.ref}</p>}
                   <div className="lesson-actions">
-                    <button type="button" className="btn btn-ghost" disabled={lesson === 0} onClick={() => setLesson(lesson - 1)}>Aula anterior</button>
-                    <button type="button" className="btn btn-primary" onClick={() => { set(key(course, lesson), true); if (!last) setLesson(lesson + 1); }}>
+                    <button type="button" className="btn btn-ghost" disabled={lesson === 0} onClick={() => goTo(lesson - 1)}>Aula anterior</button>
+                    <button type="button" className="btn btn-primary" onClick={() => { set(key(course, lesson), true); if (!last) goTo(lesson + 1); }}>
                       {last ? (isDone ? "Curso concluído" : "Concluir curso") : isDone ? "Próxima aula" : "Concluir aula e avançar"}
                     </button>
                   </div>

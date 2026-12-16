@@ -2122,6 +2122,9 @@ html[data-motion="off"] .ws *, html[data-motion="off"] .ws *::before { animation
 .lesson, .course-nav { min-width: 0; }
 .lesson-meta { margin: 0 0 4px; font-family: var(--font-mono); font-size: 0.76rem; color: var(--fc); }
 .lesson h4 { margin: 0 0 12px; font-size: 1.2rem; color: var(--silver); }
+.lesson h4:focus { outline: none; }
+.lesson h4:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.lesson h4 { scroll-margin-top: 90px; }
 .lesson p { line-height: 1.7; }
 .lesson-points { margin: 16px 0; padding: 12px 14px; border-left: 3px solid var(--fc); background: color-mix(in srgb, var(--fc) 7%, transparent); border-radius: 0 var(--radius) var(--radius) 0; }
 .lesson-points ul { margin: 6px 0 0; padding-left: 18px; }
