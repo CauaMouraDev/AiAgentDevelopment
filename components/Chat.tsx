@@ -83,7 +83,16 @@ export function Chat({ compact = false }: { compact?: boolean }) {
     setPast(list);
   }, [messages, convId, loaded, busy]);
 
-  function stop() { abortRef.current?.abort(); abortRef.current = null; setBusy(false); }
+  function stop() {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setBusy(false);
+    // Resposta interrompida antes do primeiro texto não deixa os "pontinhos" na tela
+    setMessages((prev) => {
+      const last = prev.at(-1);
+      return last?.role === "assistant" && !last.content && !last.error ? prev.slice(0, -1) : prev;
+    });
+  }
 
   function newChat() {
     stop();
@@ -128,13 +137,13 @@ export function Chat({ compact = false }: { compact?: boolean }) {
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
-  async function send(text: string) {
+  async function send(text: string, base: ChatMessage[] = messages) {
     const question = text.trim();
     if (!question || busy) return;
     setInput("");
     setBusy(true);
 
-    const history = [...messages.filter((m) => !m.error && m.content), { role: "user" as const, content: question }];
+    const history = [...base.filter((m) => !m.error && m.content), { role: "user" as const, content: question }];
     setMessages([...history, { role: "assistant", content: "", tools: [] }]);
 
     const update = (fn: (m: ChatMessage) => ChatMessage) =>
@@ -181,6 +190,13 @@ export function Chat({ compact = false }: { compact?: boolean }) {
     }
   }
 
+  /** Reenvia a última pergunta depois de um erro (tira a pergunta e o erro da tela antes). */
+  function retry() {
+    const lastUser = messages.map((m) => m.role).lastIndexOf("user");
+    if (lastUser < 0) return;
+    send(messages[lastUser].content, messages.slice(0, lastUser));
+  }
+
   return (
     <div className="chat">
       <div className="chat-bar">
@@ -206,7 +222,7 @@ export function Chat({ compact = false }: { compact?: boolean }) {
           <button type="button" className="chat-bar-btn chat-bar-clear" onClick={() => setConfirmClear(true)}>Limpar conversa</button>
         ))}
       </div>
-      <div className="chat-messages" ref={listRef} aria-live="polite">
+      <div className="chat-messages" ref={listRef} aria-live="polite" aria-busy={busy}>
         {messages.length === 0 && (
           <div className="msg msg-assistant">
             <div className="prose">
@@ -232,7 +248,14 @@ export function Chat({ compact = false }: { compact?: boolean }) {
                   </div>
                 )}
                 {m.content ? (
-                  m.error ? m.content : <Markdown>{m.content}</Markdown>
+                  m.error ? (
+                    <>
+                      {m.content}
+                      {i === messages.length - 1 && !busy && (
+                        <button type="button" className="chat-bar-btn chat-retry" onClick={retry}>Tentar de novo</button>
+                      )}
+                    </>
+                  ) : <Markdown>{m.content}</Markdown>
                 ) : (
                   <span className="typing" aria-label="FinAgent está pensando"><span /><span /><span /></span>
                 )}
@@ -261,7 +284,11 @@ export function Chat({ compact = false }: { compact?: boolean }) {
           maxLength={4000}
           rows={1}
         />
-        <button className="btn btn-primary" disabled={busy || !input.trim()} type="submit">Enviar</button>
+        {busy ? (
+          <button className="btn" type="button" onClick={stop}>Parar</button>
+        ) : (
+          <button className="btn btn-primary" disabled={!input.trim()} type="submit">Enviar</button>
+        )}
       </form>
       <div className="chat-disclaimer">Respostas geradas por IA, educacionais, sem recomendação de investimento. Não envie CPF, senhas ou dados bancários. <a href="/privacidade">Privacidade</a></div>
     </div>

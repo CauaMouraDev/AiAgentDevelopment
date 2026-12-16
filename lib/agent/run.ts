@@ -1,7 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { SITE_CONTEXT, SYSTEM_PROMPT } from "./system-prompt";
+import { SITE_CONTEXT, SITE_CONTEXT_COMPACT, SYSTEM_PROMPT } from "./system-prompt";
 import { CLIENT_TOOLS, TOOL_LABELS, isToolName, runTool } from "./tools";
-import { groqStream, hasGroq, type GroqMessage, type GroqTool } from "./groq";
+import { GroqError, groqStream, hasGroq, type GroqMessage, type GroqTool } from "./groq";
 
 export const MODEL = "claude-opus-5-5";
 const MAX_ITERATIONS = 8;
@@ -118,10 +118,16 @@ export async function runAgent(
   emit({ type: "done" });
 }
 
+/** Para o Groq vai só a primeira frase de cada descrição (economia de tokens). */
 const GROQ_TOOLS: GroqTool[] = CLIENT_TOOLS.map((t) => ({
   type: "function",
-  function: { name: t.name, description: t.description ?? "", parameters: t.input_schema },
+  function: { name: t.name, description: (t.description ?? "").split(/(?<=\.)\s/)[0], parameters: t.input_schema },
 }));
+
+/** Corta resultados longos de ferramenta sem quebrar a leitura (avisa o corte). */
+function clip(text: string) {
+  return text.length <= GROQ_RESULT_CHARS ? text : `${text.slice(0, GROQ_RESULT_CHARS)}… [resultado cortado]`;
+}
 
 const GROQ_NOTE =
   "Neste ambiente a ferramenta web_search não está disponível: para fatos recentes use ultimas_noticias e, " +
@@ -130,7 +136,35 @@ const GROQ_NOTE =
   "nunca calcule de cabeça, mesmo que peçam resposta curta. Copie os números e a alíquota exatamente como a ferramenta devolveu. " +
   "Não mostre ao usuário os nomes internos das ferramentas (ex.: calcular_juros_compostos); descreva o que faz em linguagem simples. " +
   "Escreva contas em texto simples (ex.: 5.000 × 1,1256² = R$ 6.334,65), nunca em LaTeX nem entre \\[ \\]. " +
-  "IR regressivo por dias corridos: até 180 = 22,5%; 181 a 360 = 20%; 361 a 720 = 17,5%; acima de 720 = 15% (1 ano = 365 dias = 17,5%).";
+  "1 ano = 365 dias = 17,5% de IR.";
+
+/** Limites para caber na cota de tokens por minuto do Groq. */
+const GROQ_HISTORY_MSGS = 10;
+const GROQ_HISTORY_CHARS = 9000;
+const GROQ_RESULT_CHARS = 5000;
+const GROQ_MAX_WAIT_S = 25;
+
+const sleep = (ms: number, signal?: AbortSignal) =>
+  new Promise<void>((resolve, reject) => {
+    const id = setTimeout(resolve, ms);
+    signal?.addEventListener("abort", () => (clearTimeout(id), reject(new Error("aborted"))), { once: true });
+  });
+
+/** Últimas mensagens da conversa, dentro do limite de caracteres (a mais recente sempre entra). */
+function recentHistory(history: Anthropic.Beta.BetaMessageParam[]): GroqMessage[] {
+  const out: GroqMessage[] = [];
+  let chars = 0;
+  for (const m of history.slice(-GROQ_HISTORY_MSGS).reverse()) {
+    let text = typeof m.content === "string" ? m.content : "";
+    if (out.length && chars + text.length > GROQ_HISTORY_CHARS) break;
+    if (!out.length && text.length > GROQ_HISTORY_CHARS) text = text.slice(0, GROQ_HISTORY_CHARS);
+    chars += text.length;
+    out.unshift(m.role === "user" ? { role: "user", content: text } : { role: "assistant", content: text });
+  }
+  // A conversa enviada ao modelo precisa começar com o usuário.
+  while (out.length && out[0].role !== "user") out.shift();
+  return out;
+}
 
 /** Perguntas com números ou sobre mercado exigem ao menos uma ferramenta antes da resposta. */
 const NEEDS_TOOL =
@@ -143,30 +177,38 @@ async function runAgentGroq(
   signal?: AbortSignal,
 ) {
   const messages: GroqMessage[] = [
-    { role: "system", content: `${SYSTEM_PROMPT}\n\n${SITE_CONTEXT}\n\nData de hoje: ${todayBR()}.\n\n${GROQ_NOTE}` },
-    ...history.map(
-      (m): GroqMessage =>
-        m.role === "user"
-          ? { role: "user", content: typeof m.content === "string" ? m.content : "" }
-          : { role: "assistant", content: typeof m.content === "string" ? m.content : "" },
-    ),
+    { role: "system", content: `${SYSTEM_PROMPT}\n\n${SITE_CONTEXT_COMPACT}\n\nData de hoje: ${todayBR()}.\n\n${GROQ_NOTE}` },
+    ...recentHistory(history),
   ];
+  let waits = 0;
 
   const lastUser = history.at(-1);
   const forceTool = typeof lastUser?.content === "string" && NEEDS_TOOL.test(lastUser.content);
 
   for (let iteration = 0; iteration < MAX_ITERATIONS; iteration++) {
-    const out = await groqStream(
-      {
-        messages,
-        tools: GROQ_TOOLS,
-        tool_choice: iteration === 0 && forceTool ? "required" : "auto",
-        max_tokens: 8000,
-        temperature: 0.2,
-      },
-      (delta) => emit({ type: "text", text: delta }),
-      signal,
-    );
+    let out: Awaited<ReturnType<typeof groqStream>>;
+    try {
+      out = await groqStream(
+        {
+          messages,
+          tools: GROQ_TOOLS,
+          tool_choice: iteration === 0 && forceTool ? "required" : "auto",
+          max_tokens: 4000,
+          temperature: 0.2,
+        },
+        (delta) => emit({ type: "text", text: delta }),
+        signal,
+      );
+    } catch (err) {
+      // Cota por minuto esgotada: espera o tempo indicado pelo Groq e tenta de novo (até 3 vezes).
+      const wait = err instanceof GroqError ? err.retryAfter : null;
+      if (wait === null || wait > GROQ_MAX_WAIT_S || waits >= 3 || signal?.aborted) throw err;
+      waits++;
+      emit({ type: "tool", name: "fila", label: `Muita procura agora, aguardando ${Math.ceil(wait)} s para continuar` });
+      await sleep((wait + 0.5) * 1000, signal);
+      iteration--;
+      continue;
+    }
 
     if (out.toolCalls.length === 0) {
       if (out.finishReason === "length") emit({ type: "text", text: "\n\n_(Resposta cortada pelo limite de tamanho.)_" });
@@ -190,7 +232,11 @@ async function runAgentGroq(
       }),
     );
     out.toolCalls.forEach((t, i) =>
-      messages.push({ role: "tool", tool_call_id: t.id, content: (results[i].isError ? "ERRO: " : "") + results[i].content }),
+      messages.push({
+        role: "tool",
+        tool_call_id: t.id,
+        content: (results[i].isError ? "ERRO: " : "") + clip(results[i].content),
+      }),
     );
 
     if (iteration === MAX_ITERATIONS - 1) {

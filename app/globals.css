@@ -173,6 +173,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .chat-bar-btn { display: inline-flex; align-items: center; gap: 6px; background: transparent; border: 1px solid var(--border-strong); color: var(--text); font: 500 0.78rem var(--font-body); padding: 5px 10px; cursor: pointer; min-height: 30px; }
 .chat-bar-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
 .chat-bar-btn:disabled { opacity: 0.45; cursor: default; }
+.chat-retry { margin-left: 10px; vertical-align: middle; }
 .chat-bar-btn.is-danger { border-color: var(--bad); color: var(--bad); }
 .chat-bar-select { width: auto; flex: 1 1 140px; min-width: 0; max-width: 260px; padding: 5px 8px; font-size: 0.78rem; min-height: 30px; }
 .chat-bar-clear { margin-left: auto; }

@@ -16,9 +16,18 @@ const PREFERRED = [
 ];
 
 export class GroqError extends Error {
+  /** Segundos sugeridos pelo Groq até liberar a cota (só em 429). */
+  retryAfter: number | null;
   constructor(public status: number, message: string) {
     super(message);
+    this.retryAfter = status === 429 ? parseWait(message) : null;
   }
+}
+
+/** Lê "try again in 5.9s" ou "in 1m2.5s" da mensagem de limite do Groq. */
+function parseWait(msg: string): number | null {
+  const m = /try again in (?:(\d+)m)?([\d.]+)s/i.exec(msg);
+  return m ? Number(m[1] ?? 0) * 60 + Number(m[2]) : null;
 }
 
 export function hasGroq() {
@@ -69,6 +78,7 @@ export async function groqModels(): Promise<string[]> {
 async function post(body: Record<string, unknown>, signal?: AbortSignal) {
   const models = await groqModels();
   let last: GroqError | null = null;
+  let wait: number | null = null;
   for (const model of models) {
     const res = await fetch(`${BASE}/chat/completions`, {
       method: "POST",
@@ -82,11 +92,13 @@ async function post(body: Record<string, unknown>, signal?: AbortSignal) {
       await fail(res);
     } catch (err) {
       last = err as GroqError;
+      if (last.retryAfter !== null) wait = Math.min(wait ?? Infinity, last.retryAfter);
       const retryable = last.status === 429 || last.status === 413 || last.status === 404 || last.status >= 500 ||
         (last.status === 400 && /decommission|not found|does not exist|not support/i.test(last.message));
       if (!retryable) throw last;
     }
   }
+  if (last && wait !== null) last.retryAfter = wait; // menor espera entre os modelos tentados
   throw last ?? new GroqError(503, "Groq indisponível.");
 }
 
