@@ -10,6 +10,8 @@ const pct = (v: number) => `${v.toFixed(2).replace(".", ",")}%`;
 const calm = () => document.documentElement.dataset.motion === "off" || matchMedia("(prefers-reduced-motion: reduce)").matches;
 const ACC = "125, 211, 252";
 const MONO = "10px 'JetBrains Mono', monospace";
+const YEARS = [5, 10, 20, 30];
+const CYCLE = 9000; // ms por prazo: cresce, mostra o resultado e passa ao próximo
 
 /**
  * Superfície 3D dos juros compostos: tempo × taxa × patrimônio. As linhas sobre a superfície usam as taxas
@@ -18,11 +20,14 @@ const MONO = "10px 'JetBrains Mono', monospace";
 export function RateSurface({ lines, asOf }: { lines: SurfaceLine[]; asOf: string }) {
   const [principal, setPrincipal] = useState(10000);
   const [years, setYears] = useState(20);
+  /** Troca o prazo sozinha a cada ciclo (5 → 10 → 20 → 30 anos); para quando a pessoa escolhe um prazo. */
+  const auto = useRef(true);
   const cv = useRef<HTMLCanvasElement>(null);
   const view = useRef({ a: -0.62, b: 0.5, t: 0, dirty: true });
   const params = useRef({ principal, years });
   params.current = { principal, years };
-  useEffect(() => { view.current.dirty = true; }, [principal, years]);
+  useEffect(() => { view.current.dirty = true; }, [principal]);
+  useEffect(() => { view.current.t = 0; view.current.dirty = true; }, [years]); // novo prazo: as linhas crescem de novo
 
   useEffect(() => {
     const c = cv.current, ctx = c?.getContext("2d");
@@ -58,7 +63,7 @@ export function RateSurface({ lines, asOf }: { lines: SurfaceLine[]; asOf: strin
       ctx.fillText("anos →", ax[0], ax[1] + 12); ctx.fillText("taxa a.a. →", az[0], az[1]);
       // linhas dos produtos, com as taxas de hoje
       // Ciclo automático: as linhas crescem do ano 0 até o prazo, param no resultado e recomeçam
-      const cyc = 14000, ph = v.t < 0 ? 1 : (v.t % cyc) / cyc, grow = v.t < 0 ? 1 : Math.min(1, ph / 0.45);
+      const ph = v.t < 0 ? 1 : (v.t % CYCLE) / CYCLE, grow = v.t < 0 ? 1 : Math.min(1, ph / 0.45);
       const tEnd = Y * (1 - Math.pow(1 - grow, 3)), steps = Math.max(2, Math.round(60 * (tEnd / Y)));
       for (const l of lines) {
         ctx.strokeStyle = l.color; ctx.lineWidth = 2.2; ctx.beginPath();
@@ -79,6 +84,10 @@ export function RateSurface({ lines, asOf }: { lines: SurfaceLine[]; asOf: strin
       if (calm()) { if (v.t >= 0 || v.dirty) { v.t = -1; v.a = -0.62; v.b = 0.5; draw(); v.dirty = false; } return; }
       if (v.t < 0) v.t = 0;
       v.t += dt;
+      if (v.t >= CYCLE) {
+        if (auto.current) setYears((y) => YEARS[(YEARS.indexOf(y) + 1) % YEARS.length]);
+        v.t = 0;
+      }
       v.a = -0.62 + Math.sin(v.t / 9000) * 0.55; v.b = 0.5 + Math.sin(v.t / 13000) * 0.12;
       draw(); v.dirty = false;
     };
@@ -97,7 +106,7 @@ export function RateSurface({ lines, asOf }: { lines: SurfaceLine[]; asOf: strin
           <input type="number" min={100} max={100000000} step={1000} value={principal} onChange={(e) => setPrincipal(Math.min(1e8, Math.max(100, Number(e.target.value) || 0)))} />
         </label>
         <div className="rs-years" role="group" aria-label="Prazo">
-          {[5, 10, 20, 30].map((y) => <button key={y} type="button" aria-pressed={years === y} className={years === y ? "on" : ""} onClick={() => setYears(y)}>{y} anos</button>)}
+          {YEARS.map((y) => <button key={y} type="button" aria-pressed={years === y} className={years === y ? "on" : ""} onClick={() => { auto.current = false; setYears(y); }}>{y} anos</button>)}
         </div>
       </div>
       <div className="rs-stage">
