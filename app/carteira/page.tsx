@@ -33,7 +33,7 @@ export default async function CarteiraPage() {
   return (
     <>
       <section className="page-head fx-head">
-        <PageFx variant="curve" />
+        <PageFx variant="curve3d" />
         <div className="container">
           <span className="eyebrow">Planejamento</span>
           <h1>Monte sua carteira</h1>

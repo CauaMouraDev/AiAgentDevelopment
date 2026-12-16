@@ -5,6 +5,8 @@ import { useEffect, useMemo, useRef } from "react";
 type Ctx = CanvasRenderingContext2D;
 type Scene = { init?: (W: number, H: number) => void; draw: (ctx: Ctx, W: number, H: number, t: number, dt: number) => void };
 
+/** Posição do ponteiro (−0,5 a 0,5) para a paralaxe das cenas 3D, suavizada a cada quadro. */
+const PTR = { x: 0, y: 0, tx: 0, ty: 0 };
 const motionOff = () => document.documentElement.dataset.motion === "off" || matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** Laço de animação em canvas: respeita DPR, pausa fora da tela, em aba oculta e com animações desligadas. */
@@ -33,13 +35,15 @@ function useScene(make: () => Scene) {
       last = now; t += dt;
       scene.draw(ctx, W, H, t, dt);
     };
+    const onPtr = (e: PointerEvent) => { PTR.tx = e.clientX / window.innerWidth - 0.5; PTR.ty = e.clientY / window.innerHeight - 0.5; };
+    window.addEventListener("pointermove", onPtr, { passive: true });
     const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; });
     const ro = new ResizeObserver(resize);
     const onVis = () => { visible = !document.hidden; };
     io.observe(cv); ro.observe(cv); document.addEventListener("visibilitychange", onVis);
     resize();
     raf = requestAnimationFrame(loop);
-    return () => { cancelAnimationFrame(raf); io.disconnect(); ro.disconnect(); document.removeEventListener("visibilitychange", onVis); };
+    return () => { cancelAnimationFrame(raf); io.disconnect(); ro.disconnect(); document.removeEventListener("visibilitychange", onVis); window.removeEventListener("pointermove", onPtr); };
   }, [make]);
   return ref;
 }
@@ -49,7 +53,7 @@ function useScene(make: () => Scene) {
 export type FxCurve = { label: string; pts: Array<{ year: string; t: number; v: number }> };
 export type FxData = {
   curves?: FxCurve[]; ticks?: Array<{ txt: string; dir: "up" | "down" | "flat" }>; asOf?: string;
-  candles?: FxCandle[]; months?: FxMonth[]; points?: FxPoint[]; cdi?: number | null;
+  candles?: FxCandle[]; months?: FxMonth[]; points?: FxPoint[]; cdi?: number | null; bars?: FxBar[];
 };
 
 /** Curvas reais (Prefixado e IPCA+) do Tesouro Direto, alternando com fade. Sem dados, só a forma, sem números. */
@@ -185,7 +189,8 @@ export type FxPoint = { sym: string; vol: number; ret: number };
 
 /** Ibovespa: velas diárias montadas pregão a pregão, média de 21 dias e cursor que lê data e fechamento. */
 function indexScene(data?: FxData): Scene {
-  const all = data?.candles ?? [];
+  // Ticks errados da fonte (pavio de -40% num índice) achatariam o gráfico: limita o pavio a 7% do corpo
+  const all = (data?.candles ?? []).map((k) => { const lo = Math.min(k.o, k.c), hi = Math.max(k.o, k.c); return { ...k, l: Math.max(k.l, lo * 0.93), h: Math.min(k.h, hi * 1.07) }; });
   return {
     draw(ctx, W, H, t) {
       ctx.clearRect(0, 0, W, H);
@@ -334,6 +339,140 @@ function scatterScene(data?: FxData): Scene {
   };
 }
 
+// ───────────────────────── 3D: projeção em perspectiva (canvas 2D, sem biblioteca) ─────────────────────────
+
+type V3 = [number, number, number];
+type Cam = { a: number; b: number; ox: number; oy: number; k: number; d: number };
+/** Gira em Y (a) e inclina em X (b), depois projeta com perspectiva. Devolve [x, y, profundidade]. */
+function proj(p: V3, c: Cam): V3 {
+  const [x, y, z] = p;
+  const x1 = x * Math.cos(c.a) - z * Math.sin(c.a), z1 = x * Math.sin(c.a) + z * Math.cos(c.a);
+  const y2 = y * Math.cos(c.b) - z1 * Math.sin(c.b), z2 = y * Math.sin(c.b) + z1 * Math.cos(c.b);
+  const s = c.d / (c.d + z2);
+  return [c.ox + x1 * s * c.k, c.oy - y2 * s * c.k, z2];
+}
+function poly(ctx: Ctx, pts: V3[], fill: string, stroke?: string) {
+  ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.closePath();
+  ctx.fillStyle = fill; ctx.fill();
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1; ctx.stroke(); }
+}
+function camera(W: number, H: number, t: number, spin: number, tilt: number, size: number): Cam {
+  PTR.x += (PTR.tx - PTR.x) * 0.06; PTR.y += (PTR.ty - PTR.y) * 0.06;
+  const wide = W > 760;
+  return { a: (t < 0 ? 0.6 : t * spin) + PTR.x * 0.5, b: tilt + PTR.y * 0.18, ox: wide ? W * 0.74 : W / 2, oy: H * 0.6, k: Math.min(wide ? W * 0.11 : W * 0.2, H * 0.34) * size, d: 9 };
+}
+const floorGrid = (ctx: Ctx, cam: Cam, n: number, half: number, a = 0.09) => {
+  ctx.strokeStyle = `rgba(${C.acc}, ${a})`; ctx.lineWidth = 1;
+  for (let i = 0; i <= n; i++) {
+    const v = -half + (i / n) * 2 * half;
+    for (const [p, q] of [[[v, 0, -half], [v, 0, half]], [[-half, 0, v], [half, 0, v]]] as Array<[V3, V3]>) {
+      const A = proj(p, cam), B = proj(q, cam); ctx.beginPath(); ctx.moveTo(A[0], A[1]); ctx.lineTo(B[0], B[1]); ctx.stroke();
+    }
+  }
+};
+
+export type FxBar = { sym: string; chg: number; sector: string; cap: number };
+
+/** Mapa 3D da B3: cada prédio é uma ação; altura = variação do dia, base = valor de mercado, cor = alta ou queda. */
+function cityScene(data?: FxData): Scene {
+  const bars = data?.bars ?? [];
+  const cols = 8, rows = Math.ceil(bars.length / cols), half = Math.max(cols, rows) / 2;
+  const capMax = Math.max(1, ...bars.map((b) => b.cap));
+  const cells = bars.map((b, i) => {
+    const cx = (i % cols) - cols / 2 + 0.5, cz = Math.floor(i / cols) - rows / 2 + 0.5;
+    const w = 0.28 + 0.42 * Math.sqrt(b.cap / capMax), h = 0.1 + (Math.min(6, Math.abs(b.chg)) / 6) * 1.5;
+    return { ...b, cx, cz, w, h };
+  });
+  const movers = [...cells].sort((a, b) => Math.abs(b.chg) - Math.abs(a.chg)).slice(0, 3).map((c) => c.sym);
+  return {
+    draw(ctx, W, H, t) {
+      ctx.clearRect(0, 0, W, H);
+      if (cells.length < 8) return;
+      const cam = camera(W, H, t, 0.00009, 0.62, 0.3);
+      cam.oy = H * 0.66;
+      const grow = t < 0 ? 1 : ease((t % 26000) / 2600);
+      floorGrid(ctx, cam, Math.ceil(half * 2), half + 0.5);
+      const order = cells.map((c) => ({ c, z: proj([c.cx, 0, c.cz], cam)[2] })).sort((a, b) => b.z - a.z);
+      for (const { c } of order) {
+        const h = c.h * grow, w = c.w / 2, col = c.chg >= 0 ? C.good : C.bad;
+        const P = (dx: number, y: number, dz: number) => proj([c.cx + dx, y, c.cz + dz], cam);
+        const b0 = P(-w, 0, -w), b1 = P(w, 0, -w), b2 = P(w, 0, w), b3 = P(-w, 0, w);
+        const t0 = P(-w, h, -w), t1 = P(w, h, -w), t2 = P(w, h, w), t3 = P(-w, h, w);
+        const faces: Array<[V3[], number]> = [[[b0, b1, t1, t0], 0.16], [[b1, b2, t2, t1], 0.24], [[b2, b3, t3, t2], 0.16], [[b3, b0, t0, t3], 0.24]];
+        faces.sort((f, g) => g[0].reduce((s, p) => s + p[2], 0) - f[0].reduce((s, p) => s + p[2], 0));
+        for (const [f, a] of faces) poly(ctx, f, `rgba(${col}, ${a})`, `rgba(${col}, 0.32)`);
+        poly(ctx, [t0, t1, t2, t3], `rgba(${col}, 0.55)`, `rgba(${col}, 0.8)`);
+        if (movers.includes(c.sym) && grow > 0.9) {
+          const top = P(0, h + 0.15, 0);
+          ctx.font = MONO; ctx.textAlign = "center"; ctx.fillStyle = `rgba(${col}, 0.95)`;
+          ctx.fillText(`${c.sym} ${c.chg >= 0 ? "+" : ""}${nf(c.chg, 2)}%`, top[0], top[1]);
+        }
+      }
+      header(ctx, "B3 EM 3D · ALTURA = VARIAÇÃO DO DIA · BASE = VALOR DE MERCADO · brapi.dev", W - 30, H * 0.2);
+    },
+  };
+}
+
+/** Holograma da estrutura a termo: as curvas reais do Tesouro como fitas 3D sobre uma base projetada. */
+function curve3dScene(data?: FxData): Scene {
+  const curves = (data?.curves ?? []).filter((c) => c.pts.length >= 3);
+  const all = curves.flatMap((c) => c.pts);
+  const tMax = all.length ? Math.max(...all.map((p) => p.t)) : 1;
+  const X = (tt: number) => -2.4 + (Math.log(1 + tt) / Math.log(1 + tMax)) * 4.8;
+  // Cada curva na própria escala (Prefixado ~14% e IPCA+ ~7% juntos achatariam uma delas); os rótulos mostram as taxas reais
+  const scales = curves.map((c) => { const vs = c.pts.map((p) => p.v), lo = Math.min(...vs), hi = Math.max(...vs), mid = (lo + hi) / 2, half = Math.max(0.4, (hi - lo) / 2); return { lo: mid - half, hi: mid + half }; });
+  const Y = (v: number, ci: number) => 0.35 + ((v - scales[ci].lo) / (scales[ci].hi - scales[ci].lo)) * 1.4;
+  const tint = ["125, 211, 252", C.amber];
+  return {
+    draw(ctx, W, H, t) {
+      ctx.clearRect(0, 0, W, H);
+      if (!curves.length) return;
+      const cam = camera(W, H, t < 0 ? -1 : 0, 0, 0.38, 0.5);
+      cam.a = t < 0 ? -0.45 : -0.45 + Math.sin(t / 7000) * 0.32 + PTR.x * 0.5;
+      const flick = t < 0 ? 1 : 0.92 + 0.08 * Math.sin(t / 90) * Math.sin(t / 37);
+      floorGrid(ctx, cam, 12, 2.6, 0.07 * flick);
+      // anel da base do projetor
+      ctx.strokeStyle = `rgba(${C.acc}, ${0.25 * flick})`; ctx.beginPath();
+      for (let i = 0; i <= 64; i++) { const a = (i / 64) * Math.PI * 2, p = proj([Math.cos(a) * 2.7, 0, Math.sin(a) * 1.6], cam); if (i) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]); }
+      ctx.stroke();
+      const scanX = t < 0 ? 99 : -2.6 + ((t / 5200) % 1) * 5.2;
+      curves.forEach((c, ci) => {
+        const z = (ci - (curves.length - 1) / 2) * 1.3, col = tint[ci % 2];
+        const top = c.pts.map((p) => proj([X(p.t), Y(p.v, ci), z], cam)), base = c.pts.map((p) => proj([X(p.t), 0, z], cam));
+        // cortina translúcida entre a curva e a base
+        for (let i = 1; i < top.length; i++) poly(ctx, [base[i - 1], base[i], top[i], top[i - 1]], `rgba(${col}, ${0.07 * flick})`);
+        // linhas de varredura horizontais (efeito de projeção)
+        ctx.strokeStyle = `rgba(${col}, ${0.12 * flick})`;
+        for (let k = 1; k < 6; k++) {
+          ctx.beginPath();
+          c.pts.forEach((p, i) => { const q = proj([X(p.t), Y(p.v, ci) * (k / 6), z], cam); if (i) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); });
+          ctx.stroke();
+        }
+        ctx.strokeStyle = `rgba(${col}, ${0.95 * flick})`; ctx.lineWidth = 1.6; ctx.beginPath();
+        top.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.stroke(); ctx.lineWidth = 1;
+        c.pts.forEach((p, i) => {
+          ctx.strokeStyle = `rgba(${col}, ${0.25 * flick})`; ctx.beginPath(); ctx.moveTo(base[i][0], base[i][1]); ctx.lineTo(top[i][0], top[i][1]); ctx.stroke();
+          ctx.fillStyle = `rgba(${col}, 0.95)`; ctx.fillRect(top[i][0] - 2, top[i][1] - 2, 4, 4);
+          const near = Math.abs(X(p.t) - scanX) < 0.28;
+          if (near || t < 0 && i === c.pts.length - 1) {
+            ctx.font = MONO; ctx.textAlign = "left"; ctx.fillStyle = `rgba(${col}, 1)`;
+            ctx.fillText(`${p.year} ${nf(p.v, 2)}%`, top[i][0] + 6, top[i][1] - 6);
+          }
+        });
+        const end = top.at(-1)!;
+        ctx.font = MONO; ctx.textAlign = "left"; ctx.fillStyle = `rgba(${col}, 0.75)`;
+        ctx.fillText(ci ? "IPCA+ (real)" : "PREFIXADO", end[0] + 8, end[1] + 12);
+      });
+      // plano de varredura
+      if (scanX < 3) {
+        const q = [[scanX, 0, -1.4], [scanX, 0, 1.4], [scanX, 1.9, 1.4], [scanX, 1.9, -1.4]].map((v) => proj(v as V3, cam));
+        poly(ctx, q, `rgba(${C.acc}, 0.035)`, `rgba(${C.acc}, 0.12)`);
+      }
+      header(ctx, `HOLOGRAMA · CURVAS DO TESOURO DIRETO${data?.asOf ? ` · ${data.asOf}` : ""}`, W - 30, H * 0.2);
+    },
+  };
+}
+
 /** No celular a cena fica atrás do texto da página: só as linhas, sem números nem rótulos. */
 const linesOnlyOnPhone = (make: (d?: FxData) => Scene) => (d?: FxData): Scene => {
   const sc = make(d);
@@ -347,7 +486,10 @@ const linesOnlyOnPhone = (make: (d?: FxData) => Scene) => (d?: FxData): Scene =>
   };
 };
 
-const SCENES = { curve: curveScene, rain: rainScene, index: linesOnlyOnPhone(indexScene), macro: linesOnlyOnPhone(macroScene), scatter: linesOnlyOnPhone(scatterScene) };
+const SCENES = {
+  curve: curveScene, rain: rainScene, index: linesOnlyOnPhone(indexScene), macro: linesOnlyOnPhone(macroScene), scatter: linesOnlyOnPhone(scatterScene),
+  city: linesOnlyOnPhone(cityScene), curve3d: linesOnlyOnPhone(curve3dScene),
+};
 
 /** Cena de fundo do topo das páginas. Todo número exibido vem de dado real (Tesouro Direto, Banco Central, B3). */
 export function PageFxCanvas({ variant, data }: { variant: keyof typeof SCENES; data?: FxData }) {

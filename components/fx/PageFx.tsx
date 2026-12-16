@@ -66,16 +66,30 @@ async function scatterData(): Promise<FxData | undefined> {
   const points = tickers.flatMap((sym, i) => {
     const cs = hist[i]?.closes ?? [];
     if (cs.length < 120) return [];
-    const ret = (cs.at(-1)!.c / cs[0].c - 1) * 100;
-    const lr = cs.slice(1).map((k, j) => Math.log(k.c / cs[j].c));
+    // Saltos diários acima de 15% num ativo do radar são ajuste de cotação ou tick errado, não mercado
+    const lr = cs.slice(1).map((k, j) => Math.log(k.c / cs[j].c)).filter((v) => Math.abs(v) < 0.15);
+    const ret = (Math.exp(lr.reduce((s, v) => s + v, 0)) - 1) * 100;
     const m = lr.reduce((s, v) => s + v, 0) / lr.length;
     const vol = Math.sqrt(lr.reduce((s, v) => s + (v - m) ** 2, 0) / (lr.length - 1)) * Math.sqrt(252) * 100;
     return Number.isFinite(ret) && Number.isFinite(vol) ? [{ sym, vol, ret }] : [];
   });
-  return points.length >= 3 ? { points, cdi: macro?.cdi.ok ? macro.cdi.data.value : null } : undefined;
+  const med = [...points].sort((a, b) => a.vol - b.vol)[Math.floor(points.length / 2)]?.vol ?? 0;
+  const clean = points.filter((p) => p.vol <= med * 3);
+  return clean.length >= 3 ? { points: clean, cdi: macro?.cdi.ok ? macro.cdi.data.value : null } : undefined;
 }
 
-const LOADERS = { curve: curveData, rain: rainData, index: indexData, macro: macroData, scatter: scatterData };
+async function cityData(): Promise<FxData | undefined> {
+  const r = await getListedAssets().catch(() => null);
+  if (!r?.ok) return undefined;
+  const bars = r.data
+    .filter((a) => a.assetClass === "Ações" && a.changePercent != null && a.marketCap)
+    .sort((a, b) => b.marketCap! - a.marketCap!).slice(0, 48)
+    .map((a) => ({ sym: a.symbol, chg: a.changePercent!, sector: a.sector ?? "", cap: a.marketCap! }))
+    .sort((a, b) => a.sector.localeCompare(b.sector) || b.cap - a.cap);
+  return bars.length >= 8 ? { bars } : undefined;
+}
+
+const LOADERS = { curve: curveData, rain: rainData, index: indexData, macro: macroData, scatter: scatterData, city: cityData, curve3d: curveData };
 
 /** Cena de fundo do topo das páginas, alimentada por dados reais (sem eles, não desenha números inventados). */
 export async function PageFx({ variant }: { variant: keyof typeof LOADERS }) {
