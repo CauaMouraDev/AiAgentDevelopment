@@ -21,7 +21,7 @@ function Chart({ data }: { data: number[] }) {
   return (
     <svg className={`as-chart ${up ? "up" : "down"}`} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Preço em 1 ano: de ${brl(data[0])} a ${brl(data.at(-1)!)}`} preserveAspectRatio="none">
       <path d={`${d}L${W},${H}L0,${H}Z`} className="as-area" />
-      <path d={d} className="as-line" />
+      <path d={d} className="as-line" pathLength={1} />
     </svg>
   );
 }

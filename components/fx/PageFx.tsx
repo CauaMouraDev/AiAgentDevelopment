@@ -1,5 +1,6 @@
 import { getTesouroBonds } from "@/lib/tesouro";
-import { getDollarSeries, getListedAssets, getMacroIndicators } from "@/lib/market";
+import { getDailyCloses, getDollarSeries, getIbovDaily, getListedAssets, getMacroHistory, getMacroIndicators } from "@/lib/market";
+import { RADAR } from "@/content/radar";
 import { PageFxCanvas, type FxCurve, type FxData } from "./PageFxCanvas";
 
 const br = (v: number, d = 2) => v.toFixed(d).replace(".", ",");
@@ -44,8 +45,40 @@ async function rainData(): Promise<FxData | undefined> {
   return ticks.length ? { ticks } : undefined;
 }
 
-/** Cena de fundo do topo das páginas, alimentada por dados reais (sem eles, aparece sem números). */
-export async function PageFx({ variant }: { variant: "curve" | "rain" }) {
-  const data = variant === "curve" ? await curveData() : await rainData();
+async function indexData(): Promise<FxData | undefined> {
+  const r = await getIbovDaily().catch(() => null);
+  return r?.ok ? { candles: r.data } : undefined;
+}
+
+async function macroData(): Promise<FxData | undefined> {
+  const r = await getMacroHistory(5).catch(() => null);
+  if (!r?.ok) return undefined;
+  const ipca = new Map(r.data.ipca12.map((p) => [p.month, p.value]));
+  let lastIpca: number | null = null;
+  // O IPCA sai com um mês de atraso: o mês corrente repete o último publicado
+  const months = r.data.selic.map((p) => { const v = ipca.get(p.month); if (v != null) lastIpca = v; return { month: p.month, selic: p.value, ipca: v ?? lastIpca }; });
+  return { months };
+}
+
+async function scatterData(): Promise<FxData | undefined> {
+  const tickers = [...RADAR.acoes.map((a) => a.ticker), ...RADAR.fiis.map((f) => f.ticker)];
+  const [hist, macro] = await Promise.all([Promise.all(tickers.map((t) => getDailyCloses(t))), getMacroIndicators().catch(() => null)]);
+  const points = tickers.flatMap((sym, i) => {
+    const cs = hist[i]?.closes ?? [];
+    if (cs.length < 120) return [];
+    const ret = (cs.at(-1)!.c / cs[0].c - 1) * 100;
+    const lr = cs.slice(1).map((k, j) => Math.log(k.c / cs[j].c));
+    const m = lr.reduce((s, v) => s + v, 0) / lr.length;
+    const vol = Math.sqrt(lr.reduce((s, v) => s + (v - m) ** 2, 0) / (lr.length - 1)) * Math.sqrt(252) * 100;
+    return Number.isFinite(ret) && Number.isFinite(vol) ? [{ sym, vol, ret }] : [];
+  });
+  return points.length >= 3 ? { points, cdi: macro?.cdi.ok ? macro.cdi.data.value : null } : undefined;
+}
+
+const LOADERS = { curve: curveData, rain: rainData, index: indexData, macro: macroData, scatter: scatterData };
+
+/** Cena de fundo do topo das páginas, alimentada por dados reais (sem eles, não desenha números inventados). */
+export async function PageFx({ variant }: { variant: keyof typeof LOADERS }) {
+  const data = await LOADERS[variant]();
   return <PageFxCanvas variant={variant} data={data} />;
 }

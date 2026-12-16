@@ -14,7 +14,7 @@ function Spark({ data }: { data: number[] }) {
   const min = Math.min(...data), max = Math.max(...data), w = 96, h = 28;
   const pts = data.map((v, i) => `${((i / (data.length - 1)) * w).toFixed(1)},${(h - ((v - min) / (max - min || 1)) * h).toFixed(1)}`).join(" ");
   const up = data.at(-1)! >= data[0];
-  return <svg className={`pf-spark ${up ? "up" : "down"}`} viewBox={`0 0 ${w} ${h}`} width={w} height={h} aria-hidden><polyline points={pts} /></svg>;
+  return <svg className={`pf-spark ${up ? "up" : "down"}`} viewBox={`0 0 ${w} ${h}`} width={w} height={h} aria-hidden><polyline points={pts} pathLength={1} /></svg>;
 }
 
 function Range({ low, high, price }: { low: number | null; high: number | null; price: number }) {

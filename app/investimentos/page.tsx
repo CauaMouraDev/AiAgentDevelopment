@@ -24,7 +24,7 @@ export default async function InvestimentosPage() {
   return (
     <>
       <section className="page-head fx-head">
-        <PageFx variant="curve" />
+        <PageFx variant="index" />
         <div className="container">
           <span className="eyebrow">Produtos de investimento</span>
           <h1>Encontre o investimento certo para o seu objetivo</h1>

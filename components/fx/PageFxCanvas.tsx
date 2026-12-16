@@ -14,18 +14,21 @@ function useScene(make: () => Scene) {
     const cv = ref.current, ctx = cv?.getContext("2d");
     if (!cv || !ctx) return;
     const scene = make();
-    let W = 0, H = 0, raf = 0, visible = true, last = 0, t = 0;
+    let W = 0, H = 0, raf = 0, visible = true, last = 0, t = 0, still = false;
     const resize = () => {
       const r = cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
       W = r.width; H = r.height;
       cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       scene.init?.(W, H);
-      scene.draw(ctx, W, H, t, 0);
+      scene.draw(ctx, W, H, motionOff() ? -1 : t, 0);
+      still = motionOff();
     };
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
-      if (!visible || motionOff()) { last = 0; return; }
+      if (motionOff()) { if (!still && W) { scene.draw(ctx, W, H, -1, 0); still = true; } last = 0; return; }
+      still = false;
+      if (!visible) { last = 0; return; }
       const dt = last ? Math.min(64, now - last) : 16;
       last = now; t += dt;
       scene.draw(ctx, W, H, t, dt);
@@ -44,7 +47,10 @@ function useScene(make: () => Scene) {
 // ───────────────────────── Curva de juros real do Tesouro ─────────────────────────
 
 export type FxCurve = { label: string; pts: Array<{ year: string; t: number; v: number }> };
-export type FxData = { curves?: FxCurve[]; ticks?: Array<{ txt: string; dir: "up" | "down" | "flat" }>; asOf?: string };
+export type FxData = {
+  curves?: FxCurve[]; ticks?: Array<{ txt: string; dir: "up" | "down" | "flat" }>; asOf?: string;
+  candles?: FxCandle[]; months?: FxMonth[]; points?: FxPoint[]; cdi?: number | null;
+};
 
 /** Curvas reais (Prefixado e IPCA+) do Tesouro Direto, alternando com fade. Sem dados, só a forma, sem números. */
 function curveScene(data?: FxData): Scene {
@@ -55,7 +61,7 @@ function curveScene(data?: FxData): Scene {
   return {
     draw(ctx, W, H, t) {
       ctx.clearRect(0, 0, W, H);
-      const cycle = 9000, k = (t / cycle) % list.length, i = Math.floor(k), f = k - i;
+      const cycle = 9000, k = t < 0 ? 0.5 : (t / cycle) % list.length, i = Math.floor(k), f = k - i;
       const fade = f < 0.85 ? 1 : 1 - (f - 0.85) / 0.15; // some no fim do ciclo
       const appear = f < 0.12 ? f / 0.12 : 1;
       const c = list[i];
@@ -74,12 +80,11 @@ function curveScene(data?: FxData): Scene {
       const g = ctx.createLinearGradient(0, top, 0, bot);
       g.addColorStop(0, "rgba(56, 189, 248, 0.22)"); g.addColorStop(1, "rgba(56, 189, 248, 0)");
       ctx.fillStyle = g; ctx.fill(area);
-      ctx.save(); ctx.shadowColor = "rgba(56, 189, 248, 0.9)"; ctx.shadowBlur = 12;
-      ctx.strokeStyle = "rgba(125, 211, 252, 0.95)"; ctx.lineWidth = 2; ctx.stroke(path); ctx.restore();
+      ctx.strokeStyle = "rgba(125, 211, 252, 0.95)"; ctx.lineWidth = 1.6; ctx.stroke(path);
       ctx.font = "10px 'JetBrains Mono', monospace"; ctx.textAlign = "center";
       const step = W > 900 ? 1 : 2;
       c.pts.forEach((p, j) => {
-        const pulse = 0.5 + 0.5 * Math.sin(t / 600 - j * 0.7);
+        const pulse = t < 0 ? 0.5 : 0.5 + 0.5 * Math.sin(t / 600 - j * 0.7);
         ctx.fillStyle = `rgba(125, 249, 255, ${0.5 + 0.5 * pulse})`;
         ctx.beginPath(); ctx.arc(x(p.t), y(p.v), 2.5 + pulse * 1.5, 0, Math.PI * 2); ctx.fill();
         if (!real || j % step) return;
@@ -87,10 +92,6 @@ function curveScene(data?: FxData): Scene {
         ctx.fillText(p.year, x(p.t), bot + 16);
         if (W > 560) ctx.fillText(p.v.toFixed(2).replace(".", ","), x(p.t), y(p.v) - 10);
       });
-      const sx = left + (((t / 18) % (right - left + 120)) - 60);
-      const sg = ctx.createLinearGradient(sx - 60, 0, sx, 0);
-      sg.addColorStop(0, "rgba(56,189,248,0)"); sg.addColorStop(1, "rgba(56,189,248,0.1)");
-      ctx.fillStyle = sg; ctx.fillRect(sx - 60, top, 60, bot - top);
       if (real) {
         ctx.textAlign = "right"; ctx.fillStyle = "rgba(125, 211, 252, 0.6)";
         ctx.fillText(`${c.label}${data?.asOf ? ` · ${data.asOf}` : ""}`, right, top - 10);
@@ -144,7 +145,209 @@ function rainScene(data?: FxData): Scene {
   };
 }
 
-const SCENES = { curve: curveScene, rain: rainScene };
+// ───────────────────────── Cenas de mercado (dados reais) ─────────────────────────
+
+const MONO = "10px 'JetBrains Mono', monospace";
+const C = { grid: "rgba(125, 211, 252, 0.07)", text: "rgba(159, 176, 201, 0.78)", acc: "125, 211, 252", good: "16, 217, 138", bad: "255, 107, 107", amber: "245, 158, 11" };
+const nf = (v: number, d = 0) => v.toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
+const ease = (x: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
+/** Área do gráfico: à direita em telas largas (o texto da página fica à esquerda), inteira no celular. */
+const box = (W: number, H: number) => ({ left: W > 760 ? W * 0.5 : 14, right: W - (W > 760 ? 30 : 14), top: H * 0.2, bot: H * 0.82 });
+/** Fases de um ciclo: monta (0–a), lê com cursor (a–b), some (b–1). t < 0 = imagem parada e completa. */
+function phase(t: number, cycle: number, a: number, b: number) {
+  if (t < 0) return { build: 1, scan: -1, alpha: 1 };
+  const p = (t % cycle) / cycle;
+  return { build: ease(p / a), scan: p >= a && p < b ? (p - a) / (b - a) : -1, alpha: p < b ? Math.min(1, p / 0.04) : 1 - (p - b) / (1 - b) };
+}
+function header(ctx: Ctx, txt: string, right: number, top: number) {
+  ctx.font = MONO; ctx.textAlign = "right"; ctx.fillStyle = `rgba(${C.acc}, 0.62)`; ctx.fillText(txt, right, top - 14);
+}
+let NO_TEXT = false;
+function readout(ctx: Ctx, x: number, y: number, lines: string[], left: number, right: number, top = 28) {
+  if (NO_TEXT) return;
+  ctx.font = MONO;
+  const w = Math.max(...lines.map((l) => ctx.measureText(l).width)) + 14, h = lines.length * 14 + 8;
+  const bx = Math.min(Math.max(x + 10, left), right - w);
+  const by = y - h - 10 < top ? y + 14 : y - h - 10; // não cobre o título da cena
+  ctx.fillStyle = "rgba(6, 12, 24, 0.82)"; ctx.fillRect(bx, by, w, h);
+  ctx.strokeStyle = `rgba(${C.acc}, 0.35)`; ctx.lineWidth = 1; ctx.strokeRect(bx + 0.5, by + 0.5, w - 1, h - 1);
+  ctx.textAlign = "left"; ctx.fillStyle = "rgba(226, 236, 248, 0.92)";
+  lines.forEach((l, i) => ctx.fillText(l, bx + 7, by + 16 + i * 14));
+}
+const dashed = (ctx: Ctx, x0: number, y0: number, x1: number, y1: number, a = 0.3) => {
+  ctx.save(); ctx.setLineDash([3, 4]); ctx.strokeStyle = `rgba(${C.acc}, ${a})`; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); ctx.restore();
+};
+
+export type FxCandle = { t: number; o: number; h: number; l: number; c: number };
+export type FxMonth = { month: string; selic: number; ipca: number | null };
+export type FxPoint = { sym: string; vol: number; ret: number };
+
+/** Ibovespa: velas diárias montadas pregão a pregão, média de 21 dias e cursor que lê data e fechamento. */
+function indexScene(data?: FxData): Scene {
+  const all = data?.candles ?? [];
+  return {
+    draw(ctx, W, H, t) {
+      ctx.clearRect(0, 0, W, H);
+      if (all.length < 20) return;
+      const ks = all.slice(-(W > 760 ? 160 : 90));
+      const { left, right, top, bot } = box(W, H);
+      const ph = phase(t, 19000, 0.3, 0.9);
+      ctx.globalAlpha = Math.max(0, ph.alpha);
+      const lo = Math.min(...ks.map((k) => k.l)), hi = Math.max(...ks.map((k) => k.h)), pad = (hi - lo) * 0.06;
+      const y = (v: number) => bot - ((v - lo + pad) / (hi - lo + 2 * pad)) * (bot - top);
+      const step = (right - left) / ks.length, bw = Math.max(1, step * 0.62);
+      const x = (i: number) => left + step * (i + 0.5);
+      ctx.strokeStyle = C.grid; ctx.lineWidth = 1;
+      for (let g = 0; g <= 4; g++) { const yy = top + (g / 4) * (bot - top); ctx.beginPath(); ctx.moveTo(left, yy); ctx.lineTo(right, yy); ctx.stroke(); }
+      const n = Math.max(1, Math.round(ks.length * ph.build));
+      for (let i = 0; i < n; i++) {
+        const k = ks[i], up = k.c >= k.o, col = up ? C.good : C.bad;
+        ctx.strokeStyle = `rgba(${col}, 0.75)`; ctx.beginPath(); ctx.moveTo(x(i), y(k.h)); ctx.lineTo(x(i), y(k.l)); ctx.stroke();
+        const y0 = y(Math.max(k.o, k.c)), y1 = y(Math.min(k.o, k.c));
+        ctx.fillStyle = `rgba(${col}, ${up ? 0.35 : 0.7})`; ctx.fillRect(x(i) - bw / 2, y0, bw, Math.max(1, y1 - y0));
+      }
+      // média móvel de 21 pregões
+      const ma = ks.map((_, i) => (i < 20 ? null : ks.slice(i - 20, i + 1).reduce((s, k) => s + k.c, 0) / 21));
+      ctx.strokeStyle = `rgba(${C.amber}, 0.8)`; ctx.lineWidth = 1.2; ctx.beginPath();
+      let started = false;
+      for (let i = 0; i < n; i++) { const m = ma[i]; if (m == null) continue; if (!started) { ctx.moveTo(x(i), y(m)); started = true; } else ctx.lineTo(x(i), y(m)); }
+      ctx.stroke();
+      const lastK = ks[n - 1];
+      ctx.font = MONO; ctx.textAlign = "left";
+      ctx.fillStyle = `rgba(${C.acc}, 0.85)`; ctx.fillRect(Math.min(x(n - 1) + 6, right - 4), y(lastK.c) - 0.5, 4, 1);
+      ctx.fillStyle = C.text; ctx.fillText(nf(lastK.c), Math.min(x(n - 1) + 12, right - 50), y(lastK.c) + 3);
+      const d = (ms: number) => new Date(ms).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit", timeZone: "America/Sao_Paulo" });
+      if (ph.scan >= 0) {
+        const i = Math.min(ks.length - 1, Math.floor(ph.scan * ks.length)), k = ks[i];
+        dashed(ctx, x(i), top, x(i), bot); dashed(ctx, left, y(k.c), right, y(k.c), 0.2);
+        const chg = i ? (k.c / ks[i - 1].c - 1) * 100 : 0;
+        readout(ctx, x(i), y(k.h), [`${d(k.t)}  ${nf(k.c)} pts`, `dia ${chg >= 0 ? "+" : ""}${nf(chg, 2)}%${ma[i] != null ? `  ·  MM21 ${nf(ma[i]!)}` : ""}`], left, right, top);
+      }
+      ctx.textAlign = "left"; ctx.fillStyle = C.text;
+      ctx.fillText(d(ks[0].t), left, bot + 16); ctx.textAlign = "right"; ctx.fillText(d(ks.at(-1)!.t), right, bot + 16);
+      header(ctx, `IBOVESPA · VELAS DIÁRIAS · MM21 · B3 via Yahoo Finance`, right, top);
+      ctx.globalAlpha = 1;
+    },
+  };
+}
+
+/** Selic meta × IPCA 12 meses (5 anos, BCB): o juro real aparece como a faixa entre as duas linhas. */
+function macroScene(data?: FxData): Scene {
+  const ms = data?.months ?? [];
+  return {
+    draw(ctx, W, H, t) {
+      ctx.clearRect(0, 0, W, H);
+      if (ms.length < 12) return;
+      const { left, right, top, bot } = box(W, H);
+      const ph = phase(t, 21000, 0.35, 0.9);
+      ctx.globalAlpha = Math.max(0, ph.alpha);
+      const hi = Math.ceil(Math.max(...ms.map((m) => Math.max(m.selic, m.ipca ?? 0))) / 5) * 5;
+      const lo = Math.min(0, Math.floor(Math.min(...ms.map((m) => m.ipca ?? 0))));
+      const x = (i: number) => left + (i / (ms.length - 1)) * (right - left);
+      const y = (v: number) => bot - ((v - lo) / (hi - lo)) * (bot - top);
+      ctx.font = MONO; ctx.lineWidth = 1;
+      for (let v = lo; v <= hi; v += 5) { ctx.strokeStyle = C.grid; ctx.beginPath(); ctx.moveTo(left, y(v)); ctx.lineTo(right, y(v)); ctx.stroke(); ctx.fillStyle = C.text; ctx.textAlign = "right"; ctx.fillText(`${v}%`, left - 6, y(v) + 3); }
+      const n = Math.max(2, Math.round(ms.length * ph.build));
+      // faixa do juro real (Selic acima do IPCA)
+      ctx.fillStyle = `rgba(${C.acc}, 0.10)`;
+      for (let i = 1; i < n; i++) {
+        const a = ms[i - 1], b = ms[i];
+        if (a.ipca == null || b.ipca == null) continue;
+        ctx.beginPath(); ctx.moveTo(x(i - 1), y(a.selic)); ctx.lineTo(x(i), y(a.selic)); ctx.lineTo(x(i), y(b.ipca)); ctx.lineTo(x(i - 1), y(a.ipca)); ctx.closePath(); ctx.fill();
+      }
+      // IPCA 12 meses
+      ctx.strokeStyle = `rgba(${C.amber}, 0.9)`; ctx.lineWidth = 1.4; ctx.beginPath();
+      let first = true;
+      for (let i = 0; i < n; i++) { const v = ms[i].ipca; if (v == null) continue; if (first) { ctx.moveTo(x(i), y(v)); first = false; } else ctx.lineTo(x(i), y(v)); }
+      ctx.stroke();
+      // Selic meta em degraus (decisões do Copom)
+      ctx.strokeStyle = `rgba(${C.acc}, 0.95)`; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(x(0), y(ms[0].selic));
+      for (let i = 1; i < n; i++) { ctx.lineTo(x(i), y(ms[i - 1].selic)); ctx.lineTo(x(i), y(ms[i].selic)); }
+      ctx.stroke();
+      for (let i = 1; i < n; i++) {
+        const dv = ms[i].selic - ms[i - 1].selic;
+        if (!dv) continue;
+        ctx.fillStyle = `rgba(${dv > 0 ? C.bad : C.good}, 0.85)`; ctx.fillRect(x(i) - 1.5, bot + 4, 3, 5);
+      }
+      const L = ms[n - 1];
+      ctx.textAlign = "left";
+      ctx.fillStyle = `rgba(${C.acc}, 0.95)`; ctx.fillText(`SELIC ${nf(L.selic, 2)}`, Math.min(x(n - 1) + 6, right - 80), y(L.selic) - 6);
+      if (L.ipca != null) { ctx.fillStyle = `rgba(${C.amber}, 0.95)`; ctx.fillText(`IPCA ${nf(L.ipca, 2)}`, Math.min(x(n - 1) + 6, right - 80), y(L.ipca) + 14); }
+      const lab = (m: string) => { const [yy, mm] = m.split("-"); return `${mm}/${yy}`; };
+      if (ph.scan >= 0) {
+        const i = Math.min(ms.length - 1, Math.floor(ph.scan * ms.length)), m = ms[i];
+        dashed(ctx, x(i), top, x(i), bot);
+        const real = m.ipca != null ? ((1 + m.selic / 100) / (1 + m.ipca / 100) - 1) * 100 : null;
+        readout(ctx, x(i), y(m.selic), [`${lab(m.month)}  Selic ${nf(m.selic, 2)}%`, `IPCA 12m ${m.ipca != null ? nf(m.ipca, 2) + "%" : "—"}${real != null ? `  ·  real ${nf(real, 2)}%` : ""}`], left, right, top);
+      }
+      ctx.fillStyle = C.text; ctx.textAlign = "left"; ctx.fillText(lab(ms[0].month), left, bot + 22);
+      ctx.textAlign = "right"; ctx.fillText(`${lab(ms.at(-1)!.month)} · marcas: decisões do Copom`, right, bot + 22);
+      header(ctx, "SELIC META × IPCA 12 MESES · 5 ANOS · BANCO CENTRAL (SGS)", right, top);
+      ctx.globalAlpha = 1;
+    },
+  };
+}
+
+/** Risco × retorno dos ativos do Radar (12 meses): pontos entram por volatilidade e o cursor percorre cada um. */
+function scatterScene(data?: FxData): Scene {
+  const pts = [...(data?.points ?? [])].sort((a, b) => a.vol - b.vol);
+  const cdi = data?.cdi ?? null;
+  return {
+    draw(ctx, W, H, t) {
+      ctx.clearRect(0, 0, W, H);
+      if (pts.length < 3) return;
+      const { left, right, top, bot } = box(W, H);
+      const ph = phase(t, 22000, 0.25, 0.92);
+      ctx.globalAlpha = Math.max(0, ph.alpha);
+      const vMax = Math.max(...pts.map((p) => p.vol)) * 1.12;
+      const rs = pts.map((p) => p.ret).concat(cdi != null ? [cdi] : [], [0]);
+      const rLo = Math.min(...rs) - 5, rHi = Math.max(...rs) + 5;
+      const x = (v: number) => left + 10 + (v / vMax) * (right - left - 10);
+      const y = (r: number) => bot - ((r - rLo) / (rHi - rLo)) * (bot - top);
+      ctx.strokeStyle = `rgba(${C.acc}, 0.25)`; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(left + 10, top); ctx.lineTo(left + 10, bot); ctx.lineTo(right, bot); ctx.stroke();
+      dashed(ctx, left + 10, y(0), right, y(0), 0.18);
+      ctx.font = MONO; ctx.fillStyle = C.text; ctx.textAlign = "right";
+      ctx.fillText("volatilidade anual →", right, bot + 16);
+      ctx.textAlign = "left"; ctx.fillText("↑ retorno 12m", left + 14, top + 4);
+      if (cdi != null) {
+        ctx.save(); ctx.setLineDash([5, 4]); ctx.strokeStyle = `rgba(${C.amber}, 0.6)`; ctx.beginPath(); ctx.moveTo(left + 10, y(cdi)); ctx.lineTo(right, y(cdi)); ctx.stroke(); ctx.restore();
+        ctx.fillStyle = `rgba(${C.amber}, 0.85)`; ctx.textAlign = "right"; ctx.fillText(`CDI ${nf(cdi, 2)}% a.a.`, right, y(cdi) - 5);
+      }
+      const n = Math.max(1, Math.round(pts.length * ph.build));
+      const focus = ph.scan >= 0 ? Math.min(pts.length - 1, Math.floor(ph.scan * pts.length)) : -1;
+      for (let i = 0; i < n; i++) {
+        const p = pts[i], col = p.ret < 0 ? C.bad : cdi != null && p.ret >= cdi ? C.good : C.acc;
+        const px = x(p.vol), py = y(p.ret);
+        ctx.fillStyle = `rgba(${col}, ${focus === i ? 1 : 0.75})`; ctx.fillRect(px - 3, py - 3, 6, 6);
+        if (focus === i) { ctx.strokeStyle = `rgba(${col}, 0.9)`; ctx.strokeRect(px - 7.5, py - 7.5, 15, 15); }
+        ctx.fillStyle = C.text; ctx.textAlign = "left"; ctx.fillText(p.sym, px + 7, py + 3);
+      }
+      if (focus >= 0) {
+        const p = pts[focus];
+        readout(ctx, x(p.vol), y(p.ret), [`${p.sym}`, `vol ${nf(p.vol, 1)}%  ·  12m ${p.ret >= 0 ? "+" : ""}${nf(p.ret, 1)}%`], left, right, top);
+      }
+      header(ctx, "RISCO × RETORNO · ATIVOS DO RADAR · 12 MESES · B3 via Yahoo Finance", right, top);
+      ctx.globalAlpha = 1;
+    },
+  };
+}
+
+/** No celular a cena fica atrás do texto da página: só as linhas, sem números nem rótulos. */
+const linesOnlyOnPhone = (make: (d?: FxData) => Scene) => (d?: FxData): Scene => {
+  const sc = make(d);
+  return {
+    init: sc.init,
+    draw(ctx, W, H, t, dt) {
+      if (W > 760) { sc.draw(ctx, W, H, t, dt); return; }
+      NO_TEXT = true; ctx.fillText = () => {};
+      try { sc.draw(ctx, W, H, t, dt); } finally { NO_TEXT = false; delete (ctx as { fillText?: unknown }).fillText; }
+    },
+  };
+};
+
+const SCENES = { curve: curveScene, rain: rainScene, index: linesOnlyOnPhone(indexScene), macro: linesOnlyOnPhone(macroScene), scatter: linesOnlyOnPhone(scatterScene) };
 
 /** Cena de fundo do topo das páginas. Todo número exibido vem de dado real (Tesouro Direto, Banco Central, B3). */
 export function PageFxCanvas({ variant, data }: { variant: keyof typeof SCENES; data?: FxData }) {

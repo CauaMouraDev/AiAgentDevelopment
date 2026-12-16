@@ -113,7 +113,7 @@ export default async function OportunidadesPage() {
   return (
     <>
       <section className="page-head fx-head">
-        <PageFx variant="curve" />
+        <PageFx variant="scatter" />
         <div className="container">
           <span className="eyebrow">Radar Monixing</span>
           <h1>Ativos que acompanhamos em renda fixa, ações, FIIs e cripto</h1>

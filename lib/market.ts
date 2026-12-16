@@ -737,3 +737,32 @@ export async function getDailyCloses(ticker: string): Promise<{ closes: Array<{ 
     return null;
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Histórico mensal de Selic meta e IPCA 12 meses (BCB, SGS 432 e 13522) */
+/* ------------------------------------------------------------------ */
+
+/** Último valor de cada mês nos últimos `years` anos, sem datas futuras (a Selic meta é publicada até o próximo Copom). */
+export async function getMacroHistory(years = 5): Promise<Result<{ selic: MonthlyPoint[]; ipca12: MonthlyPoint[] }>> {
+  const source = "Banco Central do Brasil - SGS séries 432 (Selic meta) e 13522 (IPCA 12 meses)";
+  try {
+    const end = new Date(), start = new Date(end.getTime() - years * 365.25 * 864e5);
+    const url = (code: number) => `https://api.bcb.gov.br/dados/serie/bcdata.sgs.${code}/dados?formato=json&dataInicial=${fmtBrDate(start)}&dataFinal=${fmtBrDate(end)}`;
+    const [s, i] = (await Promise.all([getJson(url(432), 60 * 60 * 6), getJson(url(13522), 60 * 60 * 6)])) as [SgsPoint[], SgsPoint[]];
+    const monthly = (pts: SgsPoint[]) => {
+      const m = new Map<string, number>();
+      for (const p of pts) {
+        const [d, mo, y] = p.data.split("/").map(Number);
+        if (Date.UTC(y, mo - 1, d) > end.getTime()) continue;
+        const v = Number(p.valor.replace(",", "."));
+        if (Number.isFinite(v)) m.set(`${y}-${String(mo).padStart(2, "0")}`, v);
+      }
+      return [...m].map(([month, value]) => ({ month, value })).sort((a, b) => a.month.localeCompare(b.month));
+    };
+    const selic = monthly(s), ipca12 = monthly(i);
+    if (selic.length < 12 || ipca12.length < 12) return { ok: false, error: "Série incompleta", source };
+    return { ok: true, data: { selic, ipca12 }, source, fetchedAt: new Date().toISOString() };
+  } catch (err) {
+    return { ok: false, error: `Falha ao consultar o BCB: ${errorMessage(err)}`, source };
+  }
+}

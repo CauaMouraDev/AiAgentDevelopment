@@ -30,7 +30,7 @@ export default async function NewsletterPage() {
   return (
     <>
       <section className="page-head fx-head">
-        <PageFx variant="curve" />
+        <PageFx variant="macro" />
         <div className="container center">
           <span className="eyebrow">Newsletter diária</span>
           <h1>Monixing Daily</h1>
