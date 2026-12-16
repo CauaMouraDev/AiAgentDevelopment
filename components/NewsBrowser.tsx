@@ -6,6 +6,7 @@ import { NEWS_TOPICS, type NewsItem, type NewsSource, type NewsTopic } from "@/l
 
 const SOURCES: NewsSource[] = ["InfoMoney", "Bloomberg Línea", "Google News"];
 const PAGE = 24;
+const plain = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 export function timeAgo(iso: string) {
   const min = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
@@ -53,12 +54,12 @@ export function NewsBrowser({ items }: { items: NewsItem[] }) {
   const [limit, setLimit] = useState(PAGE);
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = plain(query.trim());
     return items.filter(
       (n) =>
         (source === "todas" || n.source === source) &&
         (topic === "todos" || n.topic === topic) &&
-        (!q || n.title.toLowerCase().includes(q) || n.summary.toLowerCase().includes(q)),
+        (!q || plain(`${n.title} ${n.summary} ${n.publisher}`).includes(q)),
     );
   }, [items, source, topic, query]);
 
@@ -85,18 +86,18 @@ export function NewsBrowser({ items }: { items: NewsItem[] }) {
         </div>
         <div className="filter-row">
           <label className="filter-label" htmlFor="news-q">Buscar</label>
-          <input id="news-q" value={query} placeholder="Selic, Petrobras, dólar..." onChange={(e) => { setQuery(e.target.value); setLimit(PAGE); }} style={{ maxWidth: 360 }} />
+          <input id="news-q" type="search" value={query} placeholder="Selic, Petrobras, dólar..." onChange={(e) => { setQuery(e.target.value); setLimit(PAGE); }} style={{ maxWidth: 360 }} />
         </div>
       </div>
 
-      <p className="dim" style={{ margin: "14px 0" }}>{filtered.length} notícias</p>
+      <p className="dim" style={{ margin: "14px 0" }} aria-live="polite">{filtered.length} {filtered.length === 1 ? "notícia" : "notícias"}</p>
       <div className="grid grid-3">
         {filtered.slice(0, limit).map((n) => <NewsCard key={n.id} n={n} />)}
       </div>
       {filtered.length === 0 && <p className="muted">Nenhuma notícia com esses filtros.</p>}
       {filtered.length > limit && (
         <div className="center" style={{ marginTop: 20 }}>
-          <button className="btn btn-ghost" onClick={() => setLimit((l) => l + PAGE)}>Carregar mais notícias</button>
+          <button type="button" className="btn btn-ghost" onClick={() => setLimit((l) => l + PAGE)}>Carregar mais notícias</button>
         </div>
       )}
     </div>

@@ -15,6 +15,7 @@ import "@fontsource/space-grotesk/latin-700.css";
 import "./globals.css";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
+import { RouteTransitions } from "@/components/RouteTransitions";
 import { ChatWidget } from "@/components/ChatWidget";
 import { Suspense } from "react";
 import { TickerTape } from "@/components/brand/TickerTape";
@@ -50,6 +51,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Footer />
         <ChatWidget />
         <LiveRefresh />
+        <RouteTransitions />
         <TechMotion />
         <CookieNotice />
         <Ambient />

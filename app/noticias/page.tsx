@@ -25,7 +25,7 @@ export default async function NoticiasPage() {
           <h1>O que está mexendo com o mercado</h1>
           <p className="lead">
             As principais manchetes de economia e investimentos do InfoMoney, da Bloomberg Línea e do Google News,
-            atualizadas a cada 15 minutos. Clique para ler a matéria completa no site original.
+            atualizadas a cada poucos minutos. Clique para ler a matéria completa no site original.
           </p>
         </div>
       </section>

@@ -116,7 +116,7 @@ export function CourseLibrary({ courses }: { courses: Course[] }) {
                   <button type="button" className="link-btn" onClick={() => reset(course.lessons.map((_, i) => key(course, i)))}>Reiniciar progresso</button>
                 </nav>
 
-                <article className="lesson">
+                <article className="lesson" key={L.id}>
                   <p className="lesson-meta">Aula {lesson + 1} de {course.lessons.length} · {L.minutes} min de leitura</p>
                   <h4 ref={title} tabIndex={-1}>{L.title}</h4>
                   {L.body.map((p, i) => <p key={i}>{p}</p>)}

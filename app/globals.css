@@ -2399,3 +2399,29 @@ html[data-motion="off"] .ws *, html[data-motion="off"] .ws *::before { animation
 @media (prefers-reduced-motion: reduce) { .nl-seal { animation: none; } }
 .cta .lead { margin-left: auto; margin-right: auto; }
 .gx-simonly { font-size: 0.78rem; }
+
+/* ───────── Transições entre páginas e telas ───────── */
+/* Saída: a página atual esmaece enquanto a próxima carrega; entrada: a nova sobe suavemente */
+main#conteudo { transition: opacity 180ms var(--ease-in-out, ease), filter 180ms var(--ease-in-out, ease), transform 180ms var(--ease-in-out, ease); }
+main#conteudo.route-leave { opacity: .35; filter: blur(2px) saturate(.7); transform: translateY(-4px); pointer-events: none; }
+main#conteudo.route-enter { animation: route-in 320ms var(--ease-out, ease-out) both; }
+@keyframes route-in { from { opacity: 0; transform: translateY(10px); filter: blur(3px); } }
+/* Barra de progresso no topo durante a troca */
+.route-bar { position: fixed; top: 0; left: 0; z-index: 200; height: 2px; width: 100%; pointer-events: none; opacity: 0;
+  background: linear-gradient(90deg, transparent, var(--accent) 40%, #a5f3fc 60%, transparent); background-size: 50% 100%; background-repeat: no-repeat;
+  transition: opacity 200ms ease; }
+.route-bar.is-on { opacity: 1; animation: route-bar 1s linear infinite; }
+@keyframes route-bar { from { background-position: -50% 0; } to { background-position: 150% 0; } }
+
+/* Botões que trocam a tela (abas, etapas, aulas, painéis): o conteúdo novo entra suavemente */
+[role="tabpanel"]:not([hidden]), .lesson, .pb-stepbody, .course-panel, .pb-dash, .ws-text, .ws-manual, .acc-panel:not([hidden]) {
+  animation: screen-in 260ms var(--ease-out, ease-out);
+}
+@keyframes screen-in { from { opacity: 0; transform: translateY(6px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  main#conteudo { transition: none; }
+  main#conteudo.route-leave { filter: none; transform: none; }
+  main#conteudo.route-enter, [role="tabpanel"], .lesson, .pb-stepbody, .course-panel, .pb-dash, .ws-text, .ws-manual, .acc-panel { animation: none; }
+}
+html[data-motion="off"] main#conteudo.route-leave { filter: none; transform: none; }

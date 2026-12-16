@@ -165,6 +165,7 @@ export function PortfolioBuilder({ cdi, ipca }: { cdi?: number | null; ipca?: nu
             </li>
           ))}
         </ol>
+        <div className="pb-stepbody" key={step}>
         <h2 className="h3">{current.title}</h2>
         <p className="muted">{current.intro}</p>
 
@@ -207,6 +208,7 @@ export function PortfolioBuilder({ cdi, ipca }: { cdi?: number | null; ipca?: nu
             </div>
           );
         })}
+        </div>
 
         <div className="pb-nav">
           <button type="button" className="btn btn-ghost" onClick={() => setStep((s) => Math.max(0, s - 1))} disabled={step === 0}>Voltar</button>

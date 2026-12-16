@@ -27,22 +27,53 @@ const FEEDS: Feed[] = [
   { url: GN("search?q=" + encodeURIComponent('("fundos imobiliários" OR FIIs OR IFIX OR bitcoin OR criptomoedas) when:1d')), source: "Google News" },
 ];
 
+/** Regras em texto minúsculo e sem acentos (o \b do JavaScript não reconhece letras acentuadas). */
 const TOPIC_RULES: Array<[NewsTopic, RegExp]> = [
-  ["Cripto", /\b(cripto(?!grafi)\w*|bitcoin|btc|ethereum|ether|stablecoin|blockchain|solana)\b/i],
-  ["Fundos imobiliários", /\b(fii|fiis|fundos? imobili\w+|fiagro|ifix)\b/i],
-  ["Juros e inflação", /\b(selic|copom|juros|ipca|infla\w+|banco central|tesouro direto|renda fixa|cdi|cdb|lci|lca|deb[eê]ntures?|galípolo)\b/i],
-  ["Câmbio e internacional", /\b(d[oó]lar|c[aâ]mbio|fed|wall street|nasdaq|s&p|china|eua|estados unidos|europa|trump|petr[oó]leo|brent)\b/i],
-  ["Bolsa e empresas", /\b(ibovespa|bolsa|a[cç][oõ]es|b3|dividendos?|lucro|balan[cç]o|ipo|resultados?|[A-Z]{4}(3|4|11)\b)/i],
+  ["Cripto", /\b(cripto(?!grafi)[a-z]*|bitcoin|btc|ethereum|ether|stablecoins?|blockchain|solana|binance|tether|usdt)\b/],
+  ["Fundos imobiliários", /\b(fii|fiis|fundos? imobiliarios?|fiagro|ifix)\b/],
+  ["Juros e inflação", /\b(selic|copom|juros|ipca|ipc-s|igp-m|inflac[a-z]*|banco central|tesouro direto|renda fixa|cdi|cdbs?|lcis?|lcas?|debentures?|galipolo|boletim focus)\b/],
+  ["Câmbio e internacional", /\b(dolar|cambio|yuan|euro|iene|fed|wall street|nasdaq|s&p|dow jones|china|eua|estados unidos|europa|trump|petroleo|brent|treasur[a-z]*)\b/],
+  ["Bolsa e empresas", /\b(ibovespa|bolsas?(?! familia)|acoes|b3|dividendos?|lucro|balanco|ipo|resultados?|fato relevante)\b/],
 ];
+/** Código de negociação (sensível a maiúsculas, no texto original). */
+const TICKER = /\b([A-Z]{4})(3|4|5|6|11)\b/g;
+/** Units e ETFs com final 11 que não são FIIs. */
+const NOT_FII = new Set(["TAEE", "SANB", "KLBN", "ALUP", "ENGI", "SAPR", "BPAC", "BOVA", "BOVV", "IVVB", "SMAL", "HASH", "DIVO", "NASD", "GOLD", "XINA", "BRAX", "ECOO", "SPXI", "TRPL", "BBSE", "IGTI", "RNEW", "STBP", "AZEV", "CPLE"]);
+const FII_HINT = /\b(dividendos?|rendimentos?|yield|cotistas?|emissao|aluguel|imoveis?|galpao|galpoes|lajes|salas|shopping|cri)\b/;
 
-const ECONOMY = /\b(pib|economia|fiscal|arrecada\w+|desemprego|emprego|varejo|ind[uú]stria|investimentos?|mercado financeiro|or[cç]amento|haddad|durigan|tribut\w+|impostos?|al[ií]quota|cbs|ibs|startups?|unic[oó]rnio|aporte|energia|empresas?|neg[oó]cios?|bancos?|cr[eé]dito|fmi)\b/i;
+const ECONOMY = /\b(pib|economia|fiscal|arrecada[a-z]*|desemprego|emprego|varejo|industria|investimentos?|mercado financeiro|orcamento|haddad|durigan|tribut[a-z]*|impostos?|aliquota|cbs|ibs|startups?|unicornio|aporte|energia|empresas?|negocios?|bancos?|credito|fmi|big techs?)\b/;
 /** Assuntos fora de finanças que os feeds gerais publicam (esporte, agenda, entretenimento). */
-const OFF_TOPIC = /\b(onde assistir|futebol|champions league|campeonato|esportes?|jogos de hoje|novela|celebridades?|hor[oó]scopo)\b/i;
+const OFF_TOPIC = /\b(onde assistir|futebol|champions league|campeonato|esportes?|jogos de hoje|novela|celebridades?|horoscopo)\b/;
+/** Manchete em inglês (alguns veículos estrangeiros aparecem na busca em português). */
+const EN = /\b(the|and|of|to|on|in|with|for|after|hits|as|its|is)\b/g;
+const PT = /\b(de|da|do|das|dos|e|em|com|para|que|o|a|os|as|no|na|ao|se|por)\b/g;
+const isEnglish = (title: string) => (title.toLowerCase().match(EN)?.length ?? 0) >= 2 && (title.toLowerCase().match(PT)?.length ?? 0) === 0;
 
-function classify(text: string): { topic: NewsTopic; relevant: boolean } {
-  if (OFF_TOPIC.test(text)) return { topic: "Economia", relevant: false };
-  for (const [topic, re] of TOPIC_RULES) if (re.test(text)) return { topic, relevant: true };
-  return { topic: "Economia", relevant: ECONOMY.test(text) };
+const plain = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+/** Tema pelo primeiro assunto citado (o título manda; resumo e categorias só desempatam quando o título não diz nada). */
+function topicOf(raw: string): { topic: NewsTopic; at: number } | null {
+  const t = plain(raw);
+  let best: { topic: NewsTopic; at: number } | null = null;
+  for (const [topic, re] of TOPIC_RULES) {
+    const m = re.exec(t);
+    // Cripto é o tema mais específico: se aparece, prevalece (ex.: "Banco Central cria regras para criptomoedas")
+    if (m && (!best || m.index < best.at || topic === "Cripto")) best = { topic, at: topic === "Cripto" ? -1 : m.index };
+  }
+  for (const m of raw.matchAll(TICKER)) {
+    const fii = m[2] === "11" && !NOT_FII.has(m[1]) && FII_HINT.test(t);
+    const topic: NewsTopic = fii ? "Fundos imobiliários" : "Bolsa e empresas";
+    if (!best || m.index! < best.at || (fii && best.topic === "Bolsa e empresas")) best = { topic, at: m.index! };
+  }
+  return best;
+}
+
+function classify(title: string, rest: string): { topic: NewsTopic; relevant: boolean } {
+  const all = `${title} ${rest}`;
+  if (OFF_TOPIC.test(plain(all)) || isEnglish(title)) return { topic: "Economia", relevant: false };
+  const hit = topicOf(title) ?? topicOf(rest);
+  if (hit) return { topic: hit.topic, relevant: true };
+  return { topic: "Economia", relevant: ECONOMY.test(plain(all)) };
 }
 
 const parser = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: "@_", textNodeName: "#text", cdataPropName: false });
@@ -60,7 +91,8 @@ const decode = (s: string) =>
     .replace(/&#8230;/g, "…")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
-    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
     .replace(/\s+/g, " ")
     .trim();
 
@@ -97,7 +129,7 @@ async function fetchFeed(feed: Feed): Promise<NewsItem[]> {
     if (feed.source === "Google News") {
       publisher = decode(text(it.source)) || "Google News";
       // Títulos do Google News terminam com " - Veículo"
-      if (title.endsWith(` - ${publisher}`)) title = title.slice(0, -(publisher.length + 3));
+      while (title.endsWith(` - ${publisher}`)) title = title.slice(0, -(publisher.length + 3));
     } else {
       summary = truncate(decode(text(it.description)).replace(/\s*The post .* appeared first on .*$/i, ""), 220);
     }
@@ -115,7 +147,7 @@ async function fetchFeed(feed: Feed): Promise<NewsItem[]> {
         publishedAt: date.toISOString(),
         summary,
         rank,
-        ...classify(`${title} ${summary} ${categories} ${section}`),
+        ...classify(title, `${summary} ${categories} ${section}`),
       },
     ];
   });
