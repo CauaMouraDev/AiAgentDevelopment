@@ -1,6 +1,7 @@
 import { getTesouroBonds } from "@/lib/tesouro";
 import { getDailyCloses, getDollarSeries, getIbovDaily, getListedAssets, getMacroHistory, getMacroIndicators } from "@/lib/market";
 import { RADAR } from "@/content/radar";
+import { COURSES } from "@/content/cursos";
 import { PageFxCanvas, type FxCurve, type FxData } from "./PageFxCanvas";
 
 const br = (v: number, d = 2) => v.toFixed(d).replace(".", ",");
@@ -89,7 +90,25 @@ async function cityData(): Promise<FxData | undefined> {
   return bars.length >= 8 ? { bars } : undefined;
 }
 
-const LOADERS = { curve: curveData, rain: rainData, index: indexData, macro: macroData, scatter: scatterData, city: cityData, curve3d: curveData };
+async function orbitData(): Promise<FxData | undefined> {
+  const [r, macro] = await Promise.all([getTesouroBonds().catch(() => null), getMacroIndicators().catch(() => null)]);
+  if (!r?.ok) return undefined;
+  const now = Date.now();
+  const bonds = r.data.bonds
+    // Renda+ e Educa+ têm dezenas de vencimentos e poluiriam a cena: ficam os títulos de prateleira
+    .filter((b) => b.buyRate > 0 && !/Renda\+|Educa\+/i.test(b.name))
+    .map((b) => ({ label: b.name.replace(/^Tesouro /, "").toUpperCase(), kind: (["Selic", "Prefixado", "IPCA+"].includes(b.indexer) ? b.indexer : "Outro") as "Selic" | "Prefixado" | "IPCA+" | "Outro", years: (Date.parse(b.maturity) - now) / (365.25 * 864e5), rate: b.buyRate }))
+    .filter((b) => b.years > 0.05);
+  return bonds.length >= 3 ? { bonds, cdi: macro?.cdi.ok ? macro.cdi.data.value : null, asOf: r.data.referenceDate.split("-").reverse().slice(0, 2).join("/") } : undefined;
+}
+
+async function graphData(): Promise<FxData | undefined> {
+  return { courses: COURSES.map((c) => ({ title: c.title, level: c.level, lessons: c.lessons.length })) };
+}
+
+const flowData = async (): Promise<FxData | undefined> => undefined;
+
+const LOADERS = { curve: curveData, rain: rainData, index: indexData, macro: macroData, scatter: scatterData, city: cityData, curve3d: curveData, orbit: orbitData, flow: flowData, graph: graphData };
 
 /** Cena de fundo do topo das páginas, alimentada por dados reais (sem eles, não desenha números inventados). */
 export async function PageFx({ variant }: { variant: keyof typeof LOADERS }) {

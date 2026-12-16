@@ -51,7 +51,10 @@ export type FxCurve = { label: string; pts: Array<{ year: string; t: number; v: 
 export type FxData = {
   curves?: FxCurve[]; ticks?: Array<{ txt: string; dir: "up" | "down" | "flat" }>; asOf?: string;
   candles?: FxCandle[]; months?: FxMonth[]; points?: FxPoint[]; cdi?: number | null; bars?: FxBar[];
+  bonds?: FxBond[]; courses?: FxCourse[];
 };
+export type FxBond = { label: string; kind: "Selic" | "Prefixado" | "IPCA+" | "Outro"; years: number; rate: number };
+export type FxCourse = { title: string; level: number; lessons: number };
 
 /** Curvas reais (Prefixado e IPCA+) do Tesouro Direto, alternando com fade. Sem dados, só a forma, sem números. */
 function curveScene(data?: FxData): Scene {
@@ -116,7 +119,9 @@ function rainScene(data?: FxData): Scene {
   const make = (W: number, H: number, y?: number): Drop => {
     const tk = ticks.length ? ticks[(rnd() * ticks.length) | 0] : null;
     const txt = tk ? `${tk.dir === "up" ? "▲ " : tk.dir === "down" ? "▼ " : ""}${tk.txt}` : WORDS[(rnd() * WORDS.length) | 0];
-    return { x: W * (W > 760 ? 0.6 : 0) + rnd() * W * (W > 760 ? 0.38 : 1), y: y ?? -20 - rnd() * H, v: 0.012 + rnd() * 0.03,
+    // Em telas largas a chuva corre pelas margens, para não passar atrás do texto centralizado
+    const side = rnd() < 0.5;
+    return { x: W > 760 ? (side ? W * 0.015 : W * 0.82) + rnd() * W * 0.16 : rnd() * W, y: y ?? -20 - rnd() * H, v: 0.012 + rnd() * 0.03,
       txt, up: tk?.dir === "up", a: 0.25 + rnd() * 0.55 };
   };
   return {
@@ -455,6 +460,208 @@ function curve3dScene(data?: FxData): Scene {
   };
 }
 
+// ───────────────────────── Investimentos: órbita de taxas ─────────────────────────
+
+/**
+ * Cada título do Tesouro Direto de agora é um corpo em órbita: o raio é o prazo até o vencimento,
+ * a cor é o indexador e o rótulo traz a taxa real publicada. Títulos longos giram mais devagar, como planetas distantes.
+ */
+function orbitScene(data?: FxData): Scene {
+  const bonds = (data?.bonds ?? []).filter((b) => b.years > 0).sort((a, b) => a.years - b.years);
+  const maxY = bonds.length ? Math.max(...bonds.map((b) => b.years)) : 30;
+  const COL: Record<FxBond["kind"], string> = { Selic: C.good, Prefixado: C.acc, "IPCA+": C.amber, Outro: "196, 181, 253" };
+  const R = (y: number) => 0.35 + (Math.sqrt(y) / Math.sqrt(maxY)) * 2.25;
+  const phase0 = bonds.map((_, i) => (i * 2.399963) % (Math.PI * 2)); // ângulo áureo: espalha sem sobrepor
+  return {
+    draw(ctx, W, H, t) {
+      ctx.clearRect(0, 0, W, H);
+      const cam = camera(W, H, 0, 0, 1.05, 0.5);
+      cam.a = 0; if (W > 760) cam.ox = W * 0.8;
+      const tt = t < 0 ? 0 : t;
+      // núcleo: o CDI/Selic de hoje como estrela central
+      const c0 = proj([0, 0, 0], cam);
+      const glow = ctx.createRadialGradient(c0[0], c0[1], 0, c0[0], c0[1], 46);
+      glow.addColorStop(0, `rgba(${C.acc}, 0.55)`); glow.addColorStop(1, `rgba(${C.acc}, 0)`);
+      ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(c0[0], c0[1], 46, 0, Math.PI * 2); ctx.fill();
+      ctx.font = MONO; ctx.textAlign = "center"; ctx.fillStyle = `rgba(${C.acc}, 0.9)`;
+      ctx.fillText(data?.cdi != null ? `CDI ${nf(data.cdi, 2)}%` : "HOJE", c0[0], c0[1] + 4);
+      // anéis de prazo de referência
+      for (const y of [1, 5, 10, 20].filter((v) => v <= maxY * 1.05)) {
+        ctx.strokeStyle = `rgba(${C.acc}, 0.08)`; ctx.setLineDash([2, 5]); ctx.beginPath();
+        for (let i = 0; i <= 72; i++) { const a = (i / 72) * Math.PI * 2, q = proj([Math.cos(a) * R(y), 0, Math.sin(a) * R(y)], cam); if (i) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); }
+        ctx.stroke(); ctx.setLineDash([]);
+        const q = proj([R(y), 0, 0], cam);
+        ctx.fillStyle = `rgba(${C.acc}, 0.35)`; ctx.textAlign = "left"; ctx.fillText(`${y} ${y === 1 ? "ANO" : "ANOS"}`, q[0] + 4, q[1] - 3);
+      }
+      // corpos (de trás para frente, para a profundidade ficar certa)
+      const items = bonds.map((b, i) => {
+        const w = 0.00042 / Math.pow(b.years + 0.6, 0.75);
+        const a = phase0[i] + tt * w, r = R(b.years);
+        const p = proj([Math.cos(a) * r, 0.06 * Math.sin(a * 2), Math.sin(a) * r], cam);
+        return { b, p, r: 2.2 + Math.min(5, b.rate / 3) };
+      }).sort((x, y) => y.p[2] - x.p[2]);
+      const spot = t < 0 ? -1 : Math.floor(tt / 2600) % Math.max(1, bonds.length);
+      for (const { b, p, r } of items) {
+        const near = 1 - Math.max(0, Math.min(1, (p[2] + 2) / 4)) * 0.55;
+        const col = COL[b.kind];
+        ctx.fillStyle = `rgba(${col}, ${0.85 * near})`; ctx.beginPath(); ctx.arc(p[0], p[1], r * (0.7 + near * 0.5), 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = `rgba(${col}, ${0.25 * near})`; ctx.beginPath(); ctx.arc(p[0], p[1], r * 2.2, 0, Math.PI * 2); ctx.stroke();
+        const isSpot = bonds[spot] === b;
+        if (isSpot || (t < 0 && b === bonds.at(-1))) readout(ctx, p[0], p[1], [b.label, `${b.kind === "Selic" ? "Selic + " : b.kind === "IPCA+" ? "IPCA + " : ""}${nf(b.rate, 2)}%${b.kind === "Prefixado" ? " a.a." : ""}`, `vence em ${nf(b.years, 1)} anos`], 10, W - 10);
+      }
+      // legenda
+      const lx = W - 30, ly = H * 0.86;
+      ctx.font = MONO; ctx.textAlign = "right";
+      (["Selic", "Prefixado", "IPCA+"] as const).forEach((k, i) => { ctx.fillStyle = `rgba(${COL[k]}, 0.85)`; ctx.fillText(`● ${k.toUpperCase()}`, lx - i * 92, ly); });
+      header(ctx, `ÓRBITA DE TAXAS · TESOURO DIRETO AGORA · RAIO = PRAZO${data?.asOf ? ` · ${data.asOf}` : ""}`, W - 30, H * 0.2);
+    },
+  };
+}
+
+// ───────────────────────── Gestão: fluxo do bolso ─────────────────────────
+
+/**
+ * A renda do mês entra à esquerda e se divide em destinos. O canal das dívidas começa largo e vermelho
+ * e vai sendo consertado, enquanto reserva e investimentos engordam: a ideia do Índice FYP, sem números inventados.
+ */
+function flowScene(): Scene {
+  const DEST = [
+    { k: "ESSENCIAIS", col: C.acc, w0: 0.42, w1: 0.42 },
+    { k: "DÍVIDAS", col: C.bad, w0: 0.30, w1: 0.06 },
+    { k: "LAZER", col: "196, 181, 253", w0: 0.18, w1: 0.16 },
+    { k: "RESERVA", col: C.amber, w0: 0.06, w1: 0.16 },
+    { k: "INVESTIR", col: C.good, w0: 0.04, w1: 0.20 },
+  ];
+  type Dot = { lane: number; u: number; v: number; off: number };
+  let dots: Dot[] = [];
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  return {
+    init() { dots = Array.from({ length: 140 }, () => ({ lane: 0, u: rnd(), v: 0.00011 + rnd() * 0.00012, off: rnd() - 0.5 })); },
+    draw(ctx, W, H, t, dt) {
+      ctx.clearRect(0, 0, W, H);
+      const b0 = box(W, H), left = W > 760 ? W * 0.64 : b0.left, { right, top, bot } = b0;
+      const cyc = t < 0 ? 1 : (Math.sin((t / 16000) * Math.PI * 2 - Math.PI / 2) + 1) / 2; // 0 = bolso furado, 1 = consertado
+      const fix = ease(cyc);
+      const ws = DEST.map((d) => d.w0 + (d.w1 - d.w0) * fix);
+      const sum = ws.reduce((a, b) => a + b, 0);
+      const span = bot - top, srcX = left + 40, dstX = right - 96, srcH = span * 0.62, srcY = top + (span - srcH) / 2;
+      // fatias na origem e no destino
+      let so = srcY, dg = 0;
+      const gap = 10, dstSpan = span - gap * (DEST.length - 1);
+      const lanes = DEST.map((d, i) => {
+        const h = (ws[i] / sum) * srcH, hd = (ws[i] / sum) * dstSpan;
+        const l = { d, i, s0: so, s1: so + h, d0: top + dg, d1: top + dg + hd };
+        so += h; dg += hd + gap; return l;
+      });
+      const bez = (x0: number, y0: number, x1: number, y1: number, u: number) => {
+        const mx = (x0 + x1) / 2, a = 1 - u;
+        return [a * a * a * x0 + 3 * a * a * u * mx + 3 * a * u * u * mx + u * u * u * x1, a * a * a * y0 + 3 * a * a * u * y0 + 3 * a * u * u * y1 + u * u * u * y1];
+      };
+      // fonte: renda
+      ctx.fillStyle = `rgba(${C.acc}, 0.7)`; ctx.fillRect(srcX - 6, srcY, 6, srcH);
+      ctx.font = MONO; ctx.textAlign = "right"; ctx.fillStyle = `rgba(${C.acc}, 0.8)`;
+      ctx.fillText("RENDA", srcX - 12, srcY + srcH / 2 + 3);
+      for (const l of lanes) {
+        const col = l.d.col, leak = l.d.k === "DÍVIDAS";
+        ctx.beginPath();
+        ctx.moveTo(srcX, l.s0);
+        ctx.bezierCurveTo((srcX + dstX) / 2, l.s0, (srcX + dstX) / 2, l.d0, dstX, l.d0);
+        ctx.lineTo(dstX, l.d1);
+        ctx.bezierCurveTo((srcX + dstX) / 2, l.d1, (srcX + dstX) / 2, l.s1, srcX, l.s1);
+        ctx.closePath();
+        const g = ctx.createLinearGradient(srcX, 0, dstX, 0);
+        g.addColorStop(0, `rgba(${col}, 0.05)`); g.addColorStop(1, `rgba(${col}, ${leak ? 0.22 * (1 - fix) + 0.06 : 0.2})`);
+        ctx.fillStyle = g; ctx.fill();
+        ctx.fillStyle = `rgba(${col}, 0.85)`; ctx.fillRect(dstX, l.d0, 4, Math.max(1, l.d1 - l.d0));
+        ctx.textAlign = "left"; ctx.fillStyle = `rgba(${col}, ${leak ? 0.5 + 0.4 * (1 - fix) : 0.85})`;
+        ctx.fillText(l.d.k, dstX + 10, (l.d0 + l.d1) / 2 + 3);
+        if (leak && fix < 0.6 && t >= 0) {
+          // gotas vazando do canal das dívidas (juros comendo a renda)
+          for (let k = 0; k < 3; k++) {
+            const ph = ((t / 900 + k / 3) % 1), x = dstX - 30 - k * 40, y = l.d1 + ph * 34;
+            ctx.fillStyle = `rgba(${C.bad}, ${(1 - ph) * 0.6 * (1 - fix / 0.6)})`; ctx.fillRect(x, y, 2, 5);
+          }
+        }
+      }
+      // partículas: escolhem o canal pelo peso atual
+      if (t >= 0) for (const p of dots) {
+        p.u += p.v * dt;
+        if (p.u > 1) { p.u = 0; let r = rnd() * sum, i = 0; while (i < ws.length - 1 && (r -= ws[i]) > 0) i++; p.lane = i; p.off = rnd() - 0.5; }
+        const l = lanes[p.lane];
+        const [x, y] = bez(srcX, (l.s0 + l.s1) / 2 + p.off * (l.s1 - l.s0) * 0.8, dstX, (l.d0 + l.d1) / 2 + p.off * (l.d1 - l.d0) * 0.8, p.u);
+        ctx.fillStyle = `rgba(${l.d.col}, ${0.75 * Math.sin(p.u * Math.PI)})`; ctx.fillRect(x - 1, y - 1, 2.4, 2.4);
+      }
+      ctx.textAlign = "right"; ctx.font = MONO; ctx.fillStyle = `rgba(${C.acc}, 0.5)`;
+      ctx.fillText(fix > 0.85 ? "BOLSO CONSERTADO" : fix < 0.15 ? "BOLSO FURADO" : "CONSERTANDO...", right, bot + 22);
+      header(ctx, "FLUXO DO BOLSO · PARA ONDE VAI A RENDA DO MÊS · ILUSTRATIVO", W - 30, H * 0.2);
+    },
+  };
+}
+
+// ───────────────────────── Estudos: constelação da trilha ─────────────────────────
+
+/** Os cursos reais do site como estrelas por nível; um pulso percorre a trilha do iniciante ao avançado e acende cada curso. */
+function graphScene(data?: FxData): Scene {
+  const cs = data?.courses ?? [];
+  const levels = [...new Set(cs.map((c) => c.level))].sort((a, b) => a - b);
+  return {
+    draw(ctx, W, H, t) {
+      ctx.clearRect(0, 0, W, H);
+      if (!cs.length) return;
+      const b0 = box(W, H), left = W > 760 ? W * 0.62 : b0.left, { right, top, bot } = b0;
+      const pos = cs.map((c, i) => {
+        const li = levels.indexOf(c.level), same = cs.filter((x) => x.level === c.level), k = same.indexOf(c);
+        const x = left + 30 + (li / Math.max(1, levels.length - 1)) * (right - left - 140);
+        const y = top + ((k + 1) / (same.length + 1)) * (bot - top) + Math.sin(i * 1.7 + (t < 0 ? 0 : t / 2400)) * 4;
+        return { x, y, c, i };
+      });
+      const order = [...pos].sort((a, b) => a.c.level - b.c.level || a.i - b.i);
+      const cyc = t < 0 ? order.length : ((t / 1700) % (order.length + 3));
+      // ligações entre níveis vizinhos
+      for (const a of pos) for (const b of pos) {
+        if (levels.indexOf(b.c.level) !== levels.indexOf(a.c.level) + 1) continue;
+        const lit = order.indexOf(b) < cyc;
+        ctx.strokeStyle = `rgba(${C.acc}, ${lit ? 0.22 : 0.07})`; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+      }
+      // pulso viajando pela trilha
+      if (t >= 0) {
+        const k = Math.floor(cyc), f = cyc - k;
+        if (k + 1 < order.length) {
+          const a = order[k], b = order[k + 1], x = a.x + (b.x - a.x) * ease(f), y = a.y + (b.y - a.y) * ease(f);
+          const g = ctx.createRadialGradient(x, y, 0, x, y, 14); g.addColorStop(0, `rgba(${C.acc}, 0.9)`); g.addColorStop(1, `rgba(${C.acc}, 0)`);
+          ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, 14, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      ctx.font = MONO;
+      for (const p of pos) {
+        const lit = order.indexOf(p) < cyc, col = p.c.level <= 1 ? C.good : p.c.level === 2 ? C.acc : C.amber;
+        const r = 3 + Math.min(6, p.c.lessons * 0.8);
+        // satélites: uma lua por aula
+        for (let j = 0; j < p.c.lessons; j++) {
+          const a = (j / p.c.lessons) * Math.PI * 2 + (t < 0 ? 0 : t / 5000);
+          ctx.fillStyle = `rgba(${col}, ${lit ? 0.6 : 0.18})`; ctx.fillRect(p.x + Math.cos(a) * (r + 7) - 1, p.y + Math.sin(a) * (r + 7) - 1, 2, 2);
+        }
+        ctx.fillStyle = `rgba(${col}, ${lit ? 0.95 : 0.3})`; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill();
+        if (lit && !NO_TEXT && (t < 0 ? p === order.at(-1) : order.indexOf(p) === Math.floor(cyc) - 1)) {
+          const name = p.c.title.split(":")[0];
+          ctx.textAlign = "left"; ctx.fillStyle = "rgba(226, 236, 248, 0.92)";
+          const label = name.length > 30 ? name.slice(0, 29) + "…" : name;
+          const lw = ctx.measureText(label).width;
+          ctx.textAlign = p.x + r + 12 + lw > right ? "right" : "left";
+          ctx.fillText(label, ctx.textAlign === "right" ? p.x - r - 12 : p.x + r + 12, p.y + 3);
+        }
+      }
+      levels.forEach((lv, i) => {
+        const x = left + 30 + (i / Math.max(1, levels.length - 1)) * (right - left - 140);
+        ctx.textAlign = "center"; ctx.fillStyle = `rgba(${C.acc}, 0.45)`;
+        ctx.fillText(lv <= 1 ? "INICIANTE" : lv === 2 ? "INTERMEDIÁRIO" : "AVANÇADO", x, bot + 24);
+      });
+      header(ctx, `CONSTELAÇÃO DA TRILHA · ${cs.length} CURSOS · ${cs.reduce((a, c) => a + c.lessons, 0)} AULAS`, W - 30, H * 0.2);
+    },
+  };
+}
+
 /** No celular a cena fica atrás do texto da página: só as linhas, sem números nem rótulos. */
 const linesOnlyOnPhone = (make: (d?: FxData) => Scene) => (d?: FxData): Scene => {
   const sc = make(d);
@@ -471,6 +678,7 @@ const linesOnlyOnPhone = (make: (d?: FxData) => Scene) => (d?: FxData): Scene =>
 const SCENES = {
   curve: curveScene, rain: rainScene, index: linesOnlyOnPhone(indexScene), macro: linesOnlyOnPhone(macroScene), scatter: linesOnlyOnPhone(scatterScene),
   city: linesOnlyOnPhone(cityScene), curve3d: linesOnlyOnPhone(curve3dScene),
+  orbit: linesOnlyOnPhone(orbitScene), flow: linesOnlyOnPhone(flowScene), graph: linesOnlyOnPhone(graphScene),
 };
 
 /** Cena de fundo do topo das páginas. Todo número exibido vem de dado real (Tesouro Direto, Banco Central, B3). */
