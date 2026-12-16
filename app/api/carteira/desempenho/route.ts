@@ -10,6 +10,8 @@ export type PerfAsset = {
   w52High: number | null; w52Low: number | null; vol: number | null; spark: number[];
   /** Proventos com data ex nos últimos 12 meses (R$ por ação/cota) e dividend yield sobre o preço atual; null sem histórico na fonte. */
   div12: number | null; dy12: number | null;
+  /** Retorno total em 12 meses: variação do preço + proventos com data ex no período, sobre o preço de 12 meses atrás (sem reinvestir). */
+  tr12: number | null;
 };
 export type PerfCrypto = { price: number; time: string | null; day: number | null; marketCap: number | null; source: string };
 export type PerfResponse = {
@@ -78,6 +80,15 @@ export async function GET(req: Request) {
       vol,
       spark: closes.filter((_, j) => j % step === 0).map((k) => k.c).concat(q ? [q.price] : []),
       div12, dy12: div12 != null ? (div12 / last) * 100 : null,
+      tr12: (() => {
+        if (closes.length <= 200 || !ev) return null;
+        const t0 = Date.now() - 365 * 86400e3;
+        const base = [...closes].reverse().find((k) => k.t <= t0);
+        if (!base) return null;
+        const from = new Date(base.t).toISOString().slice(0, 10);
+        const paid = ev.filter((e) => e.exDate > from).reduce((a, e) => a + e.amount, 0);
+        return ((last + paid) / base.c - 1) * 100;
+      })(),
     };
   });
 

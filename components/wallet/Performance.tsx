@@ -84,7 +84,7 @@ export function Performance({ holdings, labelOf = (h) => kindLabel(h.kind), perf
           <div className="ws-table-wrap" role="region" aria-label="Desempenho de bolsa" tabIndex={0}>
             <table className="ws-table pf-table">
               <thead><tr>
-                <th scope="col">Ativo</th><th scope="col">Preço</th><th scope="col">Dia</th><th scope="col">1 mês</th><th scope="col">12 meses</th><th scope="col">No ano</th>
+                <th scope="col">Ativo</th><th scope="col">Preço</th><th scope="col">Dia</th><th scope="col">1 mês</th><th scope="col">12 meses</th><th scope="col"><abbr title="Retorno total: variação do preço + proventos recebidos nos últimos 12 meses">Total 12m</abbr></th><th scope="col">No ano</th>
                 <th scope="col"><abbr title="Dividend yield: proventos com data ex nos últimos 12 meses ÷ preço atual">DY 12m</abbr></th><th scope="col">Vol. anual</th><th scope="col">Faixa de 52 semanas</th><th scope="col">1 ano</th><th scope="col">Preço médio</th><th scope="col">Seu resultado</th>
               </tr></thead>
               <tbody>
@@ -97,6 +97,7 @@ export function Performance({ holdings, labelOf = (h) => kindLabel(h.kind), perf
                         <td className={`ws-num ${tone(a.day)}`}>{pct(a.day)}</td>
                         <td className={`ws-num ${tone(a.m1)}`}>{pct(a.m1)}</td>
                         <td className={`ws-num ${tone(a.m12)}`}>{pct(a.m12)}</td>
+                        <td className={`ws-num ${tone(a.tr12)}`} title={a.tr12 != null ? "Preço + proventos com data ex no período, sem reinvestir" : "Sem histórico de 12 meses ou de proventos na fonte"}>{pct(a.tr12)}</td>
                         <td className={`ws-num ${tone(a.ytd)}`}>{pct(a.ytd)}</td>
                         <td className="ws-num" title={a.div12 != null ? `R$ ${a.div12.toLocaleString("pt-BR", { maximumFractionDigits: 4 })} por ${h.kind === "fii" ? "cota" : "ação"} em 12 meses` : "Sem histórico de proventos na fonte"}>
                           {a.dy12 != null ? <>{pct(a.dy12, false)}{h.qty && a.div12 ? <small className="dim">{brl(a.div12 * h.qty)}/12m</small> : null}</> : "—"}
@@ -105,7 +106,7 @@ export function Performance({ holdings, labelOf = (h) => kindLabel(h.kind), perf
                         <td><Range low={a.w52Low} high={a.w52High} price={a.price} /></td>
                         <td><Spark data={a.spark} /></td>
                       </>
-                    ) : <td colSpan={9} className="dim">{state === "loading" ? "Buscando cotação..." : "Cotação indisponível para este código agora."}</td>}
+                    ) : <td colSpan={10} className="dim">{state === "loading" ? "Buscando cotação..." : "Cotação indisponível para este código agora."}</td>}
                     <td className="ws-num">{h.avgPrice ? brl(h.avgPrice) : <span className="pf-ask">informe na tabela acima</span>}</td>
                     <td className={`ws-num ${tone(res)}`}>{res != null ? <>{brl(res)}<small>{pct(resPct)}{pos != null ? ` · posição ${brl(pos, 0)}` : ""}</small></> : "—"}</td>
                   </tr>
@@ -120,7 +121,7 @@ export function Performance({ holdings, labelOf = (h) => kindLabel(h.kind), perf
             ))}
           </div>
           {open && <div id="ad-panel"><AssetDossier key={open} symbol={open} qty={rv.filter((h) => h.name.toUpperCase() === open).reduce((a, h) => a + (h.qty ?? 0), 0) || null} /></div>}
-          <p className="ws-src dim">Preços: B3 via Yahoo Finance, com atraso de até 15 minutos exigido pela bolsa para dados gratuitos. Retornos pelo preço de fechamento (ajustado por desdobramentos), sem contar proventos. DY 12m: proventos com data ex nos últimos 12 meses ÷ preço atual (B3 via Yahoo Finance); embaixo, quanto sua quantidade teria recebido no período, bruto. É passado, não garante pagamentos futuros. Volatilidade: desvio-padrão dos retornos diários dos últimos 3 meses, anualizado.</p>
+          <p className="ws-src dim">Preços: B3 via Yahoo Finance, com atraso de até 15 minutos exigido pela bolsa para dados gratuitos. Retornos pelo preço de fechamento (ajustado por desdobramentos), sem contar proventos; a coluna Total 12m soma a variação do preço e os proventos com data ex no período, sem reinvestir, sobre o preço de 12 meses atrás. DY 12m: proventos com data ex nos últimos 12 meses ÷ preço atual (B3 via Yahoo Finance); embaixo, quanto sua quantidade teria recebido no período, bruto. É passado, não garante pagamentos futuros. Volatilidade: desvio-padrão dos retornos diários dos últimos 3 meses, anualizado.</p>
         </>
       )}
 
