@@ -73,7 +73,17 @@ const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const scale = (v: number, worst: number, best: number) => clamp((v - worst) / (best - worst), 0, 1);
 
 export type Pillar = { id: string; label: string; score: number; max: number; value: string; hint: string };
-export type Action = { id: string; title: string; detail: string; impact: string; apply: (d: WorkspaceData) => WorkspaceData; gain?: number };
+export type Action = {
+  id: string; title: string; detail: string; impact: string;
+  /** Estado projetado depois do passo (usado na simulação do índice). */
+  apply: (d: WorkspaceData) => WorkspaceData;
+  /**
+   * O que muda nos números da pessoa ao clicar em "Aplicar". `null` = passo que leva meses (juntar reserva ou caixa):
+   * só entra na simulação, para não registrar dinheiro que ainda não existe. Sem o campo, vale `apply`.
+   */
+  commit?: ((d: WorkspaceData) => WorkspaceData) | null;
+  gain?: number;
+};
 
 export type Diagnosis = {
   score: number; grade: "crítico" | "atenção" | "estável" | "saudável" | "blindado";
@@ -127,9 +137,9 @@ function diagnoseHousehold(mode: Mode, d: WorkspaceData, withActions: boolean): 
   const reserveTargetMonths = 6 + (mode === "familia" ? Math.min(6, dependents) : 0);
   const reserveTarget = (essential + debtPay) * reserveTargetMonths;
   const reserveMonths = essential + debtPay > 0 ? d.reserve / (essential + debtPay) : 0;
-  const dti = income > 0 ? debtPay / income : 1;
+  const dti = debtPay <= 0 ? 0 : income > 0 ? debtPay / income : 1;
   const expensive = d.debts.filter((x) => x.rate >= 4 && x.balance > 0);
-  const fixedRatio = income > 0 ? fixed / income : 1;
+  const fixedRatio = fixed <= 0 ? 0 : income > 0 ? fixed / income : 1;
   const goalsOk = d.goals.filter((g) => g.target > 0 && g.months > 0);
   const goalNeed = sum(goalsOk.map((g) => Math.max(0, g.target - g.saved) / g.months));
   const goalFeasible = goalsOk.length > 0 && leftover > 0 ? clamp(leftover / Math.max(1, goalNeed), 0, 1) : 0;
@@ -157,7 +167,7 @@ function diagnoseHousehold(mode: Mode, d: WorkspaceData, withActions: boolean): 
       const newRate = 2.5, oldInt = worst.balance * (worst.rate / 100), newInt = worst.balance * (newRate / 100);
       actions.push({
         id: "debt", title: `Troque a dívida "${worst.label}" por uma mais barata`,
-        detail: `Ela cobra ${worst.rate.toFixed(1).replace(".", ",")}% ao mês. Renegociar ou fazer a portabilidade para algo perto de ${newRate}% ao mês corta cerca de ${brl(oldInt - newInt)} de juros já no primeiro mês. Quite as dívidas da mais cara para a mais barata.`,
+        detail: `Ela cobra ${worst.rate.toFixed(1).replace(".", ",")}% ao mês. Renegociar ou fazer a portabilidade para algo perto de ${newRate}% ao mês corta cerca de ${brl(oldInt - newInt)} de juros já no primeiro mês. Quite as dívidas da mais cara para a mais barata.${/cart[aã]o|rotativ/i.test(worst.label) ? " No cartão, o rotativo só pode durar até a fatura seguinte; depois o banco precisa oferecer parcelamento com juros menores, e juros e encargos somados não podem passar do valor original da dívida (Lei 14.690/2023)." : ""}`,
         impact: `−${brl(oldInt - newInt)}/mês em juros`,
         apply: (x) => ({ ...x, debts: x.debts.map((y) => (y.id === worst.id ? { ...y, rate: newRate } : y)) }),
       });
@@ -191,6 +201,7 @@ function diagnoseHousehold(mode: Mode, d: WorkspaceData, withActions: boolean): 
         detail: `Programe ${brl(monthly)} por mês, no dia do pagamento, para uma aplicação de liquidez diária. Em ${months} meses você chega a ${brl(reserveTarget)} (${reserveTargetMonths} meses de gastos essenciais${mode === "familia" && dependents ? `, com 1 mês extra por dependente` : ""}).`,
         impact: `reserva completa em ${months} meses`,
         apply: (x) => ({ ...x, reserve: Math.min(reserveTarget, x.reserve + monthly * 12) }),
+        commit: null,
       });
     }
     // 5. Fixos
@@ -248,14 +259,19 @@ function diagnoseBusiness(d: WorkspaceData, withActions: boolean): Diagnosis {
     if (b.mixesAccounts) actions.push({
       id: "sep", title: "Separe as contas e defina um pró-labore fixo",
       detail: "Conta da empresa só para a empresa e um valor fixo por mês para você. Sem isso, não dá para saber se o negócio dá lucro.",
-      impact: "+15 pts em Separação", apply: (x) => ({ ...x, business: { ...x.business, mixesAccounts: false } }),
+      impact: "PF e PJ separadas", apply: (x) => ({ ...x, business: { ...x.business, mixesAccounts: false } }),
     });
-    if (cycle > 0) actions.push({
-      id: "cycle", title: "Encurte o ciclo financeiro",
-      detail: `Você recebe ${cycle} dias depois de pagar. Negociar 15 dias a mais com fornecedores ou incentivar pagamento à vista (Pix com desconto) libera cerca de ${brl((b.revenue / 30) * Math.min(15, cycle))} de caixa.`,
-      impact: `+${brl((b.revenue / 30) * Math.min(15, cycle))} de caixa`,
-      apply: (x) => ({ ...x, business: { ...x.business, payableDays: x.business.payableDays + Math.min(15, cycle), cash: x.business.cash + (x.business.revenue / 30) * Math.min(15, cycle) } }),
-    });
+    if (cycle > 0) {
+      // Receber antes libera de uma vez as vendas que estariam a receber nesses dias
+      const days = Math.min(15, cycle, b.receivableDays), freed = (b.revenue / 30) * days;
+      if (days > 0) actions.push({
+        id: "cycle", title: "Encurte o ciclo financeiro",
+        detail: `Você recebe ${cycle} dias depois de pagar. Receber ${days} dias antes (Pix ou boleto à vista com pequeno desconto, menos vendas a prazo) libera cerca de ${brl(freed)} de caixa uma única vez. Alongar o prazo com fornecedores ajuda no mesmo sentido.`,
+        impact: `+${brl(freed)} de caixa`,
+        apply: (x) => ({ ...x, business: { ...x.business, receivableDays: Math.max(0, x.business.receivableDays - days), cash: x.business.cash + freed } }),
+        commit: (x) => ({ ...x, business: { ...x.business, receivableDays: Math.max(0, x.business.receivableDays - days) } }),
+      });
+    }
     if (b.variablePct > 0) actions.push({
       id: "price", title: "Revise preço ou custo variável em 3 pontos",
       detail: `Cada 3 pontos de margem de contribuição valem ${brl(b.revenue * 0.03)} por mês. Reajuste preços dos itens com menor margem ou renegocie insumos.`,
@@ -274,6 +290,7 @@ function diagnoseBusiness(d: WorkspaceData, withActions: boolean): Diagnosis {
       detail: `Guarde ${brl(profit * 0.4)} por mês (40% do lucro) até ter 3 meses de custos (${brl(structure * 3)}) em aplicação de liquidez diária.`,
       impact: `3 meses de caixa em ${Math.ceil(Math.max(0, structure * 3 - b.cash) / Math.max(1, profit * 0.4))} meses`,
       apply: (x) => ({ ...x, business: { ...x.business, cash: Math.max(x.business.cash, structure * 3) } }),
+      commit: null,
     });
     const lk = leaksOf(d), lkTotal = sum(lk.map((l) => l.monthly));
     if (lkTotal > 0) actions.push({

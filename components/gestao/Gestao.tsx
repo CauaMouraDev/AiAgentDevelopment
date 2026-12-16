@@ -50,7 +50,8 @@ export function Gestao() {
   const [userId, setUserId] = useState<string | null>(null);
   const [sync, setSync] = useState<Sync>("local");
   const [savedAt, setSavedAt] = useState<number | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Um temporizador por modo: editar outro modo não cancela o salvamento pendente deste
+  const timers = useRef<Partial<Record<Mode, ReturnType<typeof setTimeout>>>>({});
   const tableOk = useRef(true);
 
   // Carrega do navegador e, se houver conta, do banco (o mais recente vence)
@@ -117,8 +118,8 @@ export function Gestao() {
       const space: Space = { ...cur, data: fn(cur.data), savedAt: Date.now() };
       const n = { ...s, spaces: { ...s.spaces, [mode]: space } };
       try { localStorage.setItem(KEY, JSON.stringify(n)); } catch {}
-      if (timer.current) clearTimeout(timer.current);
-      timer.current = setTimeout(() => persistCloud(mode, space), 1200);
+      clearTimeout(timers.current[mode]);
+      timers.current[mode] = setTimeout(() => persistCloud(mode, space), 1200);
       if (!userId) setSavedAt(Date.now());
       return n;
     });
@@ -254,7 +255,7 @@ function Workspace({ mode, data, onChange, onReset }: {
         </div>
         {!empty && <Ratios mode={mode} data={data} dx={dx} />}
         {!empty && <Plan actions={dx.actions} picked={picked} onToggle={(id) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]))}
-          onApply={(a) => { onChange(a.apply); setPicked((p) => p.filter((x) => x !== a.id)); }} />}
+          onApply={(a) => { if (a.commit === null) return; onChange(a.commit ?? a.apply); setPicked((p) => p.filter((x) => x !== a.id)); }} />}
         <p className="gx-legal dim">Ferramenta educacional. Os cálculos são estimativas a partir dos números que você digitou e não são recomendação de produto financeiro.</p>
       </aside>
     </div>
@@ -301,7 +302,9 @@ function Plan({ actions, picked, onToggle, onApply }: { actions: Action[]; picke
                   <span className="gx-chip">{a.impact}</span>
                   {(a.gain ?? 0) > 0 && <span className="gx-chip gx-gain">+{a.gain} pts</span>}
                   <label className="gx-sim"><input type="checkbox" checked={on} onChange={() => onToggle(a.id)} /> Simular</label>
-                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => onApply(a)}>Aplicar nos números</button>
+                  {a.commit === null
+                    ? <span className="dim gx-simonly">Leva alguns meses: atualize o valor guardado quando juntar</span>
+                    : <button type="button" className="btn btn-ghost btn-sm" onClick={() => onApply(a)}>Aplicar nos números</button>}
                 </div>
               </div>
             </li>

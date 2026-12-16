@@ -2395,3 +2395,4 @@ html[data-motion="off"] .ws *, html[data-motion="off"] .ws *::before { animation
 }
 @media (prefers-reduced-motion: reduce) { .nl-seal { animation: none; } }
 .cta .lead { margin-left: auto; margin-right: auto; }
+.gx-simonly { font-size: 0.78rem; }
