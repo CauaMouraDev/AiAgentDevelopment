@@ -84,6 +84,7 @@ export function AssetSheet({ symbol }: { symbol: string }) {
               <div><span>3 meses</span><strong className={tone(a.m3)}>{pct(a.m3)}</strong></div>
               <div><span>12 meses</span><strong className={tone(a.m12)}>{pct(a.m12)}</strong></div>
               <div><span>No ano</span><strong className={tone(a.ytd)}>{pct(a.ytd)}</strong></div>
+              <div><span>DY 12 meses</span><strong>{a.dy12 != null ? `${a.dy12.toFixed(2).replace(".", ",")}%` : "—"}</strong><small>{a.div12 ? `${brl(a.div12)} em proventos` : ""}</small></div>
               <div><span>Vol. anual (3m)</span><strong>{a.vol != null ? `${a.vol.toFixed(1).replace(".", ",")}%` : "—"}</strong></div>
               <div><span>Na faixa de 52 sem.</span><strong>{pos != null ? `${Math.round(pos * 100)}%` : "—"}</strong><small>{a.w52Low != null && a.w52High != null ? `${brl(a.w52Low)} – ${brl(a.w52High)}` : ""}</small></div>
             </div>

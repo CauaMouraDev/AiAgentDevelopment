@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getCryptoQuotes, getDailyCloses, getLiveQuotes, getMacroIndicators } from "@/lib/market";
+import { getCryptoQuotes, getDailyCloses, getDividends, getLiveQuotes, getMacroIndicators } from "@/lib/market";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 
 export const maxDuration = 30;
@@ -8,6 +8,8 @@ export type PerfAsset = {
   price: number; time: string; source: string; delayed: boolean;
   day: number | null; m1: number | null; m3: number | null; m12: number | null; ytd: number | null;
   w52High: number | null; w52Low: number | null; vol: number | null; spark: number[];
+  /** Proventos com data ex nos últimos 12 meses (R$ por ação/cota) e dividend yield sobre o preço atual; null sem histórico na fonte. */
+  div12: number | null; dy12: number | null;
 };
 export type PerfCrypto = { price: number; time: string | null; day: number | null; marketCap: number | null; source: string };
 export type PerfResponse = {
@@ -35,12 +37,14 @@ export async function GET(req: Request) {
   const rv = [...new Set((sp.get("rv") ?? "").toUpperCase().split(",").map((s) => s.trim()).filter((s) => /^[A-Z]{4}\d{1,2}B?$/.test(s)))].slice(0, 40);
   const cr = [...new Set((sp.get("cr") ?? "").toLowerCase().split(",").map((s) => s.trim()).filter((s) => /^[a-z0-9-]{2,64}$/.test(s)))].slice(0, 25);
 
-  const [live, daily, crypto, macro] = await Promise.all([
+  const [live, daily, crypto, macro, divs] = await Promise.all([
     rv.length ? getLiveQuotes(rv, 30).catch(() => ({} as Awaited<ReturnType<typeof getLiveQuotes>>)) : Promise.resolve({} as Awaited<ReturnType<typeof getLiveQuotes>>),
     Promise.all(rv.map((t) => getDailyCloses(t))),
     cr.length ? getCryptoQuotes(cr) : Promise.resolve(null),
     getMacroIndicators(),
+    Promise.all(rv.map((t) => getDividends(t).catch(() => null))),
   ]);
+  const cut = new Date(Date.now() - 365 * 86400e3).toISOString().slice(0, 10);
 
   const assets: Record<string, PerfAsset> = {};
   rv.forEach((t, i) => {
@@ -58,6 +62,8 @@ export async function GET(req: Request) {
       vol = Math.sqrt(r.reduce((a, b) => a + (b - m) ** 2, 0) / (r.length - 1)) * Math.sqrt(252) * 100;
     }
     const step = Math.max(1, Math.floor(closes.length / 60));
+    const ev = divs[i]?.events;
+    const div12 = ev && ev.length ? ev.filter((e) => e.exDate >= cut).reduce((a, e) => a + e.amount, 0) : null;
     assets[t] = {
       price: last,
       time: q?.time ?? new Date(closes.at(-1)!.t).toISOString(),
@@ -71,6 +77,7 @@ export async function GET(req: Request) {
       w52Low: closes.length ? Math.min(last, ...closes.map((k) => k.c)) : q?.w52Low ?? null,
       vol,
       spark: closes.filter((_, j) => j % step === 0).map((k) => k.c).concat(q ? [q.price] : []),
+      div12, dy12: div12 != null ? (div12 / last) * 100 : null,
     };
   });
 
