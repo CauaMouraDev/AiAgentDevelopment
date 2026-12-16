@@ -165,7 +165,7 @@ function tidy(sections: Section[], type: "acao" | "fii", notes: string[]): Secti
       x.pairs = x.pairs.filter((p) => !(/div\. yield|dividendo\/cota|rend\. distribu/i.test(p.label) && zero(p.value)));
       if (x.pairs.length < before) dropped = true;
     }
-    if (dropped) notes.push("A fonte não registra rendimentos distribuídos por este fundo (comum em Fiagros e FI-Infra). Confira os informes mensais e o histórico de rendimentos no FNET da B3, no link abaixo.");
+    if (dropped) notes.push("Nesta fonte, os campos de rendimento distribuído e dividend yield do fundo aparecem zerados, o que não reflete os pagamentos. Por isso foram omitidos. Confira os rendimentos nos informes mensais do fundo no FNET da B3 (link abaixo).");
   }
   return out.filter((x) => x.pairs.length);
 }
@@ -246,5 +246,5 @@ export async function getDossier(ticker: string): Promise<Dossier & { restored?:
       if (snap) return { ...snap, restored: true };
       throw err;
     }
-  }, ["dossie-v3", ticker], { revalidate: 6 * 3600 })();
+  }, ["dossie-v4", ticker], { revalidate: 6 * 3600 })();
 }
