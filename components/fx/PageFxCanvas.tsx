@@ -6,8 +6,6 @@ import { poly, proj, type Cam, type V3 } from "./project3d";
 type Ctx = CanvasRenderingContext2D;
 type Scene = { init?: (W: number, H: number) => void; draw: (ctx: Ctx, W: number, H: number, t: number, dt: number) => void };
 
-/** Posição do ponteiro (−0,5 a 0,5) para a paralaxe das cenas 3D, suavizada a cada quadro. */
-const PTR = { x: 0, y: 0, tx: 0, ty: 0 };
 const motionOff = () => document.documentElement.dataset.motion === "off" || matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** Laço de animação em canvas: respeita DPR, pausa fora da tela, em aba oculta e com animações desligadas. */
@@ -36,15 +34,13 @@ function useScene(make: () => Scene) {
       last = now; t += dt;
       scene.draw(ctx, W, H, t, dt);
     };
-    const onPtr = (e: PointerEvent) => { PTR.tx = e.clientX / window.innerWidth - 0.5; PTR.ty = e.clientY / window.innerHeight - 0.5; };
-    window.addEventListener("pointermove", onPtr, { passive: true });
     const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; });
     const ro = new ResizeObserver(resize);
     const onVis = () => { visible = !document.hidden; };
     io.observe(cv); ro.observe(cv); document.addEventListener("visibilitychange", onVis);
     resize();
     raf = requestAnimationFrame(loop);
-    return () => { cancelAnimationFrame(raf); io.disconnect(); ro.disconnect(); document.removeEventListener("visibilitychange", onVis); window.removeEventListener("pointermove", onPtr); };
+    return () => { cancelAnimationFrame(raf); io.disconnect(); ro.disconnect(); document.removeEventListener("visibilitychange", onVis); };
   }, [make]);
   return ref;
 }
@@ -343,9 +339,9 @@ function scatterScene(data?: FxData): Scene {
 // ───────────────────────── 3D: projeção em perspectiva (canvas 2D, sem biblioteca) ─────────────────────────
 
 function camera(W: number, H: number, t: number, spin: number, tilt: number, size: number): Cam {
-  PTR.x += (PTR.tx - PTR.x) * 0.06; PTR.y += (PTR.ty - PTR.y) * 0.06;
   const wide = W > 760;
-  return { a: (t < 0 ? 0.6 : t * spin) + PTR.x * 0.5, b: tilt + PTR.y * 0.18, ox: wide ? W * 0.74 : W / 2, oy: H * 0.6, k: Math.min(wide ? W * 0.11 : W * 0.2, H * 0.34) * size, d: 9 };
+  // Movimento automático: giro contínuo e um leve balanço de inclinação, sem depender do mouse
+  return { a: t < 0 ? 0.6 : 0.6 + t * spin, b: t < 0 ? tilt : tilt + Math.sin(t / 8000) * 0.06, ox: wide ? W * 0.74 : W / 2, oy: H * 0.6, k: Math.min(wide ? W * 0.11 : W * 0.2, H * 0.34) * size, d: 9 };
 }
 const floorGrid = (ctx: Ctx, cam: Cam, n: number, half: number, a = 0.09) => {
   ctx.strokeStyle = `rgba(${C.acc}, ${a})`; ctx.lineWidth = 1;
@@ -414,7 +410,7 @@ function curve3dScene(data?: FxData): Scene {
       ctx.clearRect(0, 0, W, H);
       if (!curves.length) return;
       const cam = camera(W, H, t < 0 ? -1 : 0, 0, 0.38, 0.5);
-      cam.a = t < 0 ? -0.45 : -0.45 + Math.sin(t / 7000) * 0.32 + PTR.x * 0.5;
+      cam.a = t < 0 ? -0.45 : -0.45 + Math.sin(t / 7000) * 0.32;
       const flick = t < 0 ? 1 : 0.92 + 0.08 * Math.sin(t / 90) * Math.sin(t / 37);
       floorGrid(ctx, cam, 12, 2.6, 0.07 * flick);
       // anel da base do projetor

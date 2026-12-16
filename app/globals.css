@@ -800,12 +800,9 @@ html[data-motion="off"] .lm-rows li::after { display: none; }
 .logo-show-status.is-spinning { border-color: rgba(16, 185, 129, 0.55); }
 .logo-show-status.is-spinning .logo-show-dot { background: #10b981; box-shadow: 0 0 14px #10b981; }
 
-/* ---------- Ambiente: progresso de leitura e luz que segue o cursor ---------- */
+/* ---------- Ambiente: progresso de leitura ---------- */
 .read-progress { position: fixed; left: 0; right: 0; top: 0; height: 2px; z-index: 200; transform-origin: left; transform: scaleX(0); pointer-events: none;
   background: linear-gradient(90deg, #0e488a, #38bdf8 60%, #10d98a); box-shadow: 0 0 10px rgba(56, 189, 248, 0.6); }
-@media (hover: hover) and (pointer: fine) {
-  .card, .wg, .stat { background-image: radial-gradient(260px circle at var(--mx, -999px) var(--my, -999px), rgba(56, 189, 248, 0.09), transparent 65%); }
-}
 
 /* ---------- Laboratório: terminal e simulador de metas ---------- */
 .lab { display: grid; gap: 16px; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
@@ -1359,11 +1356,6 @@ html[data-motion="off"] .mstream { opacity: 0.35; }
 
 /* Inclinação 3D com reflexo holográfico nos cartões clicáveis */
 .card-link > .card { position: relative; transition: transform 380ms var(--ease-out), box-shadow 200ms ease; transform-style: preserve-3d; will-change: auto; }
-.card-link > .card.is-tilt { transition: transform 90ms linear, box-shadow 200ms ease; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(56, 189, 248, 0.35); }
-.card-link > .card.is-tilt { background-image:
-  linear-gradient(115deg, transparent calc(var(--sheen, 50%) - 24%), rgba(125, 249, 255, 0.09) var(--sheen, 50%), transparent calc(var(--sheen, 50%) + 24%)),
-  radial-gradient(260px circle at var(--mx, -999px) var(--my, -999px), rgba(56, 189, 248, 0.09), transparent 65%); }
-
 /* Título das páginas: revelado por uma linha de varredura, como um terminal escrevendo */
 .page-head h1 { position: relative; animation: h1-reveal 760ms var(--ease-out) both; }
 @keyframes h1-reveal { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
@@ -2291,10 +2283,7 @@ html[data-motion="off"] .ws *, html[data-motion="off"] .ws *::before { animation
 .rs-years button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .rs-stage { position: relative; border: 1px solid var(--border); border-radius: var(--radius); background:
   linear-gradient(rgba(125, 211, 252, .03) 1px, transparent 1px) 0 0 / 24px 24px, linear-gradient(90deg, rgba(125, 211, 252, .03) 1px, transparent 1px) 0 0 / 24px 24px; }
-.rs-canvas { display: block; width: 100%; height: 440px; cursor: grab; touch-action: pan-y; }
-.rs-canvas:active { cursor: grabbing; }
-.rs-canvas:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.rs-hint { position: absolute; left: 12px; bottom: 8px; font: .7rem var(--font-mono); pointer-events: none; }
+.rs-canvas { display: block; width: 100%; height: 440px; }
 .rs-legend { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px; }
 .rs-legend li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; align-items: center; gap: 10px; border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 10px; }
 .rs-legend i { width: 10px; height: 10px; }

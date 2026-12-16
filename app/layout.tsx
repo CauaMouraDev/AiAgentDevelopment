@@ -22,7 +22,6 @@ import { TechMotion } from "@/components/brand/TechMotion";
 import { LiveRefresh } from "@/components/brand/LiveRefresh";
 import { CookieNotice } from "@/components/CookieNotice";
 import { Ambient } from "@/components/brand/Ambient";
-import { Tilt } from "@/components/fx/Tilt";
 import { SITE_URL } from "@/lib/site-url";
 
 export const metadata: Metadata = {
@@ -54,7 +53,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <TechMotion />
         <CookieNotice />
         <Ambient />
-        <Tilt />
       </body>
     </html>
   );

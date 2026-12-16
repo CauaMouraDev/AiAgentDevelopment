@@ -3,8 +3,7 @@
 import { useEffect } from "react";
 
 /**
- * Efeitos de ambiente: barra de progresso de leitura no topo e uma luz que segue o
- * cursor dentro de cartões e painéis. Só cor e brilho: não move conteúdo.
+ * Efeito de ambiente: barra de progresso de leitura no topo. Nada segue o cursor.
  */
 export function Ambient() {
   useEffect(() => {
@@ -24,20 +23,9 @@ export function Ambient() {
     onScroll();
     addEventListener("scroll", onScroll, { passive: true });
     addEventListener("resize", onScroll);
-
-    const fine = matchMedia("(hover: hover) and (pointer: fine)").matches;
-    const onMove = (e: PointerEvent) => {
-      const el = (e.target as Element | null)?.closest?.(".card, .wg, .stat") as HTMLElement | null;
-      if (!el) return;
-      const r = el.getBoundingClientRect();
-      el.style.setProperty("--mx", `${e.clientX - r.left}px`);
-      el.style.setProperty("--my", `${e.clientY - r.top}px`);
-    };
-    if (fine) document.addEventListener("pointermove", onMove, { passive: true });
     return () => {
       removeEventListener("scroll", onScroll);
       removeEventListener("resize", onScroll);
-      document.removeEventListener("pointermove", onMove);
       bar.remove();
     };
   }, []);
