@@ -65,11 +65,11 @@ export function AssetDossier({ symbol }: { symbol: string }) {
       ) : <p className="dim">A fonte não lista proventos para este código.</p>}
 
       <h5 className="ad-h">{d.docsLabel}</h5>
-      {d.docs.length ? (
+      {d.docs.length > 0 && (
         <ul className="ad-docs">
           {d.docs.map((x, i) => <li key={i}><a href={x.url} target="_blank" rel="noopener noreferrer">{x.title}</a>{x.date && <span className="dim"> · {x.date}</span>}</li>)}
         </ul>
-      ) : <p className="dim">Sem documentos listados na fonte agora.</p>}
+      )}
       <ul className="ad-docs ad-links">
         {d.links.map((x, i) => <li key={i}><a href={x.url} target="_blank" rel="noopener noreferrer">{x.label}</a></li>)}
       </ul>

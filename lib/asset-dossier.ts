@@ -201,20 +201,28 @@ async function build(ticker: string): Promise<Dossier> {
     settle(fetchText(docsUrl).then((h) => parseDocs(h, FUND))),
   ]);
   const dividends = prov.ok && prov.v ? { head: prov.v.head, rows: prov.v.rows.slice(0, 24) } : null;
+  if (dividends && type === "fii") {
+    // Fundos costumam pagar todo mês: histórico parado há meses indica fonte desatualizada, não fundo sem pagamentos
+    const last = Math.max(...dividends.rows.flat().map((c) => brDate(c)?.getTime() ?? 0));
+    if (last > 0 && Date.now() - last > 75 * 86400_000)
+      notes.push(`O histórico de proventos desta fonte termina em ${new Date(last).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })} e pode estar desatualizado. Os rendimentos mais recentes estão nos informes do fundo no FNET da B3.`);
+  }
 
   const root = ticker.slice(0, 4);
   return {
     ticker, type, sections: tidy(detail.v, type, notes), dividends, refDate, stale, notes,
     docs: docs.ok ? docs.v : [],
-    docsLabel: type === "fii" ? "Relatórios e informes do fundo (FNET/B3)" : "Resultados trimestrais e demonstrações (CVM)",
+    docsLabel: type === "fii" ? "Relatório gerencial, informes e governança do fundo" : "Demonstrações, releases e governança",
     links: type === "fii"
       ? [
-        { label: "Documentos do fundo no FNET (B3)", url: `https://fnet.bmfbovespa.com.br/fnet/publico/abrirGerenciadorDocumentosCVM?cnpjFundo=&palavraChave=${t}` },
-        { label: "Página do ativo na B3", url: `https://www.b3.com.br/pt_br/produtos-e-servicos/negociacao/renda-variavel/fundos-de-investimentos/fii/fiis-listados/` },
+        { label: "Relatórios gerenciais e informes do fundo (lista do Fundamentus)", url: docsUrl },
+        { label: "FNET da B3: relatório gerencial, informe mensal, fatos relevantes e regulamento (busque pelo código)", url: "https://fnet.bmfbovespa.com.br/fnet/publico/abrirGerenciadorDocumentosCVM" },
+        { label: "Fundos listados na B3 (administrador e dados de registro)", url: "https://www.b3.com.br/pt_br/produtos-e-servicos/negociacao/renda-variavel/fundos-de-investimentos/fii/fiis-listados/" },
       ]
       : [
-        { label: "Empresa na B3 (governança, eventos e documentos)", url: `https://sistemaswebb3-listados.b3.com.br/listedCompaniesPage/?language=pt-br#/search?query=${root}` },
-        { label: "Documentos na CVM (ITR, DFP, fatos relevantes)", url: "https://www.rad.cvm.gov.br/ENET/frmConsultaExternaCVM.aspx" },
+        { label: "Resultados trimestrais e releases (lista do Fundamentus)", url: docsUrl },
+        { label: "Empresa na B3: segmento de governança, eventos corporativos e documentos", url: `https://sistemaswebb3-listados.b3.com.br/listedCompaniesPage/?language=pt-br#/search?query=${root}` },
+        { label: "CVM: ITR, DFP, formulário de referência (governança e administração) e fatos relevantes", url: "https://www.rad.cvm.gov.br/ENET/frmConsultaExternaCVM.aspx" },
       ],
     sources: [
       { label: "Fundamentus · indicadores e balanços (dados da CVM)", url: type === "fii" ? fiiUrl : stockUrl, ok: true },
@@ -238,5 +246,5 @@ export async function getDossier(ticker: string): Promise<Dossier & { restored?:
       if (snap) return { ...snap, restored: true };
       throw err;
     }
-  }, ["dossie-v2", ticker], { revalidate: 6 * 3600 })();
+  }, ["dossie-v3", ticker], { revalidate: 6 * 3600 })();
 }
