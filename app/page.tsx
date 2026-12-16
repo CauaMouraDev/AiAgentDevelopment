@@ -15,6 +15,7 @@ import { LogoShowcase } from "@/components/brand/LogoShowcase";
 import { Lab } from "@/components/lab/Lab";
 import { Learn } from "@/components/learn/Learn";
 import { FearGreed } from "@/components/sentiment/FearGreed";
+import { RateSurfaceSection } from "@/components/home/RateSurfaceSection";
 
 export const revalidate = 30;
 
@@ -103,6 +104,8 @@ export default async function Home() {
         </div>
         <Flare />
       </section>
+
+      <RateSurfaceSection />
 
       <section className="section-tight">
         <div className="container">

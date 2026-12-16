@@ -2278,3 +2278,28 @@ html[data-motion="off"] .ws *, html[data-motion="off"] .ws *::before { animation
 @media (prefers-reduced-motion: reduce) {
   .as-chart .as-line, .pf-spark polyline, .as-chart .as-area, .breadth-bar i, .as-kpis > div, .as-cell, .gx-ratio { animation: none; }
 }
+
+/* ===== Superfície 3D dos juros compostos (inicial) ===== */
+.rs { display: grid; gap: 12px; }
+.rs-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 20px; }
+.rs-controls label { display: grid; gap: 4px; font-size: .8rem; color: var(--text-dim); }
+.rs-controls input { width: 160px; font-family: var(--font-mono); }
+.rs-years { display: flex; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.rs-years button { background: none; border: 0; border-right: 1px solid var(--border); color: var(--text-dim); padding: 7px 12px; font: 500 .8rem var(--font-mono); cursor: pointer; }
+.rs-years button:last-child { border-right: 0; }
+.rs-years button.on { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--text); }
+.rs-years button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.rs-stage { position: relative; border: 1px solid var(--border); border-radius: var(--radius); background:
+  linear-gradient(rgba(125, 211, 252, .03) 1px, transparent 1px) 0 0 / 24px 24px, linear-gradient(90deg, rgba(125, 211, 252, .03) 1px, transparent 1px) 0 0 / 24px 24px; }
+.rs-canvas { display: block; width: 100%; height: 440px; cursor: grab; touch-action: pan-y; }
+.rs-canvas:active { cursor: grabbing; }
+.rs-canvas:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.rs-hint { position: absolute; left: 12px; bottom: 8px; font: .7rem var(--font-mono); pointer-events: none; }
+.rs-legend { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px; }
+.rs-legend li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; align-items: center; gap: 10px; border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 10px; }
+.rs-legend i { width: 10px; height: 10px; }
+.rs-legend li > span { font-size: .82rem; min-width: 0; }
+.rs-legend li > span .dim { display: block; font-size: .72rem; }
+.rs-legend strong { font-family: var(--font-mono); font-size: .95rem; }
+.rs-foot { font-size: .75rem; margin: 0; }
+@media (max-width: 640px) { .rs-canvas { height: 300px; } }

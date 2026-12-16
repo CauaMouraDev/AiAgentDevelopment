@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef } from "react";
+import { poly, proj, type Cam, type V3 } from "./project3d";
 
 type Ctx = CanvasRenderingContext2D;
 type Scene = { init?: (W: number, H: number) => void; draw: (ctx: Ctx, W: number, H: number, t: number, dt: number) => void };
@@ -341,21 +342,6 @@ function scatterScene(data?: FxData): Scene {
 
 // ───────────────────────── 3D: projeção em perspectiva (canvas 2D, sem biblioteca) ─────────────────────────
 
-type V3 = [number, number, number];
-type Cam = { a: number; b: number; ox: number; oy: number; k: number; d: number };
-/** Gira em Y (a) e inclina em X (b), depois projeta com perspectiva. Devolve [x, y, profundidade]. */
-function proj(p: V3, c: Cam): V3 {
-  const [x, y, z] = p;
-  const x1 = x * Math.cos(c.a) - z * Math.sin(c.a), z1 = x * Math.sin(c.a) + z * Math.cos(c.a);
-  const y2 = y * Math.cos(c.b) - z1 * Math.sin(c.b), z2 = y * Math.sin(c.b) + z1 * Math.cos(c.b);
-  const s = c.d / (c.d + z2);
-  return [c.ox + x1 * s * c.k, c.oy - y2 * s * c.k, z2];
-}
-function poly(ctx: Ctx, pts: V3[], fill: string, stroke?: string) {
-  ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.closePath();
-  ctx.fillStyle = fill; ctx.fill();
-  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1; ctx.stroke(); }
-}
 function camera(W: number, H: number, t: number, spin: number, tilt: number, size: number): Cam {
   PTR.x += (PTR.tx - PTR.x) * 0.06; PTR.y += (PTR.ty - PTR.y) * 0.06;
   const wide = W > 760;
@@ -389,7 +375,7 @@ function cityScene(data?: FxData): Scene {
       ctx.clearRect(0, 0, W, H);
       if (cells.length < 8) return;
       const cam = camera(W, H, t, 0.00009, 0.62, 0.3);
-      cam.oy = H * 0.66;
+      cam.oy = H * 0.52;
       const grow = t < 0 ? 1 : ease((t % 26000) / 2600);
       floorGrid(ctx, cam, Math.ceil(half * 2), half + 0.5);
       const order = cells.map((c) => ({ c, z: proj([c.cx, 0, c.cz], cam)[2] })).sort((a, b) => b.z - a.z);
