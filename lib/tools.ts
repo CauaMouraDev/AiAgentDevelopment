@@ -3,6 +3,8 @@
  * Conteúdo educacional: resultados dependem das premissas informadas e não são recomendação de investimento.
  */
 
+import { cdiPctAnnual } from "./finance";
+
 // ───────────────────────── Tributação de renda fixa ─────────────────────────
 
 /** IR regressivo de renda fixa (Lei 11.033/2004), por dias corridos. */
@@ -17,7 +19,7 @@ export type RFRow = { name: string; gross: number; iof: number; ir: number; net:
 /** Compara CDB (tributado) e LCI/LCA (isenta para pessoa física) indexados ao CDI. */
 export function compareFixedIncome(p: { amount: number; days: number; cdi: number; cdbPct: number; lciPct: number; ipca: number }) {
   const t = Math.max(1, p.days) / 365;
-  const yieldOf = (pct: number) => p.amount * (Math.pow(1 + p.cdi * pct, t) - 1);
+  const yieldOf = (pct: number) => p.amount * (Math.pow(1 + cdiPctAnnual(p.cdi, pct), t) - 1);
   const row = (name: string, pct: number, taxed: boolean): RFRow => {
     const gross = yieldOf(pct);
     const iof = taxed ? gross * iofRate(p.days) : 0;
@@ -252,7 +254,7 @@ export function cashVsInstallments(p: {
 }) {
   const n = Math.max(1, Math.round(p.n));
   const cash = p.price * (1 - p.discount);
-  const im = toMonthly(p.cdi * p.cdiPct);
+  const im = toMonthly(cdiPctAnnual(p.cdi, p.cdiPct));
   const netFactor = (m: number) => (m <= 0 ? 1 : 1 + (Math.pow(1 + im, m) - 1) * (1 - (p.taxFree ? 0 : irRate(m * 30))));
   const rows = Array.from({ length: n }, (_, k) => {
     const month = k + (p.firstNow ? 0 : 1);

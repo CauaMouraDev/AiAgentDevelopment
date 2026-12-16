@@ -23,6 +23,20 @@ export const cents = (v: number) => Math.round((v + Number.EPSILON) * 100) / 100
 
 export const annualToMonthly = (annual: number) => Math.pow(1 + annual, 1 / 12) - 1;
 
+/**
+ * Taxa anual de quem rende `pct` do CDI (1,1 = 110%). Convenção do mercado: o percentual incide sobre a taxa
+ * DI diária (base 252 dias úteis), não sobre a taxa anual. Ex.: 110% de um CDI de 13,65% = 15,11% a.a., não 15,02%.
+ */
+export function cdiPctAnnual(cdi: number, pct: number) {
+  return Math.pow(1 + (Math.pow(1 + cdi, 1 / 252) - 1) * pct, 252) - 1;
+}
+
+/** Inverso de cdiPctAnnual: que % do CDI rende a taxa anual `annual`. */
+export function cdiPctFor(cdi: number, annual: number) {
+  const d = Math.pow(1 + cdi, 1 / 252) - 1;
+  return d > 0 ? (Math.pow(1 + annual, 1 / 252) - 1) / d : NaN;
+}
+
 export type CompoundInput = {
   initial: number; // aporte inicial (R$)
   monthly: number; // aporte mensal (R$), feito ao fim de cada mês
@@ -151,7 +165,7 @@ export function compareFixedIncome(
   const years = days / 365;
   const results = options.map((o) => {
     let annual: number;
-    if (o.kind === "pos_cdi") annual = market.cdi * o.rate + (o.spread ?? 0);
+    if (o.kind === "pos_cdi") annual = cdiPctAnnual(market.cdi, o.rate) + (o.spread ?? 0);
     else if (o.kind === "prefixado") annual = o.rate;
     else annual = (1 + o.rate) * (1 + (market.ipca ?? 0)) - 1;
 
@@ -171,7 +185,7 @@ export function compareFixedIncome(
       market.ipca === null
         ? "IPCA indisponível: aplicações IPCA+ foram calculadas só com a taxa real."
         : `IPCA de ${(market.ipca * 100).toFixed(2)}% a.a. (últimos 12 meses) usado como projeção de inflação - é uma premissa, não uma previsão.`,
-      "Pós-fixado = percentual do CDI aplicado sobre a taxa anual (aproximação da composição diária).",
+      "Pós-fixado = percentual do CDI aplicado sobre a taxa DI diária (base 252), como fazem os bancos.",
       `IR pela tabela regressiva: ${(irRate(days) * 100).toFixed(1)}% para ${days} dias. LCI/LCA e similares considerados isentos.`,
       "Prazo em dias corridos, ano de 365 dias. Não considera IOF, custódia, risco de crédito, liquidez nem marcação a mercado.",
     ],

@@ -1,5 +1,5 @@
 import { OFERTAS, type Indexer, type ProductKind, type TermBucket } from "@/content/produtos";
-import { irRate } from "@/lib/finance";
+import { cdiPctAnnual, irRate } from "@/lib/finance";
 import { getMacroIndicators, getPoupanca } from "@/lib/market";
 import { getTesouroBonds } from "@/lib/tesouro";
 
@@ -144,7 +144,7 @@ export async function getFixedIncomeCatalog(): Promise<FixedIncomeCatalog> {
     let rateLabel: string;
     if (o.indexer === "CDI") {
       rateLabel = `${pct(o.rate)}% do CDI`;
-      gross = cdi === null ? null : (cdi * o.rate) / 100;
+      gross = cdi === null ? null : cdiPctAnnual(cdi / 100, o.rate / 100) * 100;
     } else if (o.indexer === "Prefixado") {
       rateLabel = `${pct(o.rate)}% a.a.`;
       gross = o.rate;

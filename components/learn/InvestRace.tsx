@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { irRate } from "@/lib/finance";
+import { cdiPctAnnual, irRate } from "@/lib/finance";
 import { motionOff, useInView } from "./useInView";
 
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -25,8 +25,8 @@ export function InvestRace({ cdi, ipca, poup, ipcaPlus }: { cdi: number; ipca: n
   const raf = useRef(0);
 
   const lanes: Lane[] = useMemo(() => [
-    { id: "cdb", name: `CDB ${cdbPct}% do CDI`, note: "IR regressivo", annual: (cdi * cdbPct) / 100, taxed: true, color: "var(--accent)" },
-    { id: "lci", name: `LCI/LCA ${lciPct}% do CDI`, note: "isenta de IR", annual: (cdi * lciPct) / 100, taxed: false, color: "var(--good)" },
+    { id: "cdb", name: `CDB ${cdbPct}% do CDI`, note: "IR regressivo", annual: cdiPctAnnual(cdi, cdbPct / 100), taxed: true, color: "var(--accent)" },
+    { id: "lci", name: `LCI/LCA ${lciPct}% do CDI`, note: "isenta de IR", annual: cdiPctAnnual(cdi, lciPct / 100), taxed: false, color: "var(--good)" },
     ...(ipcaPlus ? [{ id: "ipca", name: `${ipcaPlus.name} · IPCA + ${p2(ipcaPlus.rate)}%`, note: `IPCA de ${p2(ipca)}% constante · IR`, annual: ((1 + ipcaPlus.rate / 100) * (1 + ipca / 100) - 1) * 100, taxed: true, color: "#a78bfa" }] : []),
     ...(poup != null ? [{ id: "poup", name: "Poupança", note: "isenta de IR", annual: poup, taxed: false, color: "#f2b84b" }] : []),
   ], [cdi, ipca, poup, ipcaPlus, cdbPct, lciPct]);

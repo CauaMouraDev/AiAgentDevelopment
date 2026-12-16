@@ -95,7 +95,7 @@ export function RiskTool() {
         </>}
       </div>
       <div className="tool-out">
-        <Out label="Comprar" big><Num value={r.qty} fmt={(v) => `${Math.round(v)} ações`} /></Out>
+        <Out label={r.long ? "Comprar" : "Vender a descoberto"} big><Num value={r.qty} fmt={(v) => `${Math.round(v)} ações`} /></Out>
         <Out label="Valor da posição" hint={`${pct(r.positionPct, 0)} do capital`}><Num value={r.position} fmt={R$} /></Out>
         <Out label="Se bater no stop" tone="down"><Num value={-r.lossMoney} fmt={R$} /></Out>
         <Out label="Se bater no alvo" tone="up"><Num value={r.gainMoney ?? 0} fmt={R$} /></Out>
@@ -109,7 +109,7 @@ export function RiskTool() {
       <Verdict tone={!r.validStop ? "warn" : (r.rr ?? 0) >= 2 ? "good" : "info"}>
         {!r.validStop ? "Confira os preços: o stop precisa ficar de um lado da entrada e o alvo do outro." :
           r.qty === 0 ? "Com esse risco, não dá para comprar nem uma unidade do lote escolhido." :
-          <>Comprando <strong>{r.qty}</strong> {r.long ? "" : "(venda a descoberto) "}você perde no máximo {R$(r.lossMoney)} ({pct(r.lossMoney / capital, 1)} do capital) se der errado.
+          <>{r.long ? "Comprando" : "Vendendo a descoberto"} <strong>{r.qty}</strong> ações, você perde no máximo {R$(r.lossMoney)} ({pct(r.lossMoney / capital, 1)} do capital) se der errado.
             {r.rr !== null && ` Para cada R$ 1 arriscado, o alvo paga R$ ${num(r.rr, 2)}.`}{r.limitedByCapital && " A quantidade foi limitada pelo capital disponível."}</>}
       </Verdict>
     </Tool>

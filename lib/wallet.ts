@@ -6,6 +6,7 @@
  */
 import { CLASSES, assumptions, portfolioStats, type ClassKey, type ProfileId } from "./portfolio";
 import { irRate } from "./tools";
+import { cdiPctAnnual, cdiPctFor } from "./finance";
 
 // ───────────────────────── Tipos ─────────────────────────
 
@@ -463,7 +464,7 @@ export function netAnnual(h: Pick<Holding, "indexer" | "rate" | "kind" | "incent
   let gross: number;
   if (h.kind === "poupanca") gross = cdi > 0.085 ? Math.pow(1.005, 12) - 1 : cdi * 0.7; // regra da poupança (Selic > 8,5%: 0,5% a.m. + TR; TR não incluída)
   else switch (h.indexer) {
-    case "cdi": gross = cdi * r; break;
+    case "cdi": gross = cdiPctAnnual(cdi, r); break;
     case "cdi+": gross = (1 + cdi) * (1 + r) - 1; break;
     case "ipca+": gross = (1 + ipca) * (1 + r) - 1; break;
     case "pre": gross = r; break;
@@ -514,13 +515,13 @@ export function reinvestOptions(h: Holding, horizonDays: number, tesouro: Tesour
     const free = taxFree(h);
     opts.unshift({
       id: "same", title: `${kindLabel(h.kind)} com pelo menos ${String(+h.rate.toFixed(1)).replace(".", ",")}% do CDI`, where: "Seus bancos e corretoras", rateText: rateLabel(h),
-      gross: cdi * h.rate / 100, net: cur,
+      gross: cdiPctAnnual(cdi, h.rate / 100), net: cur,
       note: free ? `Isento de IR. Um CDB precisaria pagar ${(h.rate / (1 - ir)).toFixed(1).replace(".", ",")}% do CDI para empatar.${plNote(cur)}` : `Uma LCI ou LCA empata pagando ${(h.rate * (1 - ir)).toFixed(1).replace(".", ",")}% do CDI`,
       line: true,
     });
   }
   if (best > 0) {
-    const cdbMin = (best / (1 - ir)) / cdi * 100, lciMin = best / cdi * 100;
+    const cdbMin = cdiPctFor(cdi, best / (1 - ir)) * 100, lciMin = cdiPctFor(cdi, best) * 100;
     opts.push({ id: "alvo", title: "Alvo mínimo para ofertas de banco", where: "Seus bancos e corretoras", rateText: `CDB ≥ ${cdbMin.toFixed(0)}% · LCI/LCA ≥ ${lciMin.toFixed(0)}% do CDI`, gross: best / (1 - ir), net: best,
       note: `Abaixo disso, o Tesouro rende mais líquido no mesmo prazo, com risco soberano.${from2027 ? ` Se o PL 6.155/2026 for sancionado, LCI/LCA emitidas a partir de 2027 precisam de ${(lciMin / 0.95).toFixed(0)}% do CDI (IR de 5%).` : ""}`, line: false });
   }

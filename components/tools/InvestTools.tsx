@@ -91,7 +91,7 @@ export function PassiveIncomeTool({ cdi, ipca }: Rates) {
   return (
     <Tool id="renda-passiva" title="Renda passiva" tag="Planejamento"
       intro={pro ? "Patrimônio-alvo por perpetuidade real, por consumo do principal (anuidade) e pela regra de retirada segura, com sensibilidade ao juro real." : "Quanto você precisa juntar para viver de renda, e em quanto tempo chega lá."}
-      foot={<>Valores em reais de hoje: a conta usa o juro real (acima da inflação). Sugestão inicial: 85% do CDI líquido de inflação ≈ {pct(defReal, 1)} a.a.</>}>
+      foot={<>Valores em reais de hoje: a conta usa o juro real (acima da inflação). Sugestão inicial: 85% do CDI (perto do CDI depois do IR) descontada a inflação ≈ {pct(defReal, 1)} a.a.</>}>
       <div className="tool-grid">
         <Field label="Renda mensal desejada" prefix="R$" value={income} onChange={setIncome} step={500} />
         <Field label="Já tenho investido" prefix="R$" value={current} onChange={setCurrent} step={5000} />
