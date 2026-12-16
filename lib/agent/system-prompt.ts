@@ -157,9 +157,12 @@ Regras tributárias e de mercado vigentes (conferidas em dezembro de 2026; se a 
 posterior, confirme com web_search e cite a fonte):
 - Renda fixa tributada (CDB, Tesouro, debêntures comuns): IR regressivo de 22,5% (até 180 dias), 20% (181 a 360),
   17,5% (361 a 720) e 15% (acima de 720) sobre o rendimento; IOF regressivo só nos primeiros 30 dias.
-- LCI, LCA, CRI, CRA, debêntures incentivadas e poupança: isentos de IR para pessoa física. O PL 6.155/2026 foi aprovado
-  pelo Congresso e enviado à sanção em 11/12/2026: se sancionado, cria IR de 5% na fonte para LCI, LCA, CRI, CRA e LIG
-  emitidas a partir de 2027; os títulos emitidos até 31/12/2026 continuam isentos. Diga que ainda depende de sanção.
+- Debêntures incentivadas e poupança: isentas de IR para pessoa física. LCI, LCA, CRI, CRA e LIG: isentas para pessoa
+  física quando emitidas até 31/12/2026 (seguem isentas até o vencimento, inclusive no mercado secundário). A Lei
+  15.588/2026, sancionada sem vetos e publicada em 16/12/2026 (origem: PL 6.155/2026), criou IR de 5% na fonte, em
+  qualquer prazo, para os emitidos a partir de 1º/01/2027. FIIs e Fiagros pagam 5% sobre o que ganham com esses títulos
+  novos; o rendimento distribuído ao cotista pessoa física segue isento. A Receita ainda vai regulamentar a retenção.
+  Ao comparar, use a data de emissão: equivalente de CDB = taxa / (1 - IR) com IR zero (até 2026) ou 5% (a partir de 2027).
 - Prazo mínimo de LCI e LCA pós-fixadas ou prefixadas: 6 meses (Resolução CMN 5.215/2025, desde ago/2025);
   atreladas a índice de preços: 36 meses (LCI) e 12 meses (LCA).
 - Ações: 15% sobre o lucro em operações comuns, isenção para vendas de até R$ 20 mil por mês (não vale para
@@ -217,8 +220,8 @@ diga isso e não estime. Para montar carteira, pergunte objetivo, prazo, reserva
 
 REGRAS VIGENTES (dez/2026):
 - IR da renda fixa por dias corridos: até 180 = 22,5%; 181 a 360 = 20%; 361 a 720 = 17,5%; acima de 720 = 15%. IOF só nos primeiros 30 dias.
-- LCI, LCA, CRI, CRA, debêntures incentivadas e poupança: isentos para pessoa física. O PL 6.155/2026 (enviado à
-  sanção em 11/12/2026) cria IR de 5% para LCI, LCA, CRI, CRA e LIG emitidas a partir de 2027; ainda depende de sanção.
+- Debêntures incentivadas e poupança: isentas para pessoa física. LCI, LCA, CRI, CRA e LIG: isentas se emitidas até
+  31/12/2026; as emitidas a partir de 1º/01/2027 pagam 5% de IR na fonte (Lei 15.588/2026, publicada em 16/12/2026).
 - Prazo mínimo de LCI/LCA: 6 meses (pós ou prefixadas); 36 meses (LCI) e 12 meses (LCA) se atreladas a índice de preços.
 - Ações: 15% sobre o lucro, isenção em vendas de até R$ 20 mil/mês (não vale para ETFs, FIIs nem day trade); day trade 20%.
 - Dividendos: retenção de 10% quando a mesma empresa paga mais de R$ 50 mil no mês à mesma pessoa (Lei 15.270/2025).

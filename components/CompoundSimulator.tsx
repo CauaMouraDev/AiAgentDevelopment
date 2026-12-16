@@ -3,6 +3,8 @@
 import { useMemo, useState } from "react";
 import { compoundInterest } from "@/lib/finance";
 import { fmtBRL, fmtBRLCompact, fmtPct } from "@/lib/format";
+import { useMoneyInput } from "./useMoneyInput";
+import { IR5, IR5_CURTO } from "@/lib/ir-isentos";
 
 const W = 640;
 const H = 280;
@@ -30,11 +32,13 @@ export function CompoundSimulator({ defaultRate, defaultInflation, rateSource }:
   const [rate, setRate] = useState(defaultRate ?? 10);
   const [years, setYears] = useState(10);
   const [inflation, setInflation] = useState(defaultInflation ?? 4);
-  const [tax, setTax] = useState<"regressivo" | "isento">("regressivo");
+  const [tax, setTax] = useState<"regressivo" | "isento" | "isento2027">("regressivo");
+  const iniMoney = useMoneyInput({ value: initial, onChange: (v) => setInitial(v ?? 0), min: 0, step: 100 });
+  const monMoney = useMoneyInput({ value: monthly, onChange: (v) => setMonthly(v ?? 0), min: 0, step: 50 });
   const [hover, setHover] = useState<number | null>(null);
 
   const r = useMemo(
-    () => compoundInterest({ initial, monthly, annualRate: rate / 100, months: Math.round(years * 12), annualInflation: inflation / 100, tax }),
+    () => compoundInterest({ initial, monthly, annualRate: rate / 100, months: Math.round(years * 12), annualInflation: inflation / 100, tax: tax === "isento2027" ? IR5 : tax }),
     [initial, monthly, rate, years, inflation, tax],
   );
 
@@ -63,9 +67,9 @@ export function CompoundSimulator({ defaultRate, defaultInflation, rateSource }:
         <h2 className="h3">Parâmetros</h2>
         <div className="grid grid-2" style={{ gap: 12 }}>
           <div className="field"><label htmlFor="cs-i">Aporte inicial (R$)</label>
-            <input id="cs-i" type="number" min={0} step={100} value={initial} onChange={(e) => setInitial(Math.max(0, +e.target.value || 0))} /></div>
+            <input id="cs-i" {...iniMoney} /></div>
           <div className="field"><label htmlFor="cs-m">Aporte mensal (R$)</label>
-            <input id="cs-m" type="number" min={0} step={50} value={monthly} onChange={(e) => setMonthly(Math.max(0, +e.target.value || 0))} /></div>
+            <input id="cs-m" {...monMoney} /></div>
           <div className="field"><label htmlFor="cs-r">Taxa (% a.a.)</label>
             <input id="cs-r" type="number" min={0} max={100} step={0.1} value={rate} onChange={(e) => setRate(Math.min(100, Math.max(0, +e.target.value || 0)))} /></div>
           <div className="field"><label htmlFor="cs-y">Prazo (anos)</label>
@@ -73,9 +77,10 @@ export function CompoundSimulator({ defaultRate, defaultInflation, rateSource }:
           <div className="field"><label htmlFor="cs-inf">Inflação (% a.a.)</label>
             <input id="cs-inf" type="number" min={0} max={50} step={0.1} value={inflation} onChange={(e) => setInflation(Math.min(50, Math.max(0, +e.target.value || 0)))} /></div>
           <div className="field"><label htmlFor="cs-t">Imposto de renda</label>
-            <select id="cs-t" value={tax} onChange={(e) => setTax(e.target.value as "regressivo" | "isento")}>
+            <select id="cs-t" value={tax} onChange={(e) => setTax(e.target.value as "regressivo" | "isento" | "isento2027")}>
               <option value="regressivo">Tabela regressiva</option>
-              <option value="isento">Isento (LCI/LCA)</option>
+              <option value="isento">LCI/LCA emitida até 31/12/2026 (isenta)</option>
+              <option value="isento2027">LCI/LCA emitida a partir de 2027 (IR de 5%)</option>
             </select></div>
         </div>
         <p className="dim">{rateSource}</p>
@@ -141,7 +146,7 @@ export function CompoundSimulator({ defaultRate, defaultInflation, rateSource }:
             {r.assumptions.map((a) => <li key={a}>{a}</li>)}
           </ul>
         </details>
-        <p className="dim" style={{ marginTop: 12 }}>Simulação com taxa constante. Não é promessa de rentabilidade futura.</p>
+        <p className="dim" style={{ marginTop: 12 }}>Simulação com taxa constante. Não é promessa de rentabilidade futura. {IR5_CURTO}.</p>
       </div>
     </div>
   );

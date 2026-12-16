@@ -7,6 +7,7 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { loadProfile, saveProfile } from "@/lib/investorProfile";
 import { fmtBRL, fmtBRLCompact } from "@/lib/format";
 import { FALLBACK_RATES } from "@/lib/finance";
+import { useMoneyInput } from "@/components/useMoneyInput";
 import {
   CLASSES, EXPERIENCE_OPTIONS, PROFILES, assumptions, experienceLevel, buildPortfolio, portfolioStats, project, requiredMonthly,
   type Answers, type Built, type ClassKey,
@@ -194,8 +195,7 @@ export function PortfolioBuilder({ cdi, ipca }: { cdi?: number | null; ipca?: nu
               {"money" in q && (
                 <div className="pb-money">
                   <span aria-hidden>R$</span>
-                  <input id={qid} type="number" inputMode="decimal" min={0} step={100} value={Number(ans[q.key] ?? 0)}
-                    onChange={(e) => set(q.key, Math.max(0, Number(e.target.value) || 0))} />
+                  <PbMoney id={qid} value={Number(ans[q.key] ?? 0)} onChange={(v) => set(q.key, v)} />
                 </div>
               )}
               {"range" in q && (
@@ -537,4 +537,10 @@ function ProjectionChart({ rows, invested, goal }: { rows: Array<{ year: number;
       </>}
     </svg>
   );
+}
+
+/** Resposta em reais: formata como moeda já na digitação. */
+function PbMoney({ id, value, onChange }: { id: string; value: number; onChange: (v: number) => void }) {
+  const money = useMoneyInput({ value, onChange: (v) => onChange(v ?? 0), min: 0, step: 100 });
+  return <input id={id} {...money} />;
 }

@@ -1,6 +1,7 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { compareFixedIncome, compoundInterest } from "@/lib/finance";
+import { IR5 } from "@/lib/ir-isentos";
 import { TERM_BUCKETS } from "@/content/produtos";
 import { getFixedIncomeCatalog } from "@/lib/fixed-income-catalog";
 import { getCryptoQuotes, getMacroIndicators, getQuotes } from "@/lib/market";
@@ -42,6 +43,7 @@ const schemas = {
               tipo: z.enum(["pos_cdi", "prefixado", "ipca_mais"]),
               taxa_percentual: z.number().min(0).max(300),
               isento_ir: z.boolean(),
+              emitido_a_partir_de_2027: z.boolean().optional(),
             })
             .strict(),
         )
@@ -117,7 +119,7 @@ export const CLIENT_TOOLS: Anthropic.Beta.BetaTool[] = [
         tributacao: {
           type: "string",
           enum: ["regressivo", "isento", "aliquota_fixa"],
-          description: "regressivo = tabela da renda fixa; isento = LCI/LCA etc.; aliquota_fixa = informe aliquota_fixa_percentual",
+          description: "regressivo = tabela da renda fixa; isento = LCI/LCA/CRI/CRA emitidas até 31/12/2026, debêntures incentivadas e poupança; aliquota_fixa = informe aliquota_fixa_percentual (use 5 para LCI/LCA/CRI/CRA emitidas a partir de 1º/01/2027, Lei 15.588/2026)",
         },
         aliquota_fixa_percentual: { type: "number", description: "Alíquota de IR sobre o lucro em %, só com aliquota_fixa" },
       },
@@ -148,7 +150,14 @@ export const CLIENT_TOOLS: Anthropic.Beta.BetaTool[] = [
                 type: "number",
                 description: "pos_cdi: % do CDI (ex.: 110); prefixado: % a.a.; ipca_mais: taxa real % a.a. acima do IPCA",
               },
-              isento_ir: { type: "boolean" },
+              isento_ir: {
+                type: "boolean",
+                description: "true para LCI, LCA, CRI, CRA, debêntures incentivadas e poupança; false para CDB, Tesouro e demais",
+              },
+              emitido_a_partir_de_2027: {
+                type: "boolean",
+                description: "Só para LCI, LCA, CRI e CRA com isento_ir true: true se a emissão é de 1º/01/2027 em diante, que paga IR de 5% (Lei 15.588/2026)",
+              },
             },
             required: ["nome", "tipo", "taxa_percentual", "isento_ir"],
             additionalProperties: false,
@@ -310,6 +319,7 @@ export async function runTool(name: string, rawInput: unknown): Promise<ToolOutc
             kind: o.tipo,
             rate: pct(o.taxa_percentual),
             taxExempt: o.isento_ir,
+            taxRate: o.isento_ir && o.emitido_a_partir_de_2027 ? IR5 : undefined,
           })),
           { cdi, ipca },
         );

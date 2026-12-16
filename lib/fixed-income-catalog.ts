@@ -2,6 +2,7 @@ import { OFERTAS, type Indexer, type ProductKind, type TermBucket } from "@/cont
 import { cdiPctAnnual, irRate } from "@/lib/finance";
 import { getMacroIndicators, getPoupanca } from "@/lib/market";
 import { getTesouroBonds } from "@/lib/tesouro";
+import { ir5Alcanca, ir5Rate } from "./ir-isentos";
 
 export type FixedIncomeRow = {
   id: string;
@@ -46,7 +47,8 @@ function yearsUntil(iso: string) {
 }
 
 /** Rentabilidade líquida anual equivalente, mantendo até o vencimento. */
-function netOf(grossAnnual: number, years: number, exempt: boolean) {
+function netOf(grossAnnual: number, years: number, exempt: boolean, fixedTax?: number) {
+  if (fixedTax != null) return grossAnnual * (1 - fixedTax); // alíquota única sobre o rendimento (ex.: 5% da Lei 15.588/2026)
   if (exempt) return grossAnnual;
   const y = Math.max(years, 1 / 365);
   const gross = Math.pow(1 + grossAnnual / 100, y) - 1;
@@ -152,7 +154,9 @@ export async function getFixedIncomeCatalog(): Promise<FixedIncomeCatalog> {
       rateLabel = `IPCA + ${pct(o.rate)}%`;
       gross = ipca === null ? null : ((1 + o.rate / 100) * (1 + ipca / 100) - 1) * 100;
     }
-    const net = gross === null ? null : netOf(gross, years, o.taxExempt);
+    // Lei 15.588/2026: LCI/LCA/CRI/CRA emitidas a partir de 2027 pagam 5% (sem data de emissão, vale a da referência da oferta).
+    const five = o.taxExempt && ir5Alcanca(o.kind) ? ir5Rate(o.issueDate ?? o.referenceDate) : 0;
+    const net = gross === null ? null : netOf(gross, years, o.taxExempt, five ? five : undefined);
     rows.push({
       id: `oferta-${i}`,
       kind: o.kind,
@@ -166,7 +170,7 @@ export async function getFixedIncomeCatalog(): Promise<FixedIncomeCatalog> {
       grossAnnual: gross,
       netAnnual: net,
       realNetAnnual: realOf(net, ipca),
-      taxExempt: o.taxExempt,
+      taxExempt: o.taxExempt && !five,
       guarantee: o.fgc ? "FGC" : "Sem FGC",
       liquidity: o.liquidity,
       minimum: o.minimum,
@@ -187,7 +191,7 @@ export async function getFixedIncomeCatalog(): Promise<FixedIncomeCatalog> {
     unavailable,
     assumptions: [
       "Rentabilidades estimadas supondo que Selic, CDI e IPCA (acumulado em 12 meses) fiquem constantes até o vencimento. São premissas, não previsões.",
-      "Líquido = após IR da tabela regressiva pelo prazo até o vencimento. Produtos isentos (LCI, LCA, CRI, CRA, debêntures incentivadas, poupança) não pagam IR para pessoa física.",
+      "Líquido = após IR da tabela regressiva pelo prazo até o vencimento. Debêntures incentivadas e poupança não pagam IR para pessoa física; LCI, LCA, CRI e CRA são isentas se emitidas até 31/12/2026 e pagam 5% se emitidas a partir de 1º/01/2027 (Lei 15.588/2026).",
       "Não considera taxa de custódia da B3 no Tesouro Direto (0,20% a.a. sobre o que passar de R$ 10 mil no Tesouro Selic, e sobre todo o valor nos demais títulos), IOF em resgates antes de 30 dias nem marcação a mercado em vendas antecipadas.",
       "Títulos IGP-M+ não têm rentabilidade estimada por falta de uma projeção oficial do IGP-M nesta página.",
       "Renda+ e Educa+: a data exibida é o fim dos pagamentos mensais; os pagamentos começam antes (ver regras de cada título).",

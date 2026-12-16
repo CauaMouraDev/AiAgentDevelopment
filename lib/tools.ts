@@ -4,6 +4,7 @@
  */
 
 import { cdiPctAnnual } from "./finance";
+import { ir5Rate } from "./ir-isentos";
 
 // ───────────────────────── Tributação de renda fixa ─────────────────────────
 
@@ -16,14 +17,15 @@ export const iofRate = (days: number) => (days >= 30 || days < 1 ? 0 : IOF[Math.
 
 export type RFRow = { name: string; gross: number; iof: number; ir: number; net: number; netAnnual: number; realAnnual: number };
 
-/** Compara CDB (tributado) e LCI/LCA (isenta para pessoa física) indexados ao CDI. */
-export function compareFixedIncome(p: { amount: number; days: number; cdi: number; cdbPct: number; lciPct: number; ipca: number }) {
+/** Compara CDB (tributado) e LCI/LCA (isenta até 2026; 5% se emitida a partir de 2027) indexados ao CDI. */
+export function compareFixedIncome(p: { amount: number; days: number; cdi: number; cdbPct: number; lciPct: number; ipca: number; /** IR da LCI/LCA: 0 (emitida até 2026) ou 0,05 (a partir de 2027, Lei 15.588/2026) */ lciTax?: number }) {
   const t = Math.max(1, p.days) / 365;
   const yieldOf = (pct: number) => p.amount * (Math.pow(1 + cdiPctAnnual(p.cdi, pct), t) - 1);
+  const lciTax = p.lciTax ?? 0;
   const row = (name: string, pct: number, taxed: boolean): RFRow => {
     const gross = yieldOf(pct);
     const iof = taxed ? gross * iofRate(p.days) : 0;
-    const ir = taxed ? (gross - iof) * irRate(p.days) : 0;
+    const ir = taxed ? (gross - iof) * irRate(p.days) : gross * lciTax;
     const net = gross - iof - ir;
     const netAnnual = Math.pow(1 + net / p.amount, 1 / t) - 1;
     return { name, gross, iof, ir, net, netAnnual, realAnnual: (1 + netAnnual) / (1 + p.ipca) - 1 };
@@ -34,9 +36,10 @@ export function compareFixedIncome(p: { amount: number; days: number; cdi: numbe
   return {
     cdb, lci, ir, iof: iofRate(p.days),
     /** % do CDI que um CDB precisa pagar para empatar com a LCI (gross-up, sem IOF) */
-    cdbEquivalent: p.lciPct / (1 - ir),
+    cdbEquivalent: (p.lciPct * (1 - lciTax)) / (1 - ir),
     /** % do CDI que a LCI precisa pagar para empatar com o CDB */
-    lciEquivalent: p.cdbPct * (1 - ir),
+    lciEquivalent: (p.cdbPct * (1 - ir)) / (1 - lciTax),
+    lciTax,
     winner: cdb.net >= lci.net ? "CDB" : "LCI/LCA",
     diff: Math.abs(cdb.net - lci.net),
   };
@@ -255,7 +258,7 @@ export function cashVsInstallments(p: {
   const n = Math.max(1, Math.round(p.n));
   const cash = p.price * (1 - p.discount);
   const im = toMonthly(cdiPctAnnual(p.cdi, p.cdiPct));
-  const netFactor = (m: number) => (m <= 0 ? 1 : 1 + (Math.pow(1 + im, m) - 1) * (1 - (p.taxFree ? 0 : irRate(m * 30))));
+  const netFactor = (m: number) => (m <= 0 ? 1 : 1 + (Math.pow(1 + im, m) - 1) * (1 - (p.taxFree ? ir5Rate() : irRate(m * 30)))); // LCI/LCA comprada hoje: isenta até 2026, 5% a partir de 2027
   const rows = Array.from({ length: n }, (_, k) => {
     const month = k + (p.firstNow ? 0 : 1);
     const need = p.installment / netFactor(month);

@@ -567,11 +567,11 @@ export const COURSES: Course[] = [
         minutes: 6,
         ref: "FGC; ANBIMA",
         body: [
-          "CDBs são títulos emitidos por bancos; LCIs e LCAs também, mas lastreadas em crédito imobiliário e do agronegócio, e por isso isentas de IR para pessoa física. O PL 6.155/2026, enviado à sanção em 11/12/2026, prevê IR de 5% na fonte para LCI, LCA, CRI e CRA emitidas a partir de 2027; os títulos emitidos até 31/12/2026 continuam isentos.",
+          "CDBs são títulos emitidos por bancos; LCIs e LCAs também, mas lastreadas em crédito imobiliário e do agronegócio, e por isso isentas de IR para pessoa física. Pela Lei 15.588/2026, sancionada em 16/12/2026, LCI, LCA, CRI e CRA emitidas a partir de 1º/01/2027 pagam IR de 5% na fonte; os títulos emitidos até 31/12/2026 continuam isentos até o vencimento.",
           "Todos contam com o FGC até R$ 250 mil por CPF e por instituição, com teto de R$ 1 milhão a cada 4 anos. Taxas muito acima da média indicam emissores de maior risco: o FGC protege, mas o pagamento pode levar algum tempo em caso de quebra.",
           "Compare sempre pelo rendimento líquido: use a calculadora de equivalência isento × tributado da página Ferramentas.",
         ],
-        points: ["LCI e LCA são isentas de IR para pessoa física (emissões até 31/12/2026; o PL 6.155/2026 aguarda sanção).", "FGC: R$ 250 mil por CPF por instituição.", "Compare taxas pelo líquido."],
+        points: ["LCI e LCA emitidas até 31/12/2026 são isentas de IR para pessoa física; as emitidas a partir de 2027 pagam 5% (Lei 15.588/2026).", "FGC: R$ 250 mil por CPF por instituição.", "Compare taxas pelo líquido."],
       },
       {
         id: "rf-credito",

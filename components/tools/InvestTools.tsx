@@ -5,6 +5,7 @@ import {
   bazin, breakevenInflation, capm, compareFixedIncome, gordon, graham, impliedGrowth, marginOfSafety, passiveIncome,
 } from "@/lib/tools";
 import { Field, Formula, Num, Out, R$, R$0, Seg, Tool, Verdict, months, num, pct, useMode } from "./kit";
+import { IR5, ir5EmVigor } from "@/lib/ir-isentos";
 
 type Rates = { cdi: number; ipca: number; selic: number };
 
@@ -20,18 +21,21 @@ export function FixedIncomeTool({ cdi, ipca }: Rates) {
   const [ipcaIn, setIpca] = useState(+(ipca * 100).toFixed(2));
   const [pre, setPre] = useState(13.5);
   const [real, setReal] = useState(7.5);
-  const r = useMemo(() => compareFixedIncome({ amount, days, cdi: cdiIn / 100, cdbPct: cdbPct / 100, lciPct: lciPct / 100, ipca: ipcaIn / 100 }), [amount, days, cdbPct, lciPct, cdiIn, ipcaIn]);
+  const [emissao, setEmissao] = useState<"2026" | "2027">(() => (ir5EmVigor() ? "2027" : "2026"));
+  const lciTax = emissao === "2027" ? IR5 : 0;
+  const r = useMemo(() => compareFixedIncome({ amount, days, cdi: cdiIn / 100, cdbPct: cdbPct / 100, lciPct: lciPct / 100, ipca: ipcaIn / 100, lciTax }), [amount, days, cdbPct, lciPct, cdiIn, ipcaIn, lciTax]);
   const be = breakevenInflation(pre / 100, real / 100);
 
   return (
     <Tool id="renda-fixa" title="CDB × LCI/LCA" tag="Renda fixa"
-      intro={pro ? "Rendimento líquido com IR regressivo e IOF, gross-up, taxa real e inflação implícita entre prefixado e IPCA+." : "Descubra se vale mais um CDB (paga IR) ou uma LCI/LCA (isenta de IR) para o seu prazo."}
-      foot={<>CDI {pct(cdiIn / 100)} (BCB) · IR {pct(r.ir, 1)} para {days} dias · LCI/LCA têm prazo mínimo de 6 meses (CMN 5.215/2025) e são isentas só para pessoa física; o PL 6.155/2026, enviado à sanção, prevê IR de 5% para emissões a partir de 2027</>}>
+      intro={pro ? "Rendimento líquido com IR regressivo e IOF, gross-up, taxa real e inflação implícita entre prefixado e IPCA+." : "Descubra se vale mais um CDB (paga IR) ou uma LCI/LCA (isenta até 2026, 5% de IR a partir de 2027) para o seu prazo."}
+      foot={<>CDI {pct(cdiIn / 100)} (BCB) · IR {pct(r.ir, 1)} para {days} dias · LCI/LCA têm prazo mínimo de 6 meses (CMN 5.215/2025) e são isentas só para pessoa física; as emitidas a partir de 1º/01/2027 pagam IR de 5% (Lei 15.588/2026)</>}>
       <div className="tool-grid">
         <Field label="Valor investido" prefix="R$" value={amount} onChange={setAmount} step={1000} />
         <Field label="Prazo" suffix="dias" value={days} onChange={(v) => setDays(Math.max(1, Math.round(v)))} step={30} min={1} max={3650} />
         <Field label="CDB paga" suffix="% do CDI" value={cdbPct} onChange={setCdb} step={1} />
         <Field label="LCI/LCA paga" suffix="% do CDI" value={lciPct} onChange={setLci} step={1} />
+        <Seg label="Emissão da LCI/LCA" value={emissao} onChange={setEmissao} options={[["2026", "Até 31/12/2026 (isenta)"], ["2027", "A partir de 2027 (IR de 5%)"]]} />
         {pro && <>
           <Field label="CDI ao ano" suffix="%" value={cdiIn} onChange={setCdi} step={0.25} />
           <Field label="IPCA projetado" suffix="% a.a." value={ipcaIn} onChange={setIpca} step={0.25} />
@@ -41,12 +45,12 @@ export function FixedIncomeTool({ cdi, ipca }: Rates) {
         <Out label="CDB líquido" big tone={r.winner === "CDB" ? "up" : ""} hint={pro ? `bruto ${R$(r.cdb.gross)} · IR ${R$(r.cdb.ir)}${r.cdb.iof ? ` · IOF ${R$(r.cdb.iof)}` : ""}` : "já descontado o IR"}>
           <Num value={r.cdb.net} fmt={R$} />
         </Out>
-        <Out label="LCI/LCA líquido" big tone={r.winner === "LCI/LCA" ? "up" : ""} hint="isento de IR">
+        <Out label="LCI/LCA líquido" big tone={r.winner === "LCI/LCA" ? "up" : ""} hint={lciTax ? (pro ? `IR de 5% ${R$(r.lci.ir)} (Lei 15.588/2026)` : "já descontado o IR de 5%") : "isento de IR"}>
           <Num value={r.lci.net} fmt={R$} />
         </Out>
         {pro && <>
-          <Out label="CDB equivalente à LCI" hint={<Formula>LCI ÷ (1 − IR)</Formula>}><Num value={r.cdbEquivalent * 100} fmt={(v) => `${num(v, 1)}% CDI`} /></Out>
-          <Out label="LCI equivalente ao CDB" hint={<Formula>CDB × (1 − IR)</Formula>}><Num value={r.lciEquivalent * 100} fmt={(v) => `${num(v, 1)}% CDI`} /></Out>
+          <Out label="CDB equivalente à LCI" hint={<Formula>{lciTax ? "LCI × 0,95 ÷ (1 − IR)" : "LCI ÷ (1 − IR)"}</Formula>}><Num value={r.cdbEquivalent * 100} fmt={(v) => `${num(v, 1)}% CDI`} /></Out>
+          <Out label="LCI equivalente ao CDB" hint={<Formula>{lciTax ? "CDB × (1 − IR) ÷ 0,95" : "CDB × (1 − IR)"}</Formula>}><Num value={r.lciEquivalent * 100} fmt={(v) => `${num(v, 1)}% CDI`} /></Out>
           <Out label="CDB líquido a.a. / real" hint="real = acima do IPCA (Fisher)">{pct(r.cdb.netAnnual)} / {pct(r.cdb.realAnnual)}</Out>
           <Out label="LCI a.a. / real">{pct(r.lci.netAnnual)} / {pct(r.lci.realAnnual)}</Out>
         </>}

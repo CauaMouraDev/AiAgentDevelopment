@@ -31,7 +31,7 @@ const when = (t: number) => new Date(t).toLocaleString("pt-BR", { day: "2-digit"
 const SUGGESTIONS = [
   "Quanto rende R$ 10 mil em um CDB de 110% do CDI por 2 anos, líquido de IR?",
   "O que é P/VP e como uso para analisar FIIs?",
-  "Compare LCI 90% do CDI com CDB 105% do CDI em 1 ano",
+  "Compare uma LCI 90% do CDI emitida em 2027 (IR de 5%) com um CDB 105% do CDI em 1 ano",
   "Se eu investir R$ 500 por mês a 10% a.a. por 20 anos, quanto terei em valor real?",
   "Qual a cotação de PETR4 e o que significa o P/L dela?",
   "Como montar uma carteira para um perfil moderado?",

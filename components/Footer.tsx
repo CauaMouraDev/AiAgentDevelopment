@@ -1,5 +1,8 @@
 import Link from "next/link";
-import { LEGAL, legalValue } from "@/content/site";
+import { LEGAL, SITE, legalValue } from "@/content/site";
+
+/** Só mostra "Fale com um consultor" quando há um canal de verdade (WhatsApp, e-mail ou Instagram) em content/site.ts. */
+const HAS_CONTACT = Boolean(SITE.whatsapp || SITE.email || SITE.instagram);
 import { MonixingLogo } from "./brand/MonixingLogo";
 
 export function Footer() {
@@ -31,7 +34,7 @@ export function Footer() {
               <li><Link href="/investimentos">Produtos de investimento</Link></li>
               <li><Link href="/oportunidades">Radar Monixing</Link></li>
               <li><Link href="/agente">FinAgent AI</Link></li>
-              <li><Link href="/#contato">Fale com um consultor</Link></li>
+              <li>{HAS_CONTACT ? <Link href="/#contato">Fale com um consultor</Link> : <Link href="/agente">Tire dúvidas com o FinAgent AI</Link>}</li>
             </ul>
           </nav>
           <nav aria-label="Legal">

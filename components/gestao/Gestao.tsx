@@ -9,6 +9,7 @@ import {
   BUSINESS_CATEGORIES, CATEGORIES, applyAll, cleanData, diagnose, emptyData, grade, payoffMonths, uid,
   type Action, type Diagnosis, type Mode, type WorkspaceData,
 } from "@/lib/pocket";
+import { useMoneyInput } from "@/components/useMoneyInput";
 
 const KEY = "mx-gestao-v1";
 const MODES: Array<{ id: Mode; label: string; hint: string }> = [
@@ -317,7 +318,20 @@ function Plan({ actions, picked, onToggle, onApply }: { actions: Action[]; picke
 
 /* ---------------- Entradas ---------------- */
 
-function MoneyIn({ value, onChange, label, suffix, max }: { value: number; onChange: (v: number) => void; label: string; suffix?: string; max?: number }) {
+function MoneyIn(p: { value: number; onChange: (v: number) => void; label: string; suffix?: string; max?: number }) {
+  return p.suffix ? <NumIn {...p} /> : <BrlIn {...p} />;
+}
+/** Valor em reais: formata como moeda já na digitação. */
+function BrlIn({ value, onChange, label, max }: { value: number; onChange: (v: number) => void; label: string; max?: number }) {
+  const money = useMoneyInput({ value, onChange: (v) => onChange(v ?? 0), min: 0, max: max ?? 1e10, step: 100 });
+  return (
+    <span className="gx-in">
+      <span aria-hidden>R$</span>
+      <input {...money} aria-label={label} placeholder="0,00" />
+    </span>
+  );
+}
+function NumIn({ value, onChange, label, suffix, max }: { value: number; onChange: (v: number) => void; label: string; suffix?: string; max?: number }) {
   const [text, setText] = useState(value ? String(value).replace(".", ",") : "");
   const last = useRef(value);
   useEffect(() => { if (value !== last.current) { last.current = value; setText(value ? String(value).replace(".", ",") : ""); } }, [value]);

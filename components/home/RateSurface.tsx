@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useMoneyInput } from "@/components/useMoneyInput";
 import { poly, proj, type Cam, type V3 } from "@/components/fx/project3d";
 
 export type SurfaceLine = { key: string; label: string; rate: number; note: string; color: string };
@@ -20,6 +21,7 @@ const CYCLE = 9000; // ms por prazo: cresce, mostra o resultado e passa ao próx
 export function RateSurface({ lines, asOf }: { lines: SurfaceLine[]; asOf: string }) {
   const [principal, setPrincipal] = useState(10000);
   const [years, setYears] = useState(20);
+  const money = useMoneyInput({ value: principal, onChange: (v) => setPrincipal(v ?? 100), min: 100, max: 1e8, step: 1000 });
   /** Troca o prazo sozinha a cada ciclo (5 → 10 → 20 → 30 anos); para quando a pessoa escolhe um prazo. */
   const auto = useRef(true);
   const cv = useRef<HTMLCanvasElement>(null);
@@ -65,6 +67,7 @@ export function RateSurface({ lines, asOf }: { lines: SurfaceLine[]; asOf: strin
       // Ciclo automático: as linhas crescem do ano 0 até o prazo, param no resultado e recomeçam
       const ph = v.t < 0 ? 1 : (v.t % CYCLE) / CYCLE, grow = v.t < 0 ? 1 : Math.min(1, ph / 0.45);
       const tEnd = Y * (1 - Math.pow(1 - grow, 3)), steps = Math.max(2, Math.round(60 * (tEnd / Y)));
+      const tags: Array<{ x: number; y: number; ey: number; text: string; color: string }> = [];
       for (const l of lines) {
         ctx.strokeStyle = l.color; ctx.lineWidth = 2.2; ctx.beginPath();
         for (let k = 0; k <= steps; k++) { const t = (k / steps) * tEnd, p = proj([X(t), Hh(P * Math.pow(1 + l.rate / 100, t)), Z(l.rate)], cam); if (k) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]); }
@@ -72,7 +75,22 @@ export function RateSurface({ lines, asOf }: { lines: SurfaceLine[]; asOf: strin
         const end = P * Math.pow(1 + l.rate / 100, tEnd), e = proj([X(tEnd), Hh(end), Z(l.rate)], cam), base = proj([X(tEnd), 0, Z(l.rate)], cam);
         ctx.save(); ctx.setLineDash([2, 3]); ctx.strokeStyle = l.color; ctx.globalAlpha = 0.5; ctx.beginPath(); ctx.moveTo(e[0], e[1]); ctx.lineTo(base[0], base[1]); ctx.stroke(); ctx.restore();
         ctx.fillStyle = l.color; ctx.fillRect(e[0] - 3, e[1] - 3, 6, 6);
-        if (wide) { ctx.textAlign = "left"; ctx.fillText(`${l.label} ${brl(end)}`, e[0] + 8, e[1] + 3); }
+        if (wide) tags.push({ x: e[0] + 8, y: e[1] + 3, ey: e[1], text: `${l.label} ${brl(end)}`, color: l.color });
+      }
+      // Rótulos: taxas próximas (CDI e IPCA+, por exemplo) caem no mesmo lugar; afasta um do outro na vertical.
+      const GAP = 14;
+      tags.sort((m, n) => m.y - n.y);
+      for (let i = 1; i < tags.length; i++) if (tags[i].y < tags[i - 1].y + GAP) tags[i].y = tags[i - 1].y + GAP;
+      const over = tags.length ? tags[tags.length - 1].y - (H - 6) : 0;
+      if (over > 0) for (const g of tags) g.y -= over;
+      for (let i = tags.length - 2; i >= 0; i--) if (tags[i].y > tags[i + 1].y - GAP) tags[i].y = tags[i + 1].y - GAP;
+      ctx.textAlign = "left";
+      for (const g of tags) {
+        if (Math.abs(g.y - 3 - g.ey) > 2) {
+          ctx.save(); ctx.strokeStyle = g.color; ctx.globalAlpha = 0.6; ctx.beginPath();
+          ctx.moveTo(g.x - 4, g.ey); ctx.lineTo(g.x - 1, g.y - 4); ctx.stroke(); ctx.restore();
+        }
+        ctx.fillStyle = g.color; ctx.fillText(g.text, g.x + 2, g.y);
       }
       ctx.textAlign = "left"; ctx.fillStyle = "rgba(125, 211, 252, 0.85)";
       ctx.fillText(`ano ${tEnd.toFixed(1).replace(".", ",")} de ${Y}`, 14, 20);
@@ -102,8 +120,8 @@ export function RateSurface({ lines, asOf }: { lines: SurfaceLine[]; asOf: strin
   return (
     <div className="rs">
       <div className="rs-controls">
-        <label>Valor inicial
-          <input type="number" min={100} max={100000000} step={1000} value={principal} onChange={(e) => setPrincipal(Math.min(1e8, Math.max(100, Number(e.target.value) || 0)))} />
+        <label>Valor inicial (R$)
+          <input {...money} />
         </label>
         <div className="rs-years" role="group" aria-label="Prazo">
           {YEARS.map((y) => <button key={y} type="button" aria-pressed={years === y} className={years === y ? "on" : ""} onClick={() => { auto.current = false; setYears(y); }}>{y} anos</button>)}

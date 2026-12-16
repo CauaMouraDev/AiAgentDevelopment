@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { formatMoneyTyping } from "@/lib/money";
 import { FALLBACK_RATES } from "@/lib/finance";
 
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
@@ -66,7 +67,9 @@ export function GoalSimulator({ cdi, ipca }: { cdi: number | null; ipca: number 
           <span className="goal-custom-box">R$
             <input inputMode="decimal" placeholder="ex.: 750.000" value={goalText} aria-describedby="goal-custom-h"
               onChange={(e) => {
-                const raw = e.target.value.replace(/[^\d.,a-zA-Zç ]/g, "");
+                const typed = e.target.value.replace(/[^\d.,a-zA-Zç ]/g, "");
+                // Só números: formata como moeda na hora (750000 → 750.000). Com "mil" ou "mi", deixa como digitado.
+                const raw = /[a-zA-Zç]/.test(typed) ? typed : formatMoneyTyping(typed, 2);
                 setGoalText(raw);
                 const v = parseGoal(raw);
                 if (v >= 1000 && v <= MAX_GOAL) setGoal(v);

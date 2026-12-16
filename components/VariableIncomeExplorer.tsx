@@ -7,10 +7,10 @@ import { AssetSheet } from "./AssetSheet";
 
 const CLASSES: Array<{ id: AssetClass; hint: string }> = [
   { id: "Ações", hint: "Empresas listadas na B3" },
-  { id: "FIIs", hint: "Fundos imobiliários: renda mensal isenta de IR para PF (com regras)" },
+  { id: "FIIs", hint: "Fundos imobiliários: renda mensal isenta de IR para PF (com regras); desde 2027 o fundo paga 5% sobre LCI e CRI novos" },
   { id: "ETFs", hint: "Fundos de índice: diversificação com uma só compra" },
   { id: "BDRs", hint: "Recibos de ações estrangeiras negociados na B3" },
-  { id: "Fiagro", hint: "Fundos do agronegócio, parecidos com FIIs" },
+  { id: "Fiagro", hint: "Fundos do agronegócio, parecidos com FIIs; desde 2027 o fundo paga 5% sobre LCA e CRA novos" },
   { id: "FI-Infra", hint: "Fundos de debêntures de infraestrutura, isentos de IR" },
   { id: "Cripto", hint: "Os 30 maiores criptoativos por valor de mercado" },
 ];

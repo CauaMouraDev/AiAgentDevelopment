@@ -8,7 +8,7 @@ export async function RateSurfaceSection() {
   const cdi = macro?.cdi.ok ? macro.cdi.data : null, ipca = macro?.ipca12m.ok ? macro.ipca12m.data.value : null;
   const lines: SurfaceLine[] = [];
   if (ipca != null) lines.push({ key: "ipca", label: "Inflação", rate: ipca, note: "IPCA 12 meses: só repõe o poder de compra", color: "rgb(159, 176, 201)" });
-  if (poup?.ok) lines.push({ key: "poup", label: "Poupança", rate: poup.data.annualized, note: "regra atual, isenta de IR", color: "rgb(242, 184, 75)" });
+  if (poup?.ok) lines.push({ key: "poup", label: "Poupança", rate: poup.data.annualized, note: "rendimento do último mês anualizado (0,5% ao mês + TR), isenta de IR", color: "rgb(242, 184, 75)" });
   if (cdi) lines.push({ key: "cdi", label: "100% do CDI", rate: cdi.value, note: `CDI de ${cdi.referenceDate}`, color: "rgb(125, 211, 252)" });
   if (td?.ok && ipca != null) {
     const now = Date.now();

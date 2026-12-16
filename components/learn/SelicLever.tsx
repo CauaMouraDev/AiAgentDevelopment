@@ -62,7 +62,7 @@ export function SelicLever({ selic, ipca }: { selic: number | null; ipca: number
         R$ 10 mil por 1 ano: CDB 100% do CDI <b>{brl(cdbNet)}</b> líquido (IR 17,5%) contra <b>{brl(poupNet)}</b> na poupança.
         <span className="dim"> {mood}</span>
       </p>
-      <p className="dim">Simulação educativa com taxas constantes e TR zero; não é previsão.</p>
+      <p className="dim">Simulação educativa com taxas constantes e TR zero; não é previsão. O rendimento real da poupança soma a TR (Taxa Referencial, calculada pelo Banco Central) a essa regra: com a TR positiva, ele fica acima dos 6,17% ao ano, como no bloco “Seu dinheiro agora”.</p>
     </div>
   );
 }

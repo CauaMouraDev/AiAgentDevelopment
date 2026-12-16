@@ -77,7 +77,7 @@ export const PRODUTOS: ProductGuide[] = [
     description: "Letra de Crédito Imobiliário: financia o setor imobiliário. Por ser isenta, compare pela taxa equivalente de um CDB.",
     indexers: ["CDI", "Prefixado", "IPCA+"],
     terms: ["ate1", "1a3", "3a5"],
-    tax: "Isenta para pessoa física (emissões até 31/12/2026; o PL 6.155/2026, à sanção, prevê 5% para novas emissões)",
+    tax: "Isenta para pessoa física se emitida até 31/12/2026; emitida a partir de 1º/01/2027 paga 5% de IR na fonte (Lei 15.588/2026)",
     guarantee: "FGC até R$ 250 mil por CPF e instituição",
     liquidity: "Carência mínima de 12 meses (regra do CMN)",
     risk: "Baixo a médio",
@@ -87,7 +87,7 @@ export const PRODUTOS: ProductGuide[] = [
     description: "Letra de Crédito do Agronegócio: igual à LCI, mas financia o agronegócio.",
     indexers: ["CDI", "Prefixado", "IPCA+"],
     terms: ["ate1", "1a3", "3a5"],
-    tax: "Isenta para pessoa física (emissões até 31/12/2026; o PL 6.155/2026, à sanção, prevê 5% para novas emissões)",
+    tax: "Isenta para pessoa física se emitida até 31/12/2026; emitida a partir de 1º/01/2027 paga 5% de IR na fonte (Lei 15.588/2026)",
     guarantee: "FGC até R$ 250 mil por CPF e instituição",
     liquidity: "Carência mínima de 9 meses (regra do CMN)",
     risk: "Baixo a médio",
@@ -127,7 +127,7 @@ export const PRODUTOS: ProductGuide[] = [
     description: "Certificado de Recebíveis Imobiliários: dívidas do setor imobiliário securitizadas.",
     indexers: ["IPCA+", "CDI"],
     terms: ["3a5", "mais5"],
-    tax: "Isento para pessoa física (emissões até 31/12/2026; o PL 6.155/2026, à sanção, prevê 5% para novas emissões)",
+    tax: "Isento para pessoa física se emitido até 31/12/2026; emitido a partir de 1º/01/2027 paga 5% de IR na fonte (Lei 15.588/2026)",
     guarantee: "Sem FGC: depende do devedor e das garantias do título",
     liquidity: "Baixa, geralmente até o vencimento",
     risk: "Médio a alto",
@@ -137,7 +137,7 @@ export const PRODUTOS: ProductGuide[] = [
     description: "Certificado de Recebíveis do Agronegócio: como o CRI, mas lastreado no agronegócio.",
     indexers: ["IPCA+", "CDI"],
     terms: ["3a5", "mais5"],
-    tax: "Isento para pessoa física (emissões até 31/12/2026; o PL 6.155/2026, à sanção, prevê 5% para novas emissões)",
+    tax: "Isento para pessoa física se emitido até 31/12/2026; emitido a partir de 1º/01/2027 paga 5% de IR na fonte (Lei 15.588/2026)",
     guarantee: "Sem FGC: depende do devedor e das garantias do título",
     liquidity: "Baixa, geralmente até o vencimento",
     risk: "Médio a alto",
@@ -152,6 +152,8 @@ export type Oferta = {
   rate: number;
   maturity: string; // aaaa-mm-dd
   taxExempt: boolean;
+  /** Data de emissão (aaaa-mm-dd). LCI, LCA, CRI e CRA emitidas a partir de 2027-01-01 pagam 5% de IR (Lei 15.588/2026). */
+  issueDate?: string;
   fgc: boolean;
   minimum: number; // aplicação mínima em R$
   liquidity: string; // ex.: "No vencimento", "Diária"
