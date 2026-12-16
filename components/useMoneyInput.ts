@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type FocusEvent, type KeyboardEvent } from "react";
 import { caretFor, formatMoneyFinal, formatMoneyTyping, parseMoney, significantBefore } from "@/lib/money";
 
 /**
@@ -55,6 +55,11 @@ export function useMoneyInput({ value, onChange, min = 0, max = Infinity, step =
         if (Number.isFinite(n)) emit(clamp(n));
         else if (next === "") emit(null);
       }
+    },
+    // Ao entrar no campo, seleciona o valor: digitar já troca o número inteiro, sem emendar no antigo.
+    onFocus: (e: FocusEvent<HTMLInputElement>) => {
+      const el = e.currentTarget;
+      requestAnimationFrame(() => { if (document.activeElement === el) el.select(); });
     },
     onBlur: () => {
       const n = parseMoney(text);

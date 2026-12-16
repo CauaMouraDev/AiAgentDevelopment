@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useMoneyInput } from "../useMoneyInput";
 
 type Rate = { k: string; v: number; tone: "good" | "bad" | "flat" };
@@ -12,20 +12,15 @@ const brl2 = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL"
 /** Início do ano em Brasília (UTC-3, sem horário de verão). */
 const yearStart = (now: Date) => Date.UTC(new Date(now.getTime() - 3 * 3600e3).getUTCFullYear(), 0, 1, 3);
 
-const motionOff = () =>
-  document.documentElement.dataset.motion === "off" || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
 /**
  * "Seu dinheiro agora": quanto um valor teria rendido (ou perdido para a inflação) desde 1º de janeiro,
- * se as taxas de hoje valessem o ano todo. Os contadores andam em tempo real; ao entrar na tela,
- * sobem do zero até o valor (como um contador de cotação).
+ * se as taxas de hoje valessem o ano todo. Os contadores andam em tempo real e
+ * mostram o valor desde o primeiro quadro (sem subir do zero, que deixava R$ 0,0000 fora da tela).
  */
 export function LiveMoney({ rates, now }: { rates: Rate[]; now: number }) {
   const [amount, setAmount] = useState(10000);
   // Começa com a hora do servidor: o HTML já sai com os valores certos (leitores sem JavaScript não veem R$ 0,0000).
   const [t, setT] = useState<number>(() => (now - yearStart(new Date(now))) / 1000); // segundos desde 1º de janeiro
-  const [intro, setIntro] = useState(1); // 0 → 1 na entrada
-  const box = useRef<HTMLDivElement>(null);
   const money = useMoneyInput({ value: amount, onChange: (v) => setAmount(v ?? 0), min: 0, max: 1e9, step: 1000 });
 
   useEffect(() => {
@@ -39,37 +34,10 @@ export function LiveMoney({ rates, now }: { rates: Rate[]; now: number }) {
     return () => cancelAnimationFrame(raf);
   }, []);
 
-  // Contador sobe do zero só se o bloco ainda estiver fora da tela; se já estiver visível, fica no valor.
-  useEffect(() => {
-    const el = box.current;
-    if (!el || motionOff()) return;
-    let raf = 0;
-    let first = true;
-    const io = new IntersectionObserver(([e]) => {
-      if (first) {
-        first = false;
-        if (e.isIntersecting) { io.disconnect(); return; }
-        setIntro(0);
-        return;
-      }
-      if (!e.isIntersecting) return;
-      io.disconnect();
-      const start = performance.now();
-      const step = (now: number) => {
-        const p = Math.min(1, (now - start) / 1400);
-        setIntro(1 - Math.pow(1 - p, 3));
-        if (p < 1) raf = requestAnimationFrame(step);
-      };
-      raf = requestAnimationFrame(step);
-    }, { threshold: 0.35 });
-    io.observe(el);
-    return () => { io.disconnect(); cancelAnimationFrame(raf); };
-  }, []);
-
   const gain = (r: number, secs: number) => amount * (Math.pow(1 + r / 100, secs / YEAR_S) - 1);
 
   return (
-    <div ref={box} className="lm">
+    <div className="lm">
       <label className="lm-in">
         <span className="dim">Se você tivesse</span>
         <span className="lm-field">
@@ -80,7 +48,7 @@ export function LiveMoney({ rates, now }: { rates: Rate[]; now: number }) {
       </label>
       <ul className="lm-rows">
         {rates.map((r) => {
-          const v = gain(r.v, t) * intro;
+          const v = gain(r.v, t);
           const perSec = gain(r.v, t + 1) - gain(r.v, t);
           return (
             <li key={r.k} className={`lm-${r.tone}`}>
