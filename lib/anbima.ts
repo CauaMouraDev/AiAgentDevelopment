@@ -26,10 +26,11 @@ const n = (s: string | undefined) => {
 };
 const iso = (br: string) => { const m = br.trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m ? `${m[3]}-${m[2]}-${m[1]}` : null; };
 
-export function parseDebentures(txt: string): { refDate: string | null; rows: Debenture[] } {
+export function parseDebentures(txt: string): { refDate: string | null; rows: Debenture[]; legend: string[] } {
   const lines = txt.split(/\r?\n/);
-  const refDate = iso(txt.match(/(\d{2}\/\d{2}\/\d{4})/)?.[1] ?? "");
   const h = lines.findIndex((l) => /^C[óo]digo@/i.test(l.trim()));
+  const refDate = iso(lines.slice(0, Math.max(h, 0)).join(" ").match(/(\d{2}\/\d{2}\/\d{4})/)?.[1] ?? "");
+  const legend = lines.filter((l) => !l.includes("@") && /\(\*+\)/.test(l)).map((l) => l.trim()).slice(0, 6);
   if (h < 0) throw new Error("Arquivo da ANBIMA em formato inesperado");
   const head = lines[h].split("@").map((x) => x.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim());
   const col = (re: RegExp) => head.findIndex((x) => re.test(x));
@@ -47,7 +48,7 @@ export function parseDebentures(txt: string): { refDate: string | null; rows: De
     rows.push({ code, issuer: (f[c.name] ?? "").trim(), maturity, index, kind, rate, pu: c.pu >= 0 ? n(f[c.pu]) : null, durationDays: c.dur >= 0 ? n(f[c.dur]) : null });
   }
   if (rows.length < 50) throw new Error("Poucas debêntures no arquivo da ANBIMA");
-  return { refDate, rows };
+  return { refDate, rows, legend };
 }
 
 async function loadLatest() {
@@ -62,13 +63,13 @@ async function loadLatest() {
       if (!res.ok) { lastErr = new Error(`HTTP ${res.status}`); continue; }
       const txt = new TextDecoder("latin1").decode(await res.arrayBuffer());
       const out = parseDebentures(txt);
-      return { ...out, url: res.url };
+      return { ...out, refDate: out.refDate ?? `20${ymd.slice(0, 2)}-${ymd.slice(2, 4)}-${ymd.slice(4, 6)}`, url: res.url, head: txt.split(/\r?\n/).slice(0, 8) };
     } catch (err) { lastErr = err; }
   }
   throw lastErr instanceof Error ? lastErr : new Error("ANBIMA indisponível");
 }
 
-export type DebentureSet = { refDate: string | null; rows: Debenture[]; url: string; restored?: boolean };
+export type DebentureSet = { refDate: string | null; rows: Debenture[]; legend: string[]; url: string; head?: string[]; restored?: boolean };
 
 /** Debêntures da ANBIMA (cache de 6 h; reserva no Supabase se a fonte cair). */
 export const getDebentures = unstable_cache(async (): Promise<DebentureSet | null> => {
@@ -80,4 +81,4 @@ export const getDebentures = unstable_cache(async (): Promise<DebentureSet | nul
     const snap = await loadSnapshot<DebentureSet>("anbima:debentures");
     return snap ? { ...snap, restored: true } : null;
   }
-}, ["anbima-deb-v1"], { revalidate: 6 * 3600 });
+}, ["anbima-deb-v2"], { revalidate: 6 * 3600 });
