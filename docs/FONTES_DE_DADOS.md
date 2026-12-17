@@ -28,6 +28,6 @@ A tabela pública fica em `/metodologia#fontes` (mesmo conteúdo, mantido em `ap
 | PIB trimestral dessazonalizado | BCB SGS 22109 | índice | trimestral | ✅ consultada; usada para trimestre contra trimestre |
 | PIB trimestral sem ajuste | BCB SGS 22099 | índice | trimestral | ✅ consultada; tem sazonalidade (queda no 4º tri), usada só para comparar com o mesmo trimestre do ano anterior |
 | PIB mensal | BCB SGS 4380 | R$ milhões correntes | mensal | ✅ consultada; soma de 12 meses |
-| Boletim Focus | BCB Olinda `ExpectativasMercadoAnuais` | mediana | semanal | 🔒 olinda bloqueado no ambiente de teste; conferir em produção |
+| Boletim Focus | BCB Olinda `ExpectativasMercadoAnuais` | mediana | semanal | ⚠️ funcionando em produção (boletim de 11/12/2026); só o indicador cheio (sem IndicadorDetalhe). Não houve como conferir os números fora do site (olinda bloqueado no ambiente de teste). A mediana de IPCA 2026 (5,20%) implica cerca de 0,7% em dezembro, já que jan–nov acumulou 4,47% (SGS 433): reconferir no boletim publicado. Selic 2026 sem mediana na última data |
 
 Não usados ainda: IFIX (B3, sem fonte aberta confirmada) e curva de juros futuros (DI1). Ver `PENDENCIAS.md`.
