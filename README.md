@@ -86,7 +86,7 @@ próprio; em hospedagem serverless, troque por um banco de dados ou pela lista d
   e a fonte, e ela aparece automaticamente nos filtros e no FinAgent
 - `content/radar.ts` — ativos acompanhados no radar e na newsletter
 - `content/indicadores.ts` — textos do glossário
-- `content/site.ts` — WhatsApp, e-mail e Instagram exibidos no botão "Fale com um consultor"
+- `content/site.ts` — dados legais e canais de contato (preenchidos pelas variáveis `NEXT_PUBLIC_LEGAL_*` e `NEXT_PUBLIC_CONTATO_*` na Vercel)
 - `components/PortfolioBuilder.tsx` — perguntas do perfil e carteiras de referência
 - `app/globals.css` — cores e tipografia (paleta dos gráficos validada para daltonismo)
 
@@ -96,8 +96,9 @@ próprio; em hospedagem serverless, troque por um banco de dados ou pela lista d
   consultoria e para comunicação com investidores).
 - O limite de perguntas por IP (`lib/rate-limit.ts`) é em memória; com várias instâncias, use Redis/Upstash.
 - Configure limites de gasto na sua conta da Anthropic.
-- **Preencha `LEGAL` em `content/site.ts`** (razão social, CNPJ, endereço, e-mail, encarregado de dados/DPO, foro e,
-  se houver, registro na CVM). Enquanto estiver vazio, Privacidade, Termos, Reembolso e rodapé mostram "(a informar)".
+- **Preencha os dados legais** pelas variáveis `NEXT_PUBLIC_LEGAL_*` na Vercel (lista em `content/site.ts`) e faça um novo
+  deploy. Para site mantido por pessoa física, use `NEXT_PUBLIC_LEGAL_TIPO=pf`: o CNPJ some, o endereço fica opcional e o
+  e-mail de contato serve de canal com o titular. Campos vazios aparecem como "(a informar)".
 - **Newsletter na Vercel:** o disco é somente leitura, então as inscrições não são gravadas (o formulário responde
   com erro). Ligue um provedor de e-mail ou banco de dados em `lib/subscribers.ts` antes de divulgar o formulário.
 - Revise Privacidade (`app/privacidade`), Termos (`app/termos`) e Reembolso (`app/reembolso`) com um advogado.

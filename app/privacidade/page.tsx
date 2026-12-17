@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalPage } from "@/components/LegalPage";
-import { LEGAL, legalValue } from "@/content/site";
+import { LEGAL, isPF, legalValue, privacyEmail } from "@/content/site";
 
 export const metadata: Metadata = {
   title: "Política de Privacidade e Cookies",
@@ -17,15 +17,42 @@ export default function PrivacidadePage() {
       </p>
 
       <h2>1. Quem é o controlador</h2>
-      <ul>
-        <li>Razão social: {legalValue(LEGAL.razaoSocial)}</li>
-        <li>CNPJ: {legalValue(LEGAL.cnpj)}</li>
-        <li>Endereço: {legalValue(LEGAL.endereco)}</li>
-        <li>
-          Encarregado pelo tratamento de dados (DPO): {legalValue(LEGAL.encarregadoNome)} ·{" "}
-          {LEGAL.encarregadoEmail ? <a href={`mailto:${LEGAL.encarregadoEmail}`}>{LEGAL.encarregadoEmail}</a> : "(a informar)"}
-        </li>
-      </ul>
+      {isPF ? (
+        <>
+          <p>
+            O site da Monixing é mantido por uma pessoa física, que decide sobre o tratamento dos dados pessoais descritos
+            nesta política (controlador, LGPD, art. 5º, VI).
+          </p>
+          <ul>
+            <li>Responsável: {legalValue(LEGAL.razaoSocial)}</li>
+            {LEGAL.endereco ? <li>Endereço para correspondência: {LEGAL.endereco}</li> : null}
+            <li>
+              E-mail: {LEGAL.emailContato ? <a href={`mailto:${LEGAL.emailContato}`}>{LEGAL.emailContato}</a> : "(a informar)"}
+            </li>
+            {LEGAL.encarregadoNome || LEGAL.encarregadoEmail ? (
+              <li>
+                Encarregado pelo tratamento de dados (DPO): {legalValue(LEGAL.encarregadoNome)} ·{" "}
+                {LEGAL.encarregadoEmail ? <a href={`mailto:${LEGAL.encarregadoEmail}`}>{LEGAL.encarregadoEmail}</a> : "(a informar)"}
+              </li>
+            ) : (
+              <li>
+                Canal de comunicação com o titular: o e-mail acima. Como agente de tratamento de pequeno porte, o responsável
+                não indicou um encarregado (Resolução CD/ANPD nº 2/2022, art. 11) e responde pessoalmente aos pedidos.
+              </li>
+            )}
+          </ul>
+        </>
+      ) : (
+        <ul>
+          <li>Razão social: {legalValue(LEGAL.razaoSocial)}</li>
+          <li>CNPJ: {legalValue(LEGAL.cnpj)}</li>
+          <li>Endereço: {legalValue(LEGAL.endereco)}</li>
+          <li>
+            Encarregado pelo tratamento de dados (DPO): {legalValue(LEGAL.encarregadoNome)} ·{" "}
+            {LEGAL.encarregadoEmail ? <a href={`mailto:${LEGAL.encarregadoEmail}`}>{LEGAL.encarregadoEmail}</a> : "(a informar)"}
+          </li>
+        </ul>
+      )}
 
       <h2>2. Quais dados tratamos e por quê</h2>
       <p>Coletamos o mínimo necessário. Todo o conteúdo é aberto: criar uma conta é opcional, e o site não pede CPF.</p>
@@ -156,8 +183,8 @@ export default function PrivacidadePage() {
         newsletter, use a página <Link href="/newsletter/cancelar">Cancelar inscrição</Link> ou o link em cada e-mail.
       </p>
       <p>
-        Para os demais pedidos, escreva ao Encarregado:{" "}
-        {LEGAL.encarregadoEmail ? <a href={`mailto:${LEGAL.encarregadoEmail}`}>{LEGAL.encarregadoEmail}</a> : "(e-mail a informar)"}.
+        Para os demais pedidos, escreva {LEGAL.encarregadoEmail ? "ao Encarregado" : "para"}:{" "}
+        {privacyEmail ? <a href={`mailto:${privacyEmail}`}>{privacyEmail}</a> : "(e-mail a informar)"}.
         Respondemos em até 15 dias. Você também pode reclamar à Autoridade Nacional de Proteção de Dados (ANPD), em gov.br/anpd.
       </p>
 

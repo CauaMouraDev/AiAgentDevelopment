@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { LegalPage } from "@/components/LegalPage";
-import { LEGAL, legalValue } from "@/content/site";
+import { LEGAL, isPF, legalValue } from "@/content/site";
 
 export const metadata: Metadata = {
   title: "Política de Cancelamento e Reembolso",
@@ -45,7 +45,9 @@ export default function ReembolsoPage() {
 
       <h2>5. Fornecedor</h2>
       <p>
-        {legalValue(LEGAL.razaoSocial)} · CNPJ {legalValue(LEGAL.cnpj)} · {legalValue(LEGAL.endereco)}
+        {isPF
+          ? `${legalValue(LEGAL.razaoSocial)} (pessoa física)${LEGAL.endereco ? ` · ${LEGAL.endereco}` : ""}`
+          : `${legalValue(LEGAL.razaoSocial)} · CNPJ ${legalValue(LEGAL.cnpj)} · ${legalValue(LEGAL.endereco)}`}
       </p>
     </LegalPage>
   );

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalPage } from "@/components/LegalPage";
-import { LEGAL, legalValue } from "@/content/site";
+import { LEGAL, isPF, legalValue } from "@/content/site";
 
 export const metadata: Metadata = {
   title: "Termos de Uso",
@@ -12,8 +12,18 @@ export default function TermosPage() {
   return (
     <LegalPage eyebrow="Termos" title="Termos de Uso">
       <p>
-        Ao usar este site você concorda com estes termos. O site é mantido por {legalValue(LEGAL.razaoSocial)}, CNPJ{" "}
-        {legalValue(LEGAL.cnpj)}, com sede em {legalValue(LEGAL.endereco)} (“Monixing”).
+        Ao usar este site você concorda com estes termos.{" "}
+        {isPF ? (
+          <>
+            O site é mantido pela pessoa física {legalValue(LEGAL.razaoSocial)}
+            {LEGAL.endereco ? `, com endereço para correspondência em ${LEGAL.endereco}` : ""} (“Monixing”).
+          </>
+        ) : (
+          <>
+            O site é mantido por {legalValue(LEGAL.razaoSocial)}, CNPJ {legalValue(LEGAL.cnpj)}, com sede em{" "}
+            {legalValue(LEGAL.endereco)} (“Monixing”).
+          </>
+        )}
       </p>
 
       <h2>1. Natureza do conteúdo: educacional e informativo</h2>
@@ -64,7 +74,7 @@ export default function TermosPage() {
 
       <h2 id="licencas">5. Propriedade intelectual e licenças</h2>
       <ul>
-        <li>A marca Monixing, o logotipo e os textos do site pertencem à Monixing.</li>
+        <li>A marca Monixing, o logotipo e os textos do site pertencem {isPF ? "ao responsável pelo site" : "à Monixing"}.</li>
         <li>Fontes tipográficas IBM Plex Sans, Space Grotesk e JetBrains Mono: SIL Open Font License 1.1, hospedadas no próprio site.</li>
         <li>
           Componente visual adaptado da comunidade 21st.dev: “Market Heatmap” (ssych ui),

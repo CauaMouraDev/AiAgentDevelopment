@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { LEGAL, SITE, legalValue } from "@/content/site";
+import { LEGAL, SITE, isPF, legalValue } from "@/content/site";
 
 /** Só mostra "Fale com um consultor" quando há um canal de verdade (WhatsApp, e-mail ou Instagram) em content/site.ts. */
 const HAS_CONTACT = Boolean(SITE.whatsapp || SITE.email || SITE.instagram);
@@ -60,7 +60,10 @@ export function Footer() {
             As notícias pertencem aos seus veículos (InfoMoney, Bloomberg Línea e outros via Google News).
           </p>
           <p className="legal-data">
-            © {new Intl.DateTimeFormat("pt-BR", { year: "numeric", timeZone: "America/Sao_Paulo" }).format(new Date())} {LEGAL.razaoSocial || "Monixing"} · CNPJ {legalValue(LEGAL.cnpj)} · {legalValue(LEGAL.endereco)}
+            © {new Intl.DateTimeFormat("pt-BR", { year: "numeric", timeZone: "America/Sao_Paulo" }).format(new Date())}{" "}
+            {isPF
+              ? `Monixing · mantido por ${legalValue(LEGAL.razaoSocial)}${LEGAL.endereco ? ` · ${LEGAL.endereco}` : ""}`
+              : `${LEGAL.razaoSocial || "Monixing"} · CNPJ ${legalValue(LEGAL.cnpj)} · ${legalValue(LEGAL.endereco)}`}
             {LEGAL.registroCvm ? ` · ${LEGAL.registroCvm}` : ""}
             {LEGAL.emailContato ? <> · <a href={`mailto:${LEGAL.emailContato}`}>{LEGAL.emailContato}</a></> : null}
           </p>
