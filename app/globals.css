@@ -2536,3 +2536,10 @@ html[data-motion="off"] .ad { animation: none; }
 .cp-bars i.is-net { background: var(--accent); opacity: .85; border-radius: 0 0 1px 1px; }
 .cp-bars i.is-ir { background: var(--bad); opacity: .7; border-radius: 1px 1px 0 0; }
 .cp-axis { display: flex; justify-content: space-between; gap: 8px; font-size: .72rem; color: var(--text-dim); margin-top: 4px; font-family: var(--font-mono); }
+
+/* Monte Carlo — classes correlacionadas */
+.mc-classes { display: grid; gap: 12px; margin: 12px 0; min-width: 0; }
+.mc-classes th, .mc-classes td { padding: 8px 10px; font-size: .82rem; }
+.mc-in { width: 7ch; text-align: right; font-family: var(--font-mono); background: rgba(2, 8, 20, 0.55); color: var(--text); border: 1px solid var(--border-strong); border-radius: 4px; padding: 4px 6px; }
+.mc-in:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.mc-note { margin: 0; font-size: .78rem; }

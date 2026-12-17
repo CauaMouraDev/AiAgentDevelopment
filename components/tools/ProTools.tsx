@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import type { TesouroBond } from "@/lib/tesouro";
 import { breakeven, capm, dcf2, forwardRate, monteCarlo, wacc } from "@/lib/tools";
 import { Field, Formula, LineChart, Num, Out, R$, R$0, Seg, Tool, Verdict, num, pct, useMode } from "./kit";
@@ -93,6 +93,12 @@ export function DcfTool({ ipca }: Rates) {
 
 // ───────────────────────── Monte Carlo ─────────────────────────
 
+const MC_CLASSES = [
+  { name: "Renda fixa (IPCA+)", weight: 50, mu: 5.5, vol: 4 },
+  { name: "Ações Brasil", weight: 30, mu: 6, vol: 25 },
+  { name: "Ações exterior (em R$)", weight: 20, mu: 5, vol: 18 },
+];
+
 export function MonteCarloTool() {
   const pro = useMode() === "pro";
   const [initial, setInitial] = useState(50000);
@@ -101,56 +107,99 @@ export function MonteCarloTool() {
   const [mu, setMu] = useState(5);
   const [vol, setVol] = useState(12);
   const [goal, setGoal] = useState(1000000);
-  const [paths, setPaths] = useState<"1000" | "5000">("1000");
+  const [paths, setPaths] = useState<"1000" | "5000" | "10000">("1000");
   const [preset, setPreset] = useState<"cons" | "mod" | "arr">("mod");
+  const [model, setModel] = useState<"one" | "multi">("one");
+  const [classes, setClasses] = useState(MC_CLASSES);
+  const [rho, setRho] = useState({ ab: 0.2, ac: -0.1, bc: 0.3 });
   const pick = (p: "cons" | "mod" | "arr") => {
     setPreset(p);
     const m = { cons: [3.5, 5], mod: [5, 12], arr: [6.5, 20] }[p];
     setMu(m[0]); setVol(m[1]);
   };
-  const sim = useMemo(() => monteCarlo({ initial, monthly, years, mu: mu / 100, vol: vol / 100, goal, paths: pro ? Number(paths) : 1000 }),
-    [initial, monthly, years, mu, vol, goal, paths, pro]);
+  const multi = pro && model === "multi";
+  const setCls = (i: number, k: "weight" | "mu" | "vol", v: number) => setClasses((c) => c.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
+  const wTotal = classes.reduce((a, x) => a + x.weight, 0);
+  const corr = [[1, rho.ab, rho.ac], [rho.ab, 1, rho.bc], [rho.ac, rho.bc, 1]];
+  const deferredPaths = useDeferredValue(paths);
+  const sim = useMemo(() => monteCarlo({
+    initial, monthly, years, mu: mu / 100, vol: vol / 100, goal, paths: pro ? Number(deferredPaths) : 1000,
+    ...(multi && wTotal > 0 ? { assets: classes.map((c) => ({ name: c.name, weight: c.weight, mu: c.mu / 100, vol: c.vol / 100 })), corr } : {}),
+  }), // eslint-disable-next-line react-hooks/exhaustive-deps
+  [initial, monthly, years, mu, vol, goal, deferredPaths, pro, multi, classes, rho.ab, rho.ac, rho.bc, wTotal]);
 
   return (
     <Tool id="monte-carlo" title="Simulação de Monte Carlo do patrimônio" tag="Estocástico"
-      intro={pro ? "Milhares de trajetórias com retornos mensais lognormais. Mostra a faixa entre os percentis 10 e 90, a probabilidade de atingir a meta e o drawdown típico." : "Em vez de uma conta com rendimento fixo, simulamos mil futuros possíveis para mostrar a faixa de resultados e a chance de chegar à meta."}
-      foot="Valores em reais de hoje (retorno real, acima da inflação). Premissas de retorno e volatilidade são hipóteses; o mercado real tem quedas mais extremas que a distribuição normal (caudas grossas). Simulação com semente fixa, para resultados reproduzíveis.">
-      <Seg label="Carteira de referência" value={preset} onChange={pick} options={[["cons", "Conservadora"], ["mod", "Moderada"], ["arr", "Arrojada"]]} />
+      intro={pro ? "Até 10.000 trajetórias com retornos mensais lognormais, uma taxa só ou carteira com três classes correlacionadas (Cholesky) e rebalanceamento mensal. Faixa P10–P90, chance de atingir a meta, drawdown e teste de convergência." : "Em vez de uma conta com rendimento fixo, simulamos mil futuros possíveis para mostrar a faixa de resultados e a chance de chegar à meta."}
+      foot="Valores em reais de hoje (retorno real, acima da inflação). Premissas de retorno, volatilidade e correlação são hipóteses editáveis, não previsões; o mercado real tem quedas mais extremas que a distribuição normal (caudas grossas) e correlações que mudam nas crises. Semente fixa: resultados reproduzíveis.">
+      {!multi && <Seg label="Carteira de referência" value={preset} onChange={pick} options={[["cons", "Conservadora"], ["mod", "Moderada"], ["arr", "Arrojada"]]} />}
       <div className="tool-grid">
         <Field label="Patrimônio inicial" prefix="R$" value={initial} onChange={setInitial} step={1000} />
         <Field label="Aporte mensal" prefix="R$" value={monthly} onChange={setMonthly} step={100} />
         <Field label="Prazo" suffix="anos" value={years} onChange={(x) => setYears(Math.max(1, Math.round(x)))} step={1} min={1} max={50} />
         <Field label="Meta (em reais de hoje)" prefix="R$" value={goal} onChange={setGoal} step={10000} />
         {pro && <>
-          <Field label="Retorno real esperado" suffix="% a.a." value={mu} onChange={setMu} step={0.25} min={-10} />
-          <Field label="Volatilidade anual" suffix="%" value={vol} onChange={setVol} step={0.5} min={0} max={80} />
-          <Seg label="Trajetórias" value={paths} onChange={setPaths} options={[["1000", "1.000"], ["5000", "5.000"]]} />
+          <Seg label="Modelo" value={model} onChange={setModel} options={[["one", "Uma taxa"], ["multi", "3 classes correlacionadas"]]} />
+          {!multi && <>
+            <Field label="Retorno real esperado" suffix="% a.a." value={mu} onChange={setMu} step={0.25} min={-10} />
+            <Field label="Volatilidade anual" suffix="%" value={vol} onChange={setVol} step={0.5} min={0} max={80} />
+          </>}
+          <Seg label="Trajetórias" value={paths} onChange={setPaths} options={[["1000", "1.000"], ["5000", "5.000"], ["10000", "10.000"]]} />
         </>}
       </div>
-      <div className="tool-out">
-        <Out label="Chance de atingir a meta" big tone={sim.probGoal >= 0.7 ? "up" : sim.probGoal < 0.4 ? "down" : ""}><Num value={sim.probGoal} fmt={(x) => pct(x, 0)} /></Out>
-        <Out label="Cenário mediano (P50)" hint="metade dos cenários termina acima">{R$0(sim.p50)}</Out>
-        <Out label="Cenário ruim (P10)" hint="9 em cada 10 terminam acima">{R$0(sim.p10)}</Out>
-        <Out label="Cenário bom (P90)">{R$0(sim.p90)}</Out>
-        {pro && <>
-          <Out label="P5 · total aportado">{R$0(sim.p5)} · {R$0(sim.invested)}</Out>
-          <Out label="Chance de terminar abaixo do aportado" tone={sim.probLoss > 0.1 ? "down" : ""}>{pct(sim.probLoss, 1)}</Out>
-          <Out label="Maior queda típica no caminho" hint="mediana do drawdown máximo">{pct(sim.ddMedian, 0)}</Out>
-          <Out label="Parâmetros" hint={<Formula>Vₜ = Vₜ₋₁ · e^((μ − σ²/2)Δt + σ√Δt·Z) + aporte</Formula>}>{sim.paths.toLocaleString("pt-BR")} trajetórias</Out>
-        </>}
-      </div>
-      <LineChart label="Faixa de patrimônio por ano: percentis 10, 50 e 90" fmtY={(x) => R$0(x)}
-        series={[
-          { name: "P90", cls: "tc-b", data: sim.bands.map((b) => b.p90) },
-          { name: "P50", cls: "tc-a", data: sim.bands.map((b) => b.p50) },
-          { name: "P10", cls: "tc-dd", data: sim.bands.map((b) => b.p10) },
-        ]} />
-      <p className="tool-key"><span><i className="tc-b" />P90</span><span><i className="tc-a" />Mediana</span><span><i className="tc-dd" style={{ borderColor: "var(--bad)" }} />P10</span></p>
-      <Verdict tone={sim.probGoal >= 0.7 ? "good" : sim.probGoal < 0.4 ? "warn" : "info"}>
-        {sim.probGoal >= 0.7 ? `Em ${pct(sim.probGoal, 0)} dos cenários a meta é atingida: o plano é robusto com essas premissas.` :
-          sim.probGoal < 0.4 ? `Só ${pct(sim.probGoal, 0)} dos cenários chegam à meta. Aumentar o aporte ou o prazo costuma ajudar mais que buscar retorno com mais risco.` :
-          `A meta é atingida em ${pct(sim.probGoal, 0)} dos cenários: o resultado depende bastante do comportamento do mercado.`}
-      </Verdict>
+      {multi && (
+        <div className="mc-classes">
+          <div className="table-wrap" tabIndex={0} role="region" aria-label="Classes de ativos da simulação">
+            <table>
+              <thead><tr><th>Classe</th><th className="num">Peso %</th><th className="num">Retorno real % a.a.</th><th className="num">Volatilidade % a.a.</th></tr></thead>
+              <tbody>{classes.map((c, i) => (
+                <tr key={c.name}><td>{c.name}</td>
+                  {(["weight", "mu", "vol"] as const).map((k) => (
+                    <td key={k} className="num"><input className="mc-in" type="number" inputMode="decimal" step={k === "weight" ? 5 : 0.5} min={k === "mu" ? -20 : 0} max={k === "weight" ? 100 : 80}
+                      aria-label={`${c.name}: ${k === "weight" ? "peso" : k === "mu" ? "retorno real" : "volatilidade"}`} value={c[k]}
+                      onChange={(e) => setCls(i, k, Number(e.target.value) || 0)} /></td>
+                  ))}</tr>
+              ))}</tbody>
+            </table>
+          </div>
+          <div className="tool-grid">
+            <Field label="Correlação RF × Ações BR" value={rho.ab} onChange={(v) => setRho((r) => ({ ...r, ab: Math.max(-0.99, Math.min(0.99, v)) }))} step={0.05} min={-0.99} max={0.99} decimals={2} />
+            <Field label="Correlação RF × Exterior" value={rho.ac} onChange={(v) => setRho((r) => ({ ...r, ac: Math.max(-0.99, Math.min(0.99, v)) }))} step={0.05} min={-0.99} max={0.99} decimals={2} />
+            <Field label="Correlação Ações BR × Exterior" value={rho.bc} onChange={(v) => setRho((r) => ({ ...r, bc: Math.max(-0.99, Math.min(0.99, v)) }))} step={0.05} min={-0.99} max={0.99} decimals={2} />
+          </div>
+          {Math.abs(wTotal - 100) > 0.01 && <p className="dim mc-note">Pesos somam {num(wTotal, 0)}%: a simulação os normaliza para 100%.</p>}
+          {sim?.portfolio && <p className="dim mc-note">Carteira implícita: retorno real ≈ {pct(sim.portfolio.mu, 2)} a.a., volatilidade ≈ {pct(sim.portfolio.vol, 2)} a.a. (<Formula>σₚ = √(Σᵢ Σⱼ wᵢ wⱼ σᵢ σⱼ ρᵢⱼ)</Formula>).</p>}
+        </div>
+      )}
+      {!sim ? <Verdict tone="warn">Essas correlações não formam uma matriz válida (não é positiva definida). Ajuste algum valor, por exemplo aproximando as três de zero.</Verdict> : <>
+        <div className="tool-out">
+          <Out label="Chance de atingir a meta" big tone={sim.probGoal >= 0.7 ? "up" : sim.probGoal < 0.4 ? "down" : ""} hint={pro ? `± ${num(sim.probSe * 196, 1)} p.p. (IC 95%)` : undefined}><Num value={sim.probGoal} fmt={(x) => pct(x, 0)} /></Out>
+          <Out label="Cenário mediano (P50)" hint="metade dos cenários termina acima">{R$0(sim.p50)}</Out>
+          <Out label="Cenário ruim (P10)" hint="9 em cada 10 terminam acima">{R$0(sim.p10)}</Out>
+          <Out label="Cenário bom (P90)">{R$0(sim.p90)}</Out>
+          {pro && <>
+            <Out label="P5 · total aportado">{R$0(sim.p5)} · {R$0(sim.invested)}</Out>
+            <Out label="Chance de terminar abaixo do aportado" tone={sim.probLoss > 0.1 ? "down" : ""}>{pct(sim.probLoss, 1)}</Out>
+            <Out label="Maior queda típica no caminho" hint="mediana do drawdown máximo">{pct(sim.ddMedian, 0)}</Out>
+            <Out label="Convergência" hint={`com metade das trajetórias: meta ${pct(sim.halfProbGoal, 1)} · P50 ${R$0(sim.halfP50)}`}>
+              {Math.abs(sim.halfProbGoal - sim.probGoal) < 0.01 && Math.abs(sim.halfP50 / sim.p50 - 1) < 0.01 ? "estável" : "aumente as trajetórias"}
+            </Out>
+            <Out label="Parâmetros" hint={<Formula>{multi ? "Rₚ = Σ wᵢ(e^((μᵢ − σᵢ²/2)Δt + σᵢ√Δt·(L·Z)ᵢ) − 1)" : "Vₜ = Vₜ₋₁ · e^((μ − σ²/2)Δt + σ√Δt·Z) + aporte"}</Formula>}>{sim.paths.toLocaleString("pt-BR")} trajetórias</Out>
+          </>}
+        </div>
+        <LineChart label="Faixa de patrimônio por ano: percentis 10, 50 e 90" fmtY={(x) => R$0(x)}
+          series={[
+            { name: "P90", cls: "tc-b", data: sim.bands.map((b) => b.p90) },
+            { name: "P50", cls: "tc-a", data: sim.bands.map((b) => b.p50) },
+            { name: "P10", cls: "tc-dd", data: sim.bands.map((b) => b.p10) },
+          ]} />
+        <p className="tool-key"><span><i className="tc-b" />P90</span><span><i className="tc-a" />Mediana</span><span><i className="tc-dd" style={{ borderColor: "var(--bad)" }} />P10</span></p>
+        <Verdict tone={sim.probGoal >= 0.7 ? "good" : sim.probGoal < 0.4 ? "warn" : "info"}>
+          {sim.probGoal >= 0.7 ? `Em ${pct(sim.probGoal, 0)} dos cenários a meta é atingida: o plano é robusto com essas premissas.` :
+            sim.probGoal < 0.4 ? `Só ${pct(sim.probGoal, 0)} dos cenários chegam à meta. Aumentar o aporte ou o prazo costuma ajudar mais que buscar retorno com mais risco.` :
+            `A meta é atingida em ${pct(sim.probGoal, 0)} dos cenários: o resultado depende bastante do comportamento do mercado.`}
+        </Verdict>
+      </>}
     </Tool>
   );
 }

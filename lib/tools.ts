@@ -348,11 +348,46 @@ function mulberry32(seed: number) {
  * Simula trajetórias mensais com retornos lognormais (retorno real esperado e volatilidade anuais).
  * Devolve percentis por ano, probabilidade de atingir a meta e de terminar abaixo do total aportado.
  */
-export function monteCarlo(p: { initial: number; monthly: number; years: number; mu: number; vol: number; goal: number; paths?: number; seed?: number }) {
+/** Fatoração de Cholesky (L·Lᵀ = matriz). null se a matriz de correlação não for positiva definida. */
+export function cholesky(m: number[][]): number[][] | null {
+  const n = m.length, L = Array.from({ length: n }, () => Array(n).fill(0));
+  for (let i = 0; i < n; i++) for (let j = 0; j <= i; j++) {
+    let sum = m[i][j];
+    for (let k = 0; k < j; k++) sum -= L[i][k] * L[j][k];
+    if (i === j) { if (sum <= 1e-12) return null; L[i][i] = Math.sqrt(sum); } else L[i][j] = sum / L[j][j];
+  }
+  return L;
+}
+
+export type McAsset = { name: string; weight: number; mu: number; vol: number };
+
+/**
+ * Monte Carlo do patrimônio. Com `assets` + `corr`, cada classe tem retorno lognormal próprio, os choques são
+ * correlacionados por Cholesky e a carteira é rebalanceada todo mês para os pesos informados.
+ */
+export function monteCarlo(p: { initial: number; monthly: number; years: number; mu: number; vol: number; goal: number; paths?: number; seed?: number; assets?: McAsset[]; corr?: number[][] }) {
   const N = p.paths ?? 2000, months = Math.round(p.years * 12);
   const rnd = mulberry32(p.seed ?? 42);
   const m = Math.log(1 + p.mu) / 12, s = p.vol / Math.sqrt(12);
   const drift = m - (s * s) / 2;
+  const multi = p.assets && p.assets.length > 1 && p.corr ? p.assets : null;
+  const L = multi ? cholesky(p.corr!) : null;
+  if (multi && !L) return null;
+  const wSum = multi ? multi.reduce((a, x) => a + x.weight, 0) : 1;
+  const am = multi?.map((x) => { const mm = Math.log(1 + x.mu) / 12, ss = x.vol / Math.sqrt(12); return { w: x.weight / wSum, d: mm - (ss * ss) / 2, s: ss }; });
+  const normal = () => { const u1 = rnd() || 1e-12, u2 = rnd(); return Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2); };
+  const z = multi ? new Array(multi.length).fill(0) : [];
+  const step = multi
+    ? () => {
+      for (let i = 0; i < z.length; i++) z[i] = normal();
+      let r = 0;
+      for (let i = 0; i < am!.length; i++) {
+        let x = 0; for (let j = 0; j <= i; j++) x += L![i][j] * z[j];
+        r += am![i].w * (Math.exp(am![i].d + am![i].s * x) - 1);
+      }
+      return 1 + r;
+    }
+    : () => Math.exp(drift + s * normal());
   const byYear: number[][] = Array.from({ length: Math.ceil(months / 12) + 1 }, () => []);
   const finals: number[] = [];
   let worstDd: number[] = [];
@@ -360,9 +395,7 @@ export function monteCarlo(p: { initial: number; monthly: number; years: number;
     let v = p.initial, peak = v, dd = 0;
     byYear[0].push(v);
     for (let t = 1; t <= months; t++) {
-      const u1 = rnd() || 1e-12, u2 = rnd();
-      const z = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
-      v = v * Math.exp(drift + s * z) + p.monthly;
+      v = v * step() + p.monthly;
       if (v > peak) peak = v;
       dd = Math.max(dd, peak > 0 ? 1 - v / peak : 0);
       if (t % 12 === 0 || t === months) byYear[Math.ceil(t / 12)].push(v);
@@ -381,6 +414,17 @@ export function monteCarlo(p: { initial: number; monthly: number; years: number;
     ddMedian: worstDd[Math.floor(N / 2)],
     invested,
     paths: N,
+    /** Convergência: erro padrão da probabilidade e resultado só com a 1ª metade das trajetórias. */
+    probSe: Math.sqrt(Math.max(0, (finals.filter((v) => v >= p.goal).length / N) * (1 - finals.filter((v) => v >= p.goal).length / N)) / N),
+    halfProbGoal: finals.slice(0, Math.floor(N / 2)).filter((v) => v >= p.goal).length / Math.max(1, Math.floor(N / 2)),
+    halfP50: q(finals.slice(0, Math.floor(N / 2)), 0.5),
+    /** Retorno real e volatilidade anuais da carteira implícitos nas premissas (aprox. lognormal, rebalanceada). */
+    portfolio: multi ? (() => {
+      const mus = multi.map((x) => x.mu), vols = multi.map((x) => x.vol), w = multi.map((x) => x.weight / wSum);
+      let variance = 0;
+      for (let i = 0; i < w.length; i++) for (let j = 0; j < w.length; j++) variance += w[i] * w[j] * vols[i] * vols[j] * p.corr![i][j];
+      return { mu: w.reduce((a, x, i) => a + x * mus[i], 0), vol: Math.sqrt(variance) };
+    })() : null,
   };
 }
 
