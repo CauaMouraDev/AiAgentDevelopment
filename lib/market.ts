@@ -38,7 +38,7 @@ async function fetchOnce(url: string, revalidateSeconds: number, headers?: Recor
  * Busca JSON com até 3 tentativas (fontes públicas oscilam). A cada sucesso guarda a resposta no Supabase;
  * se todas as tentativas falharem, devolve a última resposta real guardada (ver restoredAt).
  */
-async function getJson(url: string, revalidateSeconds: number, headers?: Record<string, string>) {
+export async function getJson(url: string, revalidateSeconds: number, headers?: Record<string, string>) {
   let last: unknown;
   for (let i = 0; i < 3; i++) {
     try {

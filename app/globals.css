@@ -2543,3 +2543,16 @@ html[data-motion="off"] .ad { animation: none; }
 .mc-in { width: 7ch; text-align: right; font-family: var(--font-mono); background: rgba(2, 8, 20, 0.55); color: var(--text); border: 1px solid var(--border-strong); border-radius: 4px; padding: 4px 6px; }
 .mc-in:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .mc-note { margin: 0; font-size: .78rem; }
+
+/* Painel macroeconômico */
+.macro { display: grid; gap: 16px; }
+.macro-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.macro-card { display: grid; gap: 4px; align-content: start; padding: 14px 16px; min-width: 0; }
+.macro-k { font-size: .78rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: .06em; }
+.macro-card > b { font-family: var(--font-mono); font-size: 1.45rem; font-variant-numeric: tabular-nums; color: var(--silver); }
+.macro-card > b.down { color: var(--bad); }
+.macro-card small { font-size: .76rem; color: var(--text-dim); line-height: 1.4; }
+.macro-extra strong { color: var(--text); font-family: var(--font-mono); }
+.macro-src { font-family: var(--font-mono); font-size: .68rem !important; opacity: .8; }
+.macro-focus th, .macro-focus td { padding: 9px 12px; }
+.macro-foot { margin: 0; font-size: .78rem; }

@@ -20,4 +20,14 @@ A tabela pública fica em `/metodologia#fontes` (mesmo conteúdo, mantido em `ap
 | Debêntures | ANBIMA `dbAAMMDD.txt` | % (taxa indicativa) | diária | ✅ em produção (1.196 papéis); 🔒 no ambiente de teste |
 | Cripto | CoinGecko | R$ | 1 min | ✅ consultada |
 
-Não verificados neste ciclo (não usados pelo site hoje): IPCA-15, INPC, IGP-M, TR, PIB, desemprego, IFIX, curva de juros futuros (DI1), Boletim Focus. Ver `PENDENCIAS.md`.
+| IPCA-15 | BCB SGS 7478 | % a.m. | mensal | ✅ consultada em 17/12/2026 (nov/2026 0,22%) |
+| INPC | BCB SGS 188 | % a.m. | mensal | ✅ consultada (nov/2026 0,41%) |
+| IGP-M | BCB SGS 189 | % a.m. | mensal | ✅ consultada (nov/2026 1,24%) |
+| TR | BCB SGS 7811 | % a.m. | mensal | ✅ consultada (dez/2026 0,1705%). A série 226 é diária, por período |
+| Desemprego | BCB SGS 24369 (IBGE, PNAD Contínua) | % | trimestre móvel | ✅ consultada (out/2026 5,1%) |
+| PIB trimestral dessazonalizado | BCB SGS 22109 | índice | trimestral | ✅ consultada; usada para trimestre contra trimestre |
+| PIB trimestral sem ajuste | BCB SGS 22099 | índice | trimestral | ✅ consultada; tem sazonalidade (queda no 4º tri), usada só para comparar com o mesmo trimestre do ano anterior |
+| PIB mensal | BCB SGS 4380 | R$ milhões correntes | mensal | ✅ consultada; soma de 12 meses |
+| Boletim Focus | BCB Olinda `ExpectativasMercadoAnuais` | mediana | semanal | 🔒 olinda bloqueado no ambiente de teste; conferir em produção |
+
+Não usados ainda: IFIX (B3, sem fonte aberta confirmada) e curva de juros futuros (DI1). Ver `PENDENCIAS.md`.

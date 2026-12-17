@@ -28,6 +28,11 @@ const FONTES: Src[] = [
   { dado: "Criptoativos", fonte: "CoinGecko", url: "https://www.coingecko.com", freq: "a cada minuto", atraso: "preço agregado de várias corretoras" },
   { dado: "Medo e ganância EUA e cripto", fonte: "CNN Business e Alternative.me", url: "https://edition.cnn.com/markets/fear-and-greed", freq: "diária", atraso: "índices de terceiros, citados com a fonte" },
   { dado: "Notícias", fonte: "Feeds públicos de veículos (InfoMoney, Bloomberg Línea, Google Notícias)", url: "https://news.google.com", freq: "5 min (veículos) e 30 min (Google Notícias)", atraso: "link e data da fonte original em cada notícia" },
+  { dado: "IPCA-15, INPC e IGP-M (painel macro)", fonte: "Banco Central, SGS 7478, 188 e 189", url: "https://www3.bcb.gov.br/sgspub", freq: "mensal; 12 meses = produto das variações", atraso: "mês anterior" },
+  { dado: "TR mensal", fonte: "Banco Central, SGS 7811", url: "https://www3.bcb.gov.br/sgspub", freq: "mensal", atraso: "publicada no início do mês" },
+  { dado: "Desemprego (PNAD Contínua)", fonte: "Banco Central, SGS 24369 (dado do IBGE)", url: "https://www.ibge.gov.br/estatisticas/sociais/trabalho.html", freq: "trimestre móvel, mensal", atraso: "cerca de 1 mês" },
+  { dado: "PIB trimestral e acumulado em 12 meses", fonte: "Banco Central, SGS 22109 (dessazonalizado), 22099 e 4380", url: "https://www3.bcb.gov.br/sgspub", freq: "trimestral / mensal", atraso: "cerca de 2 meses após o trimestre" },
+  { dado: "Projeções de mercado", fonte: "Banco Central, Boletim Focus (medianas)", url: "https://www.bcb.gov.br/publicacoes/focus", freq: "semanal", atraso: "publicado às segundas-feiras" },
 ];
 
 const F = ({ children }: { children: React.ReactNode }) => <code className="formula">{children}</code>;

@@ -7,6 +7,8 @@ import { FearGreed } from "@/components/sentiment/FearGreed";
 import { CourseLibrary } from "@/components/learn/CourseLibrary";
 import { COURSES } from "@/content/cursos";
 import { getLiveSnapshot } from "@/lib/live-snapshot";
+import { MacroPanel } from "@/components/MacroPanel";
+import { getMacroPanel } from "@/lib/macro";
 
 export const revalidate = 30;
 
@@ -17,7 +19,7 @@ export const metadata: Metadata = {
 };
 
 export default async function IndicadoresPage() {
-  const live = await getLiveSnapshot();
+  const [live, macro] = await Promise.all([getLiveSnapshot(), getMacroPanel()]);
   const lessons = COURSES.reduce((s, c) => s + c.lessons.length, 0);
   const concepts = INDICATOR_GROUPS.reduce((s, g) => s + g.items.length, 0);
   return (
@@ -33,7 +35,7 @@ export default async function IndicadoresPage() {
             materiais do Banco Central, da CVM, da B3, da ANBIMA e do Tesouro Nacional.
           </p>
           <nav className="study-jump" aria-label="Seções de estudo">
-            <a href="#cursos">Cursos</a><a href="#trilha">Trilha de indicadores</a><a href="#termometro">Termômetro do mercado</a>
+            <a href="#cursos">Cursos</a><a href="#trilha">Trilha de indicadores</a><a href="#macro">Painel macro</a><a href="#termometro">Termômetro do mercado</a>
           </nav>
         </div>
       </section>
@@ -54,6 +56,14 @@ export default async function IndicadoresPage() {
             Filtre pelo nível, abra uma pasta e marque o que já aprendeu.
           </p>
           <IndicatorFolders groups={INDICATOR_GROUPS} live={live} />
+        </div>
+      </section>
+      <section className="section-tight" id="macro">
+        <div className="container">
+          <span className="eyebrow">Economia em números</span>
+          <h2>Painel macroeconômico</h2>
+          <p className="lead-sm dim">Inflação por vários índices, juro da poupança, atividade e emprego, com a data de cada dado e as projeções do mercado no Boletim Focus.</p>
+          <MacroPanel data={macro} />
         </div>
       </section>
       <section className="section-tight" id="termometro">

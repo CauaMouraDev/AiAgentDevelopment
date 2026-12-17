@@ -25,7 +25,7 @@ Ver `AUDITORIA_FINANCEIRA.md` (itens 1–12). Em 17/12/2026:
 ## ❌ Pendente (próximos ciclos)
 - Curva de juros: diferenciar Tesouro × DI futuro × zero-cupom; interpolação de vértices.
 - Calendário: aplicar os dias úteis reais também às demais ferramentas (hoje só à vista × parcelado e Tesouro com cupons usam datas).
-- Séries não usadas hoje (IPCA-15, INPC, IGP-M, TR, PIB, desemprego, IFIX, Focus): incluir com código, unidade e data de referência.
+- IFIX e curva de juros futuros (DI1): sem fonte aberta confirmada no ambiente. (IPCA-15, INPC, IGP-M, TR, PIB, desemprego e Focus entraram no painel macro de /indicadores em 17/12/2026.)
 - Revisão integral de cursos (8), aulas (42) e indicadores (68) — conteúdo extenso, revisar por lote.
 - Newsletter: validar números com o mesmo instantâneo de dados e testar envio só em ambiente de teste.
 - FinAgent: validação automática entre o resultado das ferramentas e os números da resposta final.
