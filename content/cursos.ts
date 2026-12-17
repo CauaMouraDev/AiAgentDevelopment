@@ -611,9 +611,9 @@ export const COURSES: Course[] = [
         body: [
           "Na renda fixa tributada, o IR segue a tabela regressiva: 22,5% até 180 dias, 20% de 181 a 360, 17,5% de 361 a 720 e 15% acima de 720 dias, sobre o rendimento. O imposto é retido na fonte no resgate.",
           "Resgates com menos de 30 dias também pagam IOF regressivo sobre o rendimento.",
-          "Fundos abertos de renda fixa sofrem o come-cotas em maio e novembro, uma antecipação do IR que reduz a quantidade de cotas. As regras tributárias mudam com o tempo: confira sempre a legislação vigente na Receita Federal.",
+          "Fundos de renda fixa sofrem o come-cotas em maio e novembro, uma antecipação do IR que reduz a quantidade de cotas; desde 2024, a regra vale também para a maioria dos fundos fechados (Lei 14.754/2023). As regras tributárias mudam com o tempo: confira sempre a legislação vigente na Receita Federal.",
         ],
-        points: ["Tabela regressiva de 22,5% a 15%.", "IOF em resgates antes de 30 dias.", "Come-cotas em maio e novembro nos fundos abertos."],
+        points: ["Tabela regressiva de 22,5% a 15%.", "IOF em resgates antes de 30 dias.", "Come-cotas em maio e novembro nos fundos (abertos e, desde 2024, a maioria dos fechados)."],
         quiz: {
           q: "Qual alíquota de IR vale para um CDB resgatado após 800 dias?",
           options: ["15%", "17,5%", "20%"],

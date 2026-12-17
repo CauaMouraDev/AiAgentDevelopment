@@ -26,7 +26,7 @@ Ver `AUDITORIA_FINANCEIRA.md` (itens 1–12). Em 17/12/2026:
 - Curva de juros: diferenciar Tesouro × DI futuro × zero-cupom; interpolação de vértices.
 - Calendário: aplicar os dias úteis reais também às demais ferramentas (hoje só à vista × parcelado e Tesouro com cupons usam datas).
 - IFIX e curva de juros futuros (DI1): sem fonte aberta confirmada no ambiente. (IPCA-15, INPC, IGP-M, TR, PIB, desemprego e Focus entraram no painel macro de /indicadores em 17/12/2026.)
-- Revisão integral de cursos (8), aulas (42) e indicadores (68) — conteúdo extenso, revisar por lote.
+- ✅ Revisão de cursos (8), aulas (42) e indicadores (68) em 17/12/2026: 39 quizzes conferidos (respostas corretas); exemplos numéricos recalculados; corrigidos a aula de taxa equivalente (conta exata 108,1% × rápida 109,1%; quiz agora pede o equivalente exato, 98,7%) e o come-cotas (fundos fechados desde 2024, Lei 14.754/2023). ⚠️ Lei 15.588/2026 segue 🔒 sem texto oficial verificado aqui.
 - Newsletter: validar números com o mesmo instantâneo de dados e testar envio só em ambiente de teste.
 - FinAgent: validação automática entre o resultado das ferramentas e os números da resposta final.
 - Termômetro da bolsa (widget da home) segue com a variação da lista da brapi (300 ações): rotulado com a hora da leitura; avaliar fonte intradiária.
