@@ -171,6 +171,13 @@ export function buildPortfolio(a: Answers): Built {
   const total = w.reduce((s, v) => s + v, 0);
   const pct = w.map((v) => round1((v / total) * 100));
   pct[0] = round1(pct[0] + (100 - pct.reduce((s, v) => s + v, 0)));
+  // O arredondamento por classe não pode furar o limite de renda variável prometido (ex.: 25,1% num teto de 25%)
+  const riskyIdx = risky.map(idx);
+  const over = round1(riskyIdx.reduce((s, i) => s + pct[i], 0) - riskyCap);
+  if (riskyCap < 100 && over > 0) {
+    const big = riskyIdx.reduce((m, i) => (pct[i] > pct[m] ? i : m), riskyIdx[0]);
+    pct[big] = round1(pct[big] - over); pct[0] = round1(pct[0] + over);
+  }
   const weights = Object.fromEntries(CLASSES.map((c, i) => [c.key, pct[i]])) as Record<ClassKey, number>;
 
   const subs = splitClasses(weights, a, profile);
