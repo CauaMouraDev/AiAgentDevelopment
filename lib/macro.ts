@@ -68,10 +68,12 @@ async function fetchPanel(): Promise<MacroPanel> {
   try {
     const y = new Date().getUTCFullYear();
     const filter = encodeURIComponent(`(Indicador eq 'IPCA' or Indicador eq 'Selic' or Indicador eq 'PIB Total' or Indicador eq 'Câmbio') and baseCalculo eq 0 and (DataReferencia eq '${y}' or DataReferencia eq '${y + 1}')`);
-    const url = `https://olinda.bcb.gov.br/olinda/servico/Expectativas/versao/v1/odata/ExpectativasMercadoAnuais?$filter=${filter}&$orderby=Data%20desc&$top=40&$format=json&$select=Indicador,Data,DataReferencia,Mediana,numeroRespondentes`;
-    const json = (await getJson(url, 6 * 60 * 60)) as { value: Array<{ Indicador: string; Data: string; DataReferencia: string; Mediana: number; numeroRespondentes?: number }> };
-    const latest = json.value[0]?.Data;
-    const rows = json.value.filter((r) => r.Data === latest);
+    const url = `https://olinda.bcb.gov.br/olinda/servico/Expectativas/versao/v1/odata/ExpectativasMercadoAnuais?$filter=${filter}&$orderby=Data%20desc&$top=300&$format=json&$select=Indicador,IndicadorDetalhe,Data,DataReferencia,Mediana,numeroRespondentes`;
+    const json = (await getJson(url, 6 * 60 * 60)) as { value: Array<{ Indicador: string; IndicadorDetalhe?: string | null; Data: string; DataReferencia: string; Mediana: number; numeroRespondentes?: number }> };
+    // Só o indicador cheio: linhas com IndicadorDetalhe são recortes (ex.: preços administrados)
+    const full = json.value.filter((r) => !r.IndicadorDetalhe);
+    const latest = full[0]?.Data;
+    const rows = full.filter((r) => r.Data === latest);
     const seen = new Set<string>();
     focus = rows.filter((r) => { const k = `${r.Indicador}|${r.DataReferencia}`; if (seen.has(k)) return false; seen.add(k); return true; })
       .map((r) => ({ indicador: r.Indicador, ano: Number(r.DataReferencia), mediana: r.Mediana, data: r.Data, respondentes: r.numeroRespondentes ?? null }))
@@ -83,4 +85,4 @@ async function fetchPanel(): Promise<MacroPanel> {
   return { cards, focus, failed, fetchedAt: new Date().toISOString() };
 }
 
-export const getMacroPanel = unstable_cache(fetchPanel, ["macro-panel-v1"], { revalidate: 6 * 60 * 60 });
+export const getMacroPanel = unstable_cache(fetchPanel, ["macro-panel-v2"], { revalidate: 6 * 60 * 60 });
