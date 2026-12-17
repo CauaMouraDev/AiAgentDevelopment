@@ -142,7 +142,12 @@ export function brNum(v: unknown): number | null {
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 export function toIsoDate(v: unknown): string | null {
-  if (v instanceof Date && !Number.isNaN(v.getTime())) return iso(v);
+  if (v instanceof Date && !Number.isNaN(v.getTime())) {
+    // Células de data do Excel chegam como meia-noite UTC (read-excel-file): no fuso do Brasil, a leitura em hora
+    // local voltaria um dia (10/03 virava 09/03) e o mesmo título lido do PDF parecia outro
+    if (v.getUTCHours() === 0 && v.getUTCMinutes() === 0 && v.getUTCSeconds() === 0) return v.toISOString().slice(0, 10);
+    return iso(v);
+  }
   if (typeof v === "number" && v > 20000 && v < 80000) return iso(new Date(Math.round((v - 25569) * 86400000) + 43200000)); // série do Excel
   if (typeof v !== "string") return null;
   const s = v.trim();
@@ -179,7 +184,7 @@ function kindFromProduct(text: string): Kind | null {
   if (/\blc\b|letra de cambio/.test(t)) return "lc";
   if (/\bcri\b/.test(t)) return "cri";
   if (/\bcra\b/.test(t)) return "cra";
-  if (/debenture/.test(t)) return "debenture";
+  if (/debenture|^deb\b|\bdeb\s*-/.test(t)) return "debenture";
   if (/poupanca|conta remunerada/.test(t)) return "poupanca";
   if (/bitcoin|btc|ethereum|\beth\b|cripto|solana/.test(t)) return "cripto";
   if (/\bbdr\b/.test(t)) return "bdr";
@@ -199,7 +204,7 @@ const HEADERS: Array<[Col, RegExp]> = [
   ["ticker", /^(codigo de negociacao|ticker|tickers|papel|papeis|ativo|ativos|codigo|codigo do ativo|simbolo|acao|fii|ticker codigo)$/],
   ["product", /^(produto|nome|nome do ativo|descricao|titulo|investimento|empresa|fundo)$/],
   ["qty", /^(quantidade|qtd|qtde|quant|quantidade disponivel|quantidade total|cotas|qtd de cotas|quantidade de cotas|n de cotas|numero de cotas|n de acoes|unidades)$/],
-  ["value", /^(valor atualizado curva|valor liquido|valor atualizado|valor bruto|saldo|saldo bruto|saldo atual|valor|valor atual|valor total|total|posicao|posicao atual|valor de mercado|patrimonio)$/],
+  ["value", /^(valor atualizado curva|valor atualizado mtm|valor liquido|valor atualizado|valor bruto|saldo|saldo bruto|saldo atual|valor|valor atual|valor total|total|posicao|posicao atual|valor de mercado|patrimonio)$/],
   ["avgPrice", /^(preco medio|pm|preco medio de compra|custo medio|preco de compra|valor medio)$/],
   ["price", /^(preco de fechamento|preco atual|cotacao|cotacao atual|preco|ultimo preco|preco de mercado)$/],
   ["maturity", /^(vencimento|data de vencimento|data vencimento)$/],
@@ -213,7 +218,7 @@ const HEADERS: Array<[Col, RegExp]> = [
 ];
 /** Prioridade quando duas colunas casam com o mesmo campo (ex.: várias de "valor") */
 // Bruto antes de líquido: o site calcula o IR por conta própria e não pode descontá-lo duas vezes
-const VALUE_ORDER = ["valor atualizado curva", "valor atualizado", "valor bruto", "valor liquido", "saldo bruto", "saldo", "valor atual", "valor", "total", "posicao", "valor de mercado"];
+const VALUE_ORDER = ["valor atualizado curva", "valor atualizado", "valor bruto", "valor liquido", "saldo bruto", "saldo", "valor atual", "valor", "total", "posicao", "valor de mercado", "valor atualizado mtm"];
 
 function sheetKind(name: string): Kind | null {
   const t = strip(name);
@@ -245,15 +250,17 @@ export function rowsToHoldings(rows: unknown[][], sheetName = ""): Holding[] {
   // Extrato de negociação ou movimentação (cada linha é uma operação, não uma posição): lido por tradesToHoldings
   if (head.includes("tipo de movimentacao") || head.includes("entrada saida")) return [];
   const map: Partial<Record<Col, number>> = {};
+  const valueCols: number[] = [];
   head.forEach((h, i) => {
     const col = HEADERS.find(([, re]) => re.test(h))?.[0];
     if (!col) return;
-    if (col === "value" && map.value !== undefined) {
-      if (VALUE_ORDER.indexOf(h) < VALUE_ORDER.indexOf(head[map.value])) map.value = i;
-      return;
-    }
+    if (col === "value") { valueCols.push(i); return; }
     if (map[col] === undefined) map[col] = i;
   });
+  // Ordem de preferência; sem posição na lista, vai para o fim
+  const rank = (h: string) => { const k = VALUE_ORDER.indexOf(h); return k < 0 ? VALUE_ORDER.length : k; };
+  valueCols.sort((a, b) => rank(head[a]) - rank(head[b]));
+  if (valueCols.length) map.value = valueCols[0];
   const hint = sheetKind(sheetName);
   const out: Holding[] = [];
   for (const r of rows.slice(hi + 1)) {
@@ -272,7 +279,8 @@ export function rowsToHoldings(rows: unknown[][], sheetName = ""): Holding[] {
       ?? fromProduct ?? (ticker ? guessKind(ticker) : null);
     if (!kind) kind = ticker ? "acao" : "outro";
     const qty = brNum(get("qty"));
-    let value = brNum(get("value"));
+    // Primeira coluna de valor preenchida: o extrato da B3 traz "-" na CURVA de alguns títulos que só têm MTM
+    let value = valueCols.map((i) => brNum(r[i])).find((v) => v != null && v > 0) ?? brNum(get("value"));
     const price = brNum(get("price"));
     if (value == null && qty != null && price != null) value = qty * price;
     const rateCell = txt("rate");
@@ -700,8 +708,21 @@ export function missingInfo(h: Holding): string[] {
 
 // ───────────────────────── Importação sem duplicar ─────────────────────────
 
-/** Mesma posição = mesmo tipo, nome, instituição e vencimento. */
-export const holdingKey = (h: Holding) => [h.kind, strip(h.name), strip(h.broker ?? ""), h.maturity ?? ""].join("|");
+/**
+ * Mesma posição = mesmo ativo, instituição e vencimento.
+ * Bolsa: o código basta, sem o tipo (a B3 pode reclassificar o palpite: ETF, FII, unit). Instituição: compara as
+ * palavras próprias do nome ("XP" em "XP INVESTIMENTOS CCTVM S/A"), porque o PDF quebra ou corta o nome em linhas;
+ * sem nome próprio de um dos lados, não impede a junção.
+ */
+const GENERIC = /^(banco|bco|s|a|sa|s\/a|ltda|cctvm|ctvm|dtvm|investimentos?|corretora|de|do|da|dos|valores|mobiliarios|titulos|cambio|me|e)$/;
+const brokerWords = (b?: string | null) => strip(b ?? "").split(/[\s/.,()-]+/).filter((w) => w.length > 1 && !GENERIC.test(w) && !/^\d+$/.test(w));
+export const holdingKey = (h: Holding) =>
+  [isRV(h.kind) ? "rv" : h.kind, strip(h.name).replace(/\s+/g, " "), isRV(h.kind) ? "" : h.maturity ?? ""].join("|");
+export function sameHolding(a: Holding, b: Holding) {
+  if (holdingKey(a) !== holdingKey(b)) return false;
+  const wa = brokerWords(a.broker), wb = brokerWords(b.broker);
+  return !wa.length || !wb.length || wa.some((w) => wb.includes(w));
+}
 
 /**
  * Junta posições importadas com as que já existem: atualiza quantidade e valor das repetidas
@@ -711,7 +732,7 @@ export function mergeHoldings(cur: Holding[], incoming: Holding[]) {
   const out = [...cur];
   let added = 0, updated = 0;
   for (const h of incoming) {
-    const i = out.findIndex((x) => holdingKey(x) === holdingKey(h));
+    const i = out.findIndex((x) => sameHolding(x, h));
     if (i < 0) { out.push(h); added++; continue; }
     const old = out[i];
     const pick = <K extends keyof Holding>(k: K) => (h[k] != null && h[k] !== "" ? h[k] : old[k]);
