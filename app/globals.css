@@ -2503,3 +2503,27 @@ html[data-motion="off"] .ad { animation: none; }
 /* "Como calculamos?" nas ferramentas */
 .tool-how { margin-left: auto; font-size: 0.78rem; color: var(--text-dim); text-decoration: underline dotted; text-underline-offset: 3px; white-space: nowrap; }
 .tool-how:hover, .tool-how:focus-visible { color: var(--accent); }
+
+/* À vista × parcelado — modo com datas reais */
+.duel-dated { margin-top: 18px; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius); min-width: 0; }
+.duel-dated > summary { cursor: pointer; margin: 0; list-style: none; display: flex; align-items: center; gap: 8px; }
+.duel-dated > summary::-webkit-details-marker { display: none; }
+.duel-dated > summary::before { content: "▸"; transition: transform .2s ease; }
+.duel-dated[open] > summary::before { transform: rotate(90deg); }
+.duel-dated > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.dd-body { display: grid; gap: 12px; margin-top: 12px; min-width: 0; }
+@media (prefers-reduced-motion: reduce) { .duel-dated > summary::before { transition: none; } }
+.dd-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px 14px; }
+.dd-fields label { display: grid; gap: 4px; font-size: .8rem; color: var(--text-dim); min-width: 0; }
+.dd-fields input { width: 100%; min-width: 0; }
+.dd-fields .dl-slot input { width: 100%; }
+.dd-hint { margin: 0; font-size: .76rem; }
+.dd-kpis { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px 18px; }
+.dd-kpis li { display: grid; gap: 2px; min-width: 0; }
+.dd-kpis li > span { font-size: .8rem; color: var(--text-dim); }
+.dd-kpis li > b { font-family: var(--font-mono); font-size: 1rem; overflow-wrap: anywhere; }
+.dd-kpis li > small { font-size: .74rem; color: var(--text-dim); line-height: 1.45; }
+.dd-table { max-height: 360px; overflow: auto; }
+.dd-table th, .dd-table td { padding: 8px 10px; font-size: .8rem; }
+.dd-table th { position: sticky; top: 0; z-index: 1; background: var(--surface); }
+.dd-body > p { margin: 0; font-size: .76rem; line-height: 1.5; }

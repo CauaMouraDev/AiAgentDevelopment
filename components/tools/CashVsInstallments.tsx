@@ -4,6 +4,85 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { cashVsInstallments, pricePmt } from "@/lib/tools";
 import { Num, R$, R$0, num, parseBR, pct, useMode } from "./kit";
 import { useMoneyInput } from "../useMoneyInput";
+import { addMonthsYmd, holidayName, todaySP } from "@/lib/calendar";
+import { cashVsInstallmentsDated } from "@/lib/installments";
+import { ir5Rate } from "@/lib/ir-isentos";
+
+const dmy = (s: string) => `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}`;
+
+/** Modo avançado: datas reais, dias úteis, IOF/IR por resgate, entrada, cashback e tabela parcela a parcela. */
+type DatedProps = {
+  price: number; discount: number; n: number; firstNow: boolean; cdi: number; cdiPct: number; taxFree: boolean;
+  /** Parcela para um valor financiado (sem juros: valor ÷ n; com juros: Tabela Price). */
+  pmtFor: (financed: number) => number;
+};
+function DatedPanel({ id, open, ...props }: DatedProps & { id: string; open: boolean }) {
+  return (
+    <details className="duel-dated" open={open || undefined}>
+      <summary className="duel-infl-k" id={`${id}-dt`}>Com datas reais · dias úteis, IOF e IR por parcela</summary>
+      <DatedBody {...props} />
+    </details>
+  );
+}
+
+function DatedBody({ price, discount, n, firstNow, cdi, cdiPct, taxFree, pmtFor }: DatedProps) {
+  const [start] = useState(() => todaySP());
+  const [firstDue, setFirstDue] = useState(() => (firstNow ? todaySP() : addMonthsYmd(todaySP(), 1)));
+  useEffect(() => setFirstDue(firstNow ? start : addMonthsYmd(start, 1)), [firstNow, start]);
+  const [down, setDown] = useState(0);
+  const [cashback, setCashback] = useState(0);
+  const downMoney = useMoneyInput({ value: down, onChange: (v) => setDown(Math.max(0, Math.min(price, v ?? 0))), min: 0, max: price, step: 50 });
+  const installment = pmtFor(Math.max(0, price - down));
+  const r = useMemo(() => cashVsInstallmentsDated({
+    start, price, discount, down, n, installment, firstDue: firstDue < start ? start : firstDue, cashback: cashback / 100,
+    cdi, cdiPct, irFixed: taxFree ? ir5Rate() : undefined, iof: !taxFree,
+  }), [start, price, discount, down, n, installment, firstDue, cashback, cdi, cdiPct, taxFree]);
+  const short = taxFree && r.rows.some((x) => x.k > 0 && x.days < 180);
+  return (
+    <div className="dd-body">
+      <div className="dd-fields">
+        <label><span>Compra em</span><input type="date" value={start} readOnly aria-readonly /></label>
+        <label><span>1ª parcela vence em</span><input type="date" min={start} value={firstDue} onChange={(e) => e.target.value && setFirstDue(e.target.value)} /></label>
+        <label><span>Entrada no parcelado</span><span className="dl-slot"><span aria-hidden>R$</span><input aria-label="Entrada no parcelado em reais" {...downMoney} /></span></label>
+        <label><span>Cashback do cartão (%)</span><input type="number" inputMode="decimal" min={0} max={20} step={0.1} value={cashback} onChange={(e) => setCashback(Math.max(0, Math.min(20, Number(e.target.value) || 0)))} /></label>
+      </div>
+      {down > 0 && <p className="dim dd-hint">Entrada de {R$(down)} no ato + {n}x de {R$(installment)} sobre o saldo de {R$(price - down)}.</p>}
+      <ul className="dd-kpis">
+        <li><span>Reservar hoje (A × B)</span><b>{R$(r.cash)} × {R$(r.pv)}</b><small>à vista com desconto × valor presente líquido de entrada e parcelas</small></li>
+        <li><span>Vantagem</span><b className={r.saving >= 0 ? "up" : "down"}>{r.winner === "empate" ? "empate" : `${r.winner} · ${R$(Math.abs(r.saving))}`}</b><small>em dinheiro de hoje</small></li>
+        <li><span>{r.finalSurplus >= 0 ? "Sobra" : "Falta"} na estratégia B em {dmy(r.lastDate)}</span><b className={r.finalSurplus >= 0 ? "up" : "down"}>{R$(Math.abs(r.finalSurplus))}</b><small>{r.finalSurplus >= 0 ? "líquida de IR" + (taxFree ? "" : " e IOF") + ", depois da última parcela" : "a mais do que reservar o preço à vista, já com o rendimento"}</small></li>
+        <li><span>CDI de equilíbrio</span><b>{Number.isFinite(r.breakevenCdi) ? `${pct(r.breakevenCdi)} a.a.` : "—"}</b><small>{Number.isFinite(r.breakevenCdi) ? `acima disso, parcelar vale mais (a ${num(cdiPct * 100, 0)}% do CDI)` : "nenhuma taxa entre 0% e 200% empata"}</small></li>
+      </ul>
+      <div className="table-wrap dd-table" tabIndex={0} role="region" aria-label="Tabela parcela a parcela da estratégia B">
+        <table>
+          <thead><tr><th>Pagamento</th><th>Vence</th><th>Pago em</th><th className="num">Dias / DU</th><th className="num">Valor</th><th className="num">Reservar hoje</th><th className="num">Rend. bruto</th><th className="num">IOF</th><th className="num">IR</th><th className="num">Saldo B depois</th></tr></thead>
+          <tbody>
+            {r.rows.map((x) => (
+              <tr key={x.k}>
+                <td>{x.label}</td>
+                <td>{dmy(x.due)}</td>
+                <td title={x.paid !== x.due ? `${dmy(x.due)} não é dia útil${holidayName(x.due) ? ` (${holidayName(x.due)})` : ""}: pago no próximo dia útil` : undefined}>{dmy(x.paid)}{x.paid !== x.due ? " *" : ""}</td>
+                <td className="num">{x.days} / {x.du}</td>
+                <td className="num">{R$(x.payment)}</td>
+                <td className="num">{R$(x.reserve)}</td>
+                <td className="num">{R$(x.gross)}</td>
+                <td className="num">{R$(x.iof)}</td>
+                <td className="num">{R$(x.ir)}</td>
+                <td className="num">{R$(x.balanceAfter)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="dim">
+        Estratégia A: paga {R$(r.cash)} hoje. Estratégia B: paga a entrada, aplica o necessário a {num(cdiPct * 100, 0)}% do CDI e resgata cada parcela no dia do pagamento.
+        {" "}Rendimento por dias úteis (252/ano, feriados nacionais); IR {taxFree ? `fixo de ${pct(ir5Rate())}` : "regressivo"} pelos dias corridos de cada resgate{taxFree ? "" : "; IOF regressivo nos resgates com menos de 30 dias"}.
+        {" "}* vencimento em fim de semana ou feriado, pago no próximo dia útil. O resultado pode diferir um pouco do duelo acima, que usa meses médios em vez do calendário.{cashback > 0 ? ` Cashback de ${R$(r.cashback)} abatido da 1ª parcela.` : ""}
+        {short ? " Atenção: LCI/LCA têm carência mínima (CMN); as parcelas antes de 6 meses podem não ser resgatáveis a tempo." : ""}
+      </p>
+    </div>
+  );
+}
 
 /** Valor em reais dentro da frase, formatado como moeda já na digitação. */
 function MoneySlot({ label, value, onChange, min = 0, max = Infinity, step = 1 }: {
@@ -207,6 +286,7 @@ export function CashVsInstallmentsTool({ cdi, ipca, cdiLive, cdiDate, id = "avis
               <p className="dim">Valor presente das parcelas: {R$(r.pv)} = Σ parcela ÷ [1 + rendimento × (1 − IR)] até cada vencimento. IR regressivo por parcela; sem IOF (nenhuma sai antes de 30 dias).</p>
             </div>
           )}
+          <DatedPanel open={pro} price={price} discount={discount / 100} n={nn} pmtFor={(v) => (kind === "sem" ? v / nn : pricePmt(v, rate / 100, nn))} firstNow={first === "ato"} cdi={cdiIn / 100} cdiPct={cdiPct / 100} taxFree={where === "lci"} id={id} />
         </>
       )}
 
