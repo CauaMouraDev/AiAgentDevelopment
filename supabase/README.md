@@ -43,3 +43,7 @@ Supabase → **Table Editor** (`profiles`, `investor_profiles`, `workspaces`, `n
 Para a pessoa conectar Google e Apple a uma conta já existente (aba Segurança em Minha conta), ative **Authentication → Sign In / Providers → Allow manual linking**.
 
 > Rodar as migrações manualmente (opcional): SQL Editor → cole `migrations/001_monixing.sql`, depois `002_investor_profiles.sql`, `003_account_workspaces.sql` e `004_avatars_storage.sql` → Run.
+
+## Link de cancelamento da newsletter
+
+O cancelamento usa um token HMAC do e-mail (`lib/unsubscribe.ts`). A chave é `NEWSLETTER_UNSUBSCRIBE_SECRET`, se você criar essa variável na Vercel; sem ela, é derivada (de mão única) da `SUPABASE_SERVICE_ROLE_KEY`. Trocar qualquer uma das duas invalida os links já enviados.

@@ -30,6 +30,6 @@ Ver `AUDITORIA_FINANCEIRA.md` (itens 1–12). Em 17/12/2026:
 - Newsletter: validar números com o mesmo instantâneo de dados e testar envio só em ambiente de teste.
 - FinAgent: validação automática entre o resultado das ferramentas e os números da resposta final.
 - Termômetro da bolsa (widget da home) segue com a variação da lista da brapi (300 ações): rotulado com a hora da leitura; avaliar fonte intradiária.
-- Segurança: ativar no painel do Supabase a proteção contra senhas vazadas (Auth → Password security; ação do proprietário). Cancelamento da newsletter aceita qualquer e-mail (com limite de tentativas): trocar por link assinado enviado no e-mail.
+- Segurança: ativar no painel do Supabase a proteção contra senhas vazadas (Auth → Password security; ação do proprietário). ✅ Cancelamento da newsletter agora só por link assinado (HMAC), token do aparelho da inscrição ou sessão da conta; e-mail digitado não cancela mais (17/12/2026). Quando o envio por e-mail existir, usar `unsubscribeUrl()` no rodapé e `listUnsubscribeHeaders()` (RFC 8058) nos cabeçalhos — hoje o site não envia e-mails.
 - Tesouro com cupons: a apuração oficial do IR sobre cupons (custo de aquisição) e a taxa de custódia da B3 não foram conferidas em fonte oficial (Tesouro Direto bloqueado no ambiente) — o simulador marca o IR como estimativa.
 - Desempenho (Core Web Vitals, Safari/iPhone).

@@ -2556,3 +2556,10 @@ html[data-motion="off"] .ad { animation: none; }
 .macro-src { font-family: var(--font-mono); font-size: .68rem !important; opacity: .8; }
 .macro-focus th, .macro-focus td { padding: 9px 12px; }
 .macro-foot { margin: 0; font-size: .78rem; }
+
+/* Cancelamento da newsletter */
+.unsub { display: grid; gap: 14px; max-width: 560px; margin: 0 auto; text-align: left; }
+.unsub-box { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--surface); }
+.unsub-box p { margin: 0; overflow-wrap: anywhere; }
+.unsub-ways { margin: 0; padding-left: 20px; display: grid; gap: 6px; color: var(--muted); }
+.unsub-why { font-size: 0.875rem; margin: 0; }

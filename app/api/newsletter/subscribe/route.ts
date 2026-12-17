@@ -2,6 +2,7 @@ import { z } from "zod";
 import { LEGAL } from "@/content/site";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { addSubscriber } from "@/lib/subscribers";
+import { signUnsubscribe } from "@/lib/unsubscribe";
 
 export const runtime = "nodejs";
 
@@ -21,7 +22,8 @@ export async function POST(req: Request) {
   }
   try {
     await addSubscriber(parsed.data.email, LEGAL.atualizadoEm);
-    return Response.json({ ok: true });
+    // Token de cancelamento guardado só neste aparelho, para a opção "desfazer"
+    return Response.json({ ok: true, token: signUnsubscribe(parsed.data.email) });
   } catch (err) {
     console.error("Subscribe failed", err);
     return Response.json({ error: "Não foi possível concluir a inscrição agora. Tente novamente mais tarde." }, { status: 503 });
