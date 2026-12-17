@@ -9,7 +9,7 @@ export const revalidate = 120;
 
 export const metadata: Metadata = {
   title: "Ferramentas financeiras",
-  description: "Onze ferramentas: renda fixa, renda passiva, preço justo, DCF com WACC, Monte Carlo, curva de juros e inflação implícita do Tesouro, financiamento SAC e Price, gestão de risco, marcação a mercado e desempenho. Modo simples e avançado.",
+  description: "Doze ferramentas: renda fixa, renda passiva, preço justo, DCF com WACC, Monte Carlo, curva de juros e inflação implícita do Tesouro, financiamento SAC e Price, gestão de risco, marcação a mercado, Tesouro com juros semestrais, Renda+ e Educa+ e desempenho. Modo simples e avançado.",
 };
 
 export default async function FerramentasPage() {
@@ -27,7 +27,7 @@ export default async function FerramentasPage() {
           <span className="eyebrow">Ferramentas</span>
           <h1>Mesa de ferramentas</h1>
           <p className="lead">
-            Onze ferramentas de análise usadas por profissionais do mercado, de calculadoras de renda fixa a valuation por DCF, simulação de Monte Carlo e curva de juros do Tesouro ao vivo. No modo <strong>Simples</strong>, poucas perguntas e a resposta em
+            Doze ferramentas de análise usadas por profissionais do mercado, de calculadoras de renda fixa a valuation por DCF, simulação de Monte Carlo e curva de juros do Tesouro ao vivo. No modo <strong>Simples</strong>, poucas perguntas e a resposta em
             português claro. No modo <strong>Avançado</strong>, mais parâmetros, fórmulas e métricas técnicas.
           </p>
           <p className="dim tools-rates">

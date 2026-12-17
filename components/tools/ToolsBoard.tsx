@@ -5,12 +5,13 @@ import { FixedIncomeTool, PassiveIncomeTool, ValuationTool } from "./InvestTools
 import { BondTool, LoanTool, PerformanceTool, RiskTool } from "./MarketTools";
 import { ModeProvider, ModeSwitch } from "./kit";
 import { CashVsInstallmentsTool } from "./CashVsInstallments";
+import { CouponTool } from "./CouponTool";
 import { DcfTool, MonteCarloTool, TermStructureTool } from "./ProTools";
 import type { TesouroBond } from "@/lib/tesouro";
 
 const INDEX = [
   ["renda-fixa", "CDB × LCI"], ["curva", "Curva de juros"], ["renda-passiva", "Renda passiva"], ["monte-carlo", "Monte Carlo"], ["preco-justo", "Preço justo"], ["dcf", "DCF"], ["financiamento", "Financiamento"], ["avista-parcelado", "À vista × parcelado"],
-  ["risco", "Gestão de risco"], ["marcacao", "Marcação a mercado"], ["desempenho", "Raio-X de desempenho"],
+  ["risco", "Gestão de risco"], ["marcacao", "Marcação a mercado"], ["cupons", "Tesouro com cupons"], ["desempenho", "Raio-X de desempenho"],
 ] as const;
 
 /** Painel de ferramentas com alternância Simples / Avançado e entrada animada dos cartões. */
@@ -43,6 +44,7 @@ export function ToolsBoard({ live, cdiDate, bonds, bondsSource, ...rates }: { cd
         <CashVsInstallmentsTool cdi={rates.cdi} ipca={rates.ipca} cdiLive={live} cdiDate={cdiDate} />
         <RiskTool />
         <BondTool {...rates} />
+        <CouponTool bonds={bonds} source={bondsSource} cdi={rates.cdi} ipca={rates.ipca} />
         <PerformanceTool {...rates} />
       </div>
     </ModeProvider>
