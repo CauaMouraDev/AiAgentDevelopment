@@ -2563,3 +2563,5 @@ html[data-motion="off"] .ad { animation: none; }
 .unsub-box p { margin: 0; overflow-wrap: anywhere; }
 .unsub-ways { margin: 0; padding-left: 20px; display: grid; gap: 6px; color: var(--muted); }
 .unsub-why { font-size: 0.875rem; margin: 0; }
+.rs-canvas { cursor: grab; touch-action: pan-y; user-select: none; }
+.rs-canvas.dragging { cursor: grabbing; }
