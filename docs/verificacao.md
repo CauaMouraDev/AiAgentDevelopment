@@ -81,7 +81,7 @@ Todos em `tests/referencias.test.ts`, com o esperado calculado de forma independ
 | 3 | Empate numérico com fluxos diferentes ("qualquer taxa empata" × "não existe") | ⏳ | |
 | 3 | Precisão decimal (decimal.js) | ⏳ | hoje float64 com arredondamento só na exibição; diferenças < 1e−6 nos casos testados |
 | 4 | Catálogo `docs/fontes.md` por campo | 🟡 | existe `docs/FONTES_DE_DADOS.md`; falta o formato por campo pedido |
-| 4 | VALE3 −0,15% (barra) × −0,14% (mapa) | ⏳ | exige comparar valores brutos no pregão |
+| 4 | VALE3 −0,15% (barra) × −0,14% (mapa) | 🟡 | Causa estrutural confirmada no código: barra (`lib/live-snapshot.ts`, cache 5 s) e mapa (`components/MarketMap.tsx` via `withLiveQuotes`, cache 15 s e outro lote de símbolos) faziam consultas separadas ao Yahoo, em instantes diferentes. Correção: o mapa reutiliza a observação da barra (preço, variação e horário) para os papéis em comum. Não confirmado com valores brutos do pregão (Yahoo bloqueado no sandbox); depois que a barra se atualiza no navegador, o mapa mantém o horário da sua leitura, que fica exibido |
 | 4 | Relógios por sessão oficial; contradição /auditoria × home sobre feriados | ⏳ | |
 | 5 | Revisão das 12 ferramentas (itens 1–12) | ⏳ | |
 | 6 | Cinco estudos reproduzíveis | ⏳ | |

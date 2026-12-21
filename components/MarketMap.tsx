@@ -1,5 +1,6 @@
 import { getListedAssets, withLiveQuotes } from "@/lib/market";
 import { fmtDateTime } from "@/lib/format";
+import { getLiveSnapshot } from "@/lib/live-snapshot";
 import { MarketHeatmap, type HeatmapItem } from "./MarketHeatmap";
 
 /** Busca as maiores empresas da B3 (brapi) e monta o mapa do mercado. Sem dados, não mostra nada. */
@@ -16,7 +17,18 @@ export async function MarketMap({ count = 30 }: { count?: number }) {
     if (!prev || (a.volume ?? 0) > (prev.volume ?? 0)) byCompany.set(key, a);
   }
   // Mesma fonte e mesmo horário da barra superior para os papéis do mapa
-  const top = await withLiveQuotes([...byCompany.values()].sort((a, b) => b.marketCap! - a.marketCap!).slice(0, count));
+  const [top0, snap] = await Promise.all([
+    withLiveQuotes([...byCompany.values()].sort((a, b) => b.marketCap! - a.marketCap!).slice(0, count)),
+    getLiveSnapshot().catch(() => null),
+  ]);
+  // Papéis que também estão na barra de cotações usam a MESMA observação (preço, variação e horário):
+  // antes, barra e mapa faziam consultas separadas com caches diferentes e podiam mostrar −0,15% e −0,14%.
+  const tape = new Map((snap?.tape ?? []).filter((x) => x.fmt === "brl" && x.chg != null).map((x) => [x.k, x]));
+  const top = top0.map((a) => {
+    const x = tape.get(a.symbol);
+    if (!x || a.price == null) return a;
+    return { ...a, price: x.v, changePercent: x.chg, marketCap: a.marketCap ? (a.marketCap * x.v) / a.price : a.marketCap, time: x.t ?? a.time };
+  });
   const data: HeatmapItem[] = top
     .filter((a) => a.changePercent != null && a.price != null)
     .map((a) => ({ sym: a.symbol, name: a.name, sector: a.sector, cap: a.marketCap!, chg: a.changePercent!, price: a.price! }));
