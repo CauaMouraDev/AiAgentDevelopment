@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { FinAgentShowcase } from "@/components/brand/FinAgentShowcase";
 import { MarketDashboard } from "@/components/MarketDashboard";
@@ -106,9 +107,9 @@ export default async function Home() {
         <Flare />
       </section>
 
-      <RateSurfaceSection />
+      <Suspense fallback={null}><RateSurfaceSection /></Suspense>
 
-      <MarketCinema />
+      <Suspense fallback={null}><MarketCinema /></Suspense>
 
       <section className="section-tight ir5-sec" id="ir-lci-lca-2027" aria-labelledby="ir5-h">
         <div className="container">
@@ -131,7 +132,7 @@ export default async function Home() {
             </div>
             <span className="dim mono">atualiza a cada 60 s</span>
           </div>
-          <MarketDashboard />
+          <Suspense fallback={null}><MarketDashboard /></Suspense>
         </div>
       </section>
 
@@ -144,7 +145,7 @@ export default async function Home() {
             </div>
             <span className="dim mono">0 = medo extremo · 100 = ganância extrema</span>
           </div>
-          <FearGreed />
+          <Suspense fallback={null}><FearGreed /></Suspense>
         </div>
       </section>
 
@@ -157,7 +158,7 @@ export default async function Home() {
             </div>
             <span className="dim mono">relógio das bolsas · juros · curva</span>
           </div>
-          <MarketPulse />
+          <Suspense fallback={null}><MarketPulse /></Suspense>
         </div>
       </section>
 
@@ -170,7 +171,7 @@ export default async function Home() {
             </div>
             <span className="dim mono">terminal com dados reais · metas</span>
           </div>
-          <Lab />
+          <Suspense fallback={null}><Lab /></Suspense>
         </div>
       </section>
 
@@ -183,7 +184,7 @@ export default async function Home() {
             </div>
             <span className="dim mono">corrida · inflação · Selic</span>
           </div>
-          <Learn />
+          <Suspense fallback={null}><Learn /></Suspense>
         </div>
       </section>
 
@@ -196,7 +197,7 @@ export default async function Home() {
             </div>
             <Link href="/investimentos#renda-variavel">Explorar ações, FIIs e ETFs <Seta /></Link>
           </div>
-          <MarketMap />
+          <Suspense fallback={null}><MarketMap /></Suspense>
         </div>
       </section>
 
@@ -266,7 +267,7 @@ export default async function Home() {
               <Link href="/agente" className="btn btn-primary" style={{ marginTop: 8 }}>Fazer uma pergunta</Link>
             </div>
             <div className="card">
-              <FinAgentShowcase />
+              <Suspense fallback={null}><FinAgentShowcase /></Suspense>
               <p className="dim" style={{ marginBottom: 8 }}>Exemplo de pergunta</p>
               <div className="msg msg-user" style={{ marginLeft: "auto", marginBottom: 12, maxWidth: "100%" }}>
                 Vale mais um CDB de 110% do CDI ou uma LCI de 90% do CDI para 1 ano?
@@ -299,7 +300,7 @@ export default async function Home() {
 
       <section className="section" id="contato">
         <div className="container center">
-          <LogoShowcase />
+          <Suspense fallback={null}><LogoShowcase /></Suspense>
           <span className="eyebrow">Consultoria</span>
           <h2>Prefere falar com uma pessoa?</h2>
           <p className="lead" style={{ marginBottom: 24 }}>
