@@ -2565,3 +2565,17 @@ html[data-motion="off"] .ad { animation: none; }
 .unsub-why { font-size: 0.875rem; margin: 0; }
 .rs-canvas { cursor: grab; touch-action: pan-y; user-select: none; }
 .rs-canvas.dragging { cursor: grabbing; }
+
+/* Mercado em 3D (vídeos renderizados no Blender) */
+.cine-grid { display: grid; grid-template-columns: 1.6fr 1fr; grid-template-rows: auto auto; gap: 14px; }
+.cine-card { display: grid; grid-template-rows: auto 1fr; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); overflow: hidden; min-width: 0; }
+.cine-main { grid-row: span 2; }
+.cine-frame { position: relative; aspect-ratio: 16 / 9; background: var(--bg); overflow: hidden; }
+.cine-frame::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, transparent 70%, color-mix(in srgb, var(--surface) 80%, transparent)); }
+.cine-video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.cine-body { padding: 12px 16px 16px; display: grid; gap: 6px; align-content: start; }
+.cine-body h3 { margin: 0; font-size: 1rem; }
+.cine-body p { margin: 0; font-size: .86rem; color: var(--text-dim); }
+.cine-link { font-size: .82rem; font-family: var(--font-mono); }
+.cine-main .cine-body h3 { font-size: 1.2rem; }
+@media (max-width: 860px) { .cine-grid { grid-template-columns: 1fr; } .cine-main { grid-row: auto; } }
