@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 
 /** Data da última revisão desta página (America/Sao_Paulo). */
 const ATUALIZADO = "21/12/2026";
-const TESTES = 40;
+const TESTES = 42;
 
 type Status = "ok" | "fixed" | "partial" | "pending" | "locked";
 const STATUS: Record<Status, string> = {
