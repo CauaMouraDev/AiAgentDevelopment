@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { HANDOFF_KEY, PREFILL_KEY } from "@/components/chat/CalcCard";
 import {
   bazin, breakevenInflation, capm, compareFixedIncome, gordon, graham, impliedGrowth, marginOfSafety, passiveIncome,
 } from "@/lib/tools";
@@ -23,6 +24,26 @@ export function FixedIncomeTool({ cdi, ipca }: Rates) {
   const [real, setReal] = useState(7.5);
   const [emissao, setEmissao] = useState<"2026" | "2027">(() => (ir5EmVigor() ? "2027" : "2026"));
   const lciTax = emissao === "2027" ? IR5 : 0;
+  const [fromChat, setFromChat] = useState<{ cenario: string; ref: string | null } | null>(null);
+  // Conta aberta a partir do FinAgent: mesmos parâmetros e mesma referência de CDI (vêm pelo sessionStorage da aba)
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem(HANDOFF_KEY);
+      if (!raw) return;
+      sessionStorage.removeItem(HANDOFF_KEY);
+      const h = JSON.parse(raw);
+      if (h.tool !== "renda-fixa" || Date.now() - h.at > 10 * 60_000) return;
+      setAmount(h.amount); setDays(h.days); setCdi(h.cdi);
+      if (h.taxed) setCdb(h.pct); else { setLci(h.pct); setEmissao(h.lciTax > 0 ? "2027" : "2026"); }
+      setFromChat({ cenario: h.cenario, ref: h.ref });
+      document.getElementById("renda-fixa")?.scrollIntoView({ block: "start" });
+    } catch { /* storage indisponível */ }
+  }, []);
+  function askAgent() {
+    const q = `Quanto rende R$ ${amount.toLocaleString("pt-BR", { minimumFractionDigits: 2 })} em um CDB de ${num(cdbPct, 2)}% do CDI por ${days} dias, líquido de IR?`;
+    try { sessionStorage.setItem(PREFILL_KEY, q); } catch { /* sem storage */ }
+    window.location.href = "/agente";
+  }
   const r = useMemo(() => compareFixedIncome({ amount, days, cdi: cdiIn / 100, cdbPct: cdbPct / 100, lciPct: lciPct / 100, ipca: ipcaIn / 100, lciTax }), [amount, days, cdbPct, lciPct, cdiIn, ipcaIn, lciTax]);
   const be = breakevenInflation(pre / 100, real / 100);
 
@@ -42,10 +63,10 @@ export function FixedIncomeTool({ cdi, ipca }: Rates) {
         </>}
       </div>
       <div className="tool-out">
-        <Out label="CDB líquido" big tone={r.winner === "CDB" ? "up" : ""} hint={pro ? `bruto ${R$(r.cdb.gross)} · IR ${R$(r.cdb.ir)}${r.cdb.iof ? ` · IOF ${R$(r.cdb.iof)}` : ""}` : "já descontado o IR"}>
+        <Out label="CDB · ganho líquido" big tone={r.winner === "CDB" ? "up" : ""} hint={`saldo líquido ${R$(amount + r.cdb.net)}${pro ? ` · ganho bruto ${R$(r.cdb.gross)} · IR ${R$(r.cdb.ir)}${r.cdb.iof ? ` · IOF ${R$(r.cdb.iof)}` : ""}` : " · já descontado o IR"}`}>
           <Num value={r.cdb.net} fmt={R$} />
         </Out>
-        <Out label="LCI/LCA líquido" big tone={r.winner === "LCI/LCA" ? "up" : ""} hint={lciTax ? (pro ? `IR de 5% ${R$(r.lci.ir)} (Lei 15.588/2026)` : "já descontado o IR de 5%") : "isento de IR"}>
+        <Out label="LCI/LCA · ganho líquido" big tone={r.winner === "LCI/LCA" ? "up" : ""} hint={`saldo líquido ${R$(amount + r.lci.net)} · ${lciTax ? (pro ? `IR de 5% ${R$(r.lci.ir)} (Lei 15.588/2026)` : "já descontado o IR de 5%") : "isento de IR"}`}>
           <Num value={r.lci.net} fmt={R$} />
         </Out>
         {pro && <>
@@ -55,12 +76,16 @@ export function FixedIncomeTool({ cdi, ipca }: Rates) {
           <Out label="LCI a.a. / real">{pct(r.lci.netAnnual)} / {pct(r.lci.realAnnual)}</Out>
         </>}
       </div>
+      {fromChat && (
+        <p className="tool-note">Conta aberta a partir do FinAgent (cenário {fromChat.cenario}). CDI de {num(cdiIn, 2)}% a.a.{fromChat.ref ? `, referência ${fromChat.ref}` : ""}; mesma convenção: ano de 252 dias úteis e 365 corridos.</p>
+      )}
       <Verdict tone="good">
         {r.diff < 0.01 ? "Os dois rendem praticamente o mesmo." : <>Neste prazo, <strong>{r.winner}</strong> rende <strong>{R$(r.diff)}</strong> a mais. </>}
         {!pro && ` Para empatar com essa LCI, um CDB precisaria pagar ${num(r.cdbEquivalent * 100, 2)}% do CDI.`}
         {days < 180 && " Atenção: LCI e LCA novas têm prazo mínimo de 6 meses, então para esse prazo a comparação é só teórica."}
         {days < 30 && " CDB resgatado antes de 30 dias paga IOF sobre o rendimento."}
       </Verdict>
+      <button type="button" className="btn btn-sm tool-ask" onClick={askAgent}>Perguntar ao FinAgent sobre este CDB →</button>
       {pro && (
         <details className="tool-more" open>
           <summary>Prefixado × IPCA+: inflação implícita</summary>

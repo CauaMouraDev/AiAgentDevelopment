@@ -1,7 +1,8 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { compareFixedIncome, compoundInterest } from "@/lib/finance";
-import { IR5 } from "@/lib/ir-isentos";
+import { IR5, ir5Rate } from "@/lib/ir-isentos";
+import { simulateRF, type RFIndexer, type RFTax } from "@/lib/rf-core";
 import { TERM_BUCKETS } from "@/content/produtos";
 import { getFixedIncomeCatalog } from "@/lib/fixed-income-catalog";
 import { getCryptoQuotes, getMacroIndicators, getPoupanca, getQuotes } from "@/lib/market";
@@ -28,6 +29,20 @@ const schemas = {
       inflacao_anual_percentual: z.number().min(-10).max(100).optional(),
       tributacao: z.enum(["regressivo", "isento", "aliquota_fixa"]),
       aliquota_fixa_percentual: z.number().min(0).max(50).optional(),
+    })
+    .strict(),
+
+  simular_renda_fixa: z
+    .object({
+      valor: z.number().positive().max(1e10),
+      prazo_quantidade: z.number().positive().max(40 * 365),
+      prazo_unidade: z.enum(["dias", "meses", "anos"]),
+      indexador: z.enum(["percentual_cdi", "cdi_mais_spread", "prefixado"]),
+      taxa_percentual: z.number().min(-50).max(300),
+      tributacao: z.enum(["regressivo", "isento", "aliquota_fixa"]),
+      aliquota_fixa_percentual: z.number().min(0).max(50).optional(),
+      convencao: z.enum(["simplificada", "calendario"]).optional(),
+      data_inicio: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
     })
     .strict(),
 
@@ -80,6 +95,7 @@ export type ToolName = keyof typeof schemas;
 export const TOOL_LABELS: Record<ToolName, string> = {
   indicadores_macro: "Consultando Selic, CDI e IPCA no Banco Central",
   calcular_juros_compostos: "Calculando juros compostos",
+  simular_renda_fixa: "Simulando a aplicação de renda fixa",
   comparar_renda_fixa: "Comparando aplicações de renda fixa",
   consultar_cotacao: "Consultando cotações na B3",
   consultar_cripto: "Consultando cotações de criptoativos",
@@ -124,6 +140,44 @@ export const CLIENT_TOOLS: Anthropic.Beta.BetaTool[] = [
         aliquota_fixa_percentual: { type: "number", description: "Alíquota de IR sobre o lucro em %, só com aliquota_fixa" },
       },
       required: ["aporte_inicial", "aporte_mensal", "taxa_anual_percentual", "prazo_meses", "tributacao"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "simular_renda_fixa",
+    description:
+      "Simula UMA aplicação de renda fixa (CDB, LC, RDB, LCI, LCA) com o CDI atual do Banco Central e devolve bruto, IOF, IR, " +
+      "líquido, ganho, dias úteis e corridos, data final, fórmula com os números e fontes. Use SEMPRE que a pergunta pedir quanto rende " +
+      "um título indexado ao CDI ou prefixado. Nunca converta % do CDI em taxa anual por conta própria (110% de 13,65% NÃO é 15,015%). " +
+      "Passe o prazo na unidade que a pessoa usou (2 anos = prazo_quantidade 2, prazo_unidade anos).",
+    eager_input_streaming: true,
+    strict: true,
+    input_schema: {
+      type: "object",
+      properties: {
+        valor: { type: "number", description: "Valor aplicado em reais (10k = 10000; 10.000,00 = 10000)" },
+        prazo_quantidade: { type: "number", description: "Quantidade do prazo, na unidade dita pela pessoa" },
+        prazo_unidade: { type: "string", enum: ["dias", "meses", "anos"] },
+        indexador: {
+          type: "string",
+          enum: ["percentual_cdi", "cdi_mais_spread", "prefixado"],
+          description: "percentual_cdi = X% do CDI; cdi_mais_spread = CDI + X pontos percentuais ao ano; prefixado = X% ao ano",
+        },
+        taxa_percentual: { type: "number", description: "percentual_cdi: 110 para 110% do CDI; cdi_mais_spread: 1.1 para CDI + 1,10 p.p.; prefixado: 11 para 11% a.a." },
+        tributacao: {
+          type: "string",
+          enum: ["regressivo", "isento", "aliquota_fixa"],
+          description: "regressivo = CDB/LC/RDB; isento = LCI/LCA emitidas até 31/12/2026; aliquota_fixa com 5 = LCI/LCA emitidas a partir de 1º/01/2027 (Lei 15.588/2026)",
+        },
+        aliquota_fixa_percentual: { type: "number", description: "Só com aliquota_fixa" },
+        convencao: {
+          type: "string",
+          enum: ["simplificada", "calendario"],
+          description: "simplificada (padrão, igual à calculadora do site): ano = 252 dias úteis/365 corridos. calendario: datas e feriados reais",
+        },
+        data_inicio: { type: "string", description: "AAAA-MM-DD; omita para hoje" },
+      },
+      required: ["valor", "prazo_quantidade", "prazo_unidade", "indexador", "taxa_percentual", "tributacao"],
       additionalProperties: false,
     },
   },
@@ -300,6 +354,24 @@ export async function runTool(name: string, rawInput: unknown): Promise<ToolOutc
         };
       }
 
+      case "simular_renda_fixa": {
+        const i = schemas.simular_renda_fixa.parse(parsed.data);
+        const macro = await getMacroIndicators();
+        if (i.indexador !== "prefixado" && !macro.cdi.ok) {
+          return {
+            content: JSON.stringify({ erro: "CDI indisponível agora no Banco Central. Explique a limitação e ofereça simular com um CDI informado pela pessoa, deixando claro que é premissa." }),
+            isError: true,
+          };
+        }
+        const out = simulacaoRendaFixa(i, {
+          cdi: macro.cdi.ok ? pct(macro.cdi.data.value) : 0,
+          ipca: macro.ipca12m.ok ? pct(macro.ipca12m.data.value) : null,
+          ref: macro.cdi.ok ? macro.cdi.data.referenceDate : null,
+          source: "Banco Central, SGS série 4389 (CDI anualizado base 252)",
+        });
+        return { content: JSON.stringify(out), isError: !out.ok };
+      }
+
       case "comparar_renda_fixa": {
         const i = schemas.comparar_renda_fixa.parse(parsed.data);
         const macro = await getMacroIndicators();
@@ -437,4 +509,59 @@ export async function runTool(name: string, rawInput: unknown): Promise<ToolOutc
   } catch (err) {
     return { content: `Erro ao executar ${name}: ${err instanceof Error ? err.message : String(err)}`, isError: true };
   }
+}
+
+export type SimulacaoInput = z.infer<typeof schemas.simular_renda_fixa>;
+
+/**
+ * Executor puro de simular_renda_fixa (o mercado vem de fora): é o que o teste congelado chama.
+ * Converte "%" em fração uma única vez, aqui na fronteira, e devolve os números do núcleo arredondados só para exibir.
+ */
+export function simulacaoRendaFixa(i: SimulacaoInput, market: { cdi: number; ipca: number | null; ref: string | null; source: string }) {
+  const indexer: RFIndexer =
+    i.indexador === "percentual_cdi" ? { type: "cdi_pct", pct: pct(i.taxa_percentual) }
+      : i.indexador === "cdi_mais_spread" ? { type: "cdi_spread", spread: pct(i.taxa_percentual) }
+        : { type: "prefixado", rate: pct(i.taxa_percentual) };
+  const tax: RFTax =
+    i.tributacao === "regressivo" ? { regime: "regressivo" }
+      : i.tributacao === "isento" ? { regime: "isento" }
+        : { regime: "fixo", rate: pct(i.aliquota_fixa_percentual ?? ir5Rate() * 100) };
+  const r = simulateRF({
+    principal: i.valor, term: { unit: i.prazo_unidade, n: i.prazo_quantidade }, convention: i.convencao ?? "simplificada",
+    start: i.data_inicio, indexer, market, tax,
+  });
+  if (!r.ok) return { ok: false as const, erro: r.error, campo: r.field ?? null };
+  return {
+    ok: true as const,
+    cenario: r.scenarioId,
+    versao: r.version,
+    parametros: { indexador: i.indexador, taxa_percentual: i.taxa_percentual, tributacao: i.tributacao, ...(i.tributacao === "aliquota_fixa" ? { aliquota_fixa_percentual: i.aliquota_fixa_percentual ?? ir5Rate() * 100 } : {}) },
+    convencao: r.conventionNote,
+    data_inicio: r.startDate,
+    data_final: r.endDate,
+    dias_corridos: r.calendarDays,
+    dias_uteis: r.businessDays,
+    cdi_usado_percentual: round2(market.cdi * 100),
+    cdi_data_referencia: market.ref,
+    taxa_equivalente_anual_percentual: round2(r.annualEquivalent * 100),
+    aliquota_ir_percentual: r.irRate * 100,
+    aliquota_iof_percentual: r.iofRate * 100,
+    valores: {
+      aplicado: round2(i.valor),
+      bruto: r.cents.grossBalance,
+      rendimento_bruto: r.cents.grossGain,
+      iof: r.cents.iof,
+      base_do_ir: round2(r.irBase),
+      ir: r.cents.ir,
+      liquido: r.cents.netBalance,
+      ganho_liquido: r.cents.netGain,
+    },
+    rentabilidade_liquida_anual_percentual: round2(r.netAnnual * 100),
+    rentabilidade_real_liquida_anual_percentual: r.realNetAnnual === null ? null : round2(r.realNetAnnual * 100),
+    formula: r.formula,
+    conta: r.substitution,
+    fontes: r.sources,
+    avisos: r.warnings,
+    observacao: "Use exatamente estes valores. Saldo (liquido) e ganho (ganho_liquido) são campos diferentes: não some o ganho ao saldo.",
+  };
 }

@@ -3,6 +3,9 @@ import { SITE_CONTEXT, SITE_CONTEXT_COMPACT, SYSTEM_PROMPT } from "./system-prom
 import { CLIENT_TOOLS, TOOL_LABELS, isToolName, runTool } from "./tools";
 import { GroqError, groqStream, hasGroq, type GroqMessage, type GroqTool } from "./groq";
 import { checkAnswer } from "./verify";
+import { parseRFQuestion } from "./intent-rf";
+import { explainRF } from "./explain-rf";
+import { ir5Rate } from "@/lib/ir-isentos";
 
 export const MODEL = "claude-opus-5-5";
 const MAX_ITERATIONS = 8;
@@ -11,8 +14,12 @@ export type AgentEvent =
   | { type: "text"; text: string }
   | { type: "tool"; name: string; label: string }
   | { type: "check"; checked: number; unverified: string[] }
+  /** Resultado estruturado de simular_renda_fixa: o chat desenha a tabela direto daqui, sem passar pelo texto do modelo. */
+  | { type: "calc"; data: RFCalc; product: string | null; fallback: string }
   | { type: "done" }
   | { type: "error"; message: string };
+
+export type RFCalc = Record<string, unknown> & { ok: true; cenario: string };
 
 let client: Anthropic | null = null;
 function getClient() {
@@ -32,20 +39,86 @@ export async function runAgent(
   history: Anthropic.Beta.BetaMessageParam[],
   emit: (event: AgentEvent) => void,
   signal?: AbortSignal,
+  opts: { llm?: boolean } = {},
 ) {
   // Conferência: guarda o texto da resposta e os números das ferramentas; antes do "done", confere um contra o outro.
   let answer = "";
   const sources: string[] = [];
+  let calcFallback: string | null = null;
   const tap = (event: AgentEvent) => {
     if (event.type === "text") answer += event.text;
+    if (event.type === "calc") calcFallback = event.fallback;
     if (event.type === "done") {
       const userText = history.filter((m) => m.role === "user").map((m) => (typeof m.content === "string" ? m.content : "")).join("\n");
       emit({ type: "check", ...checkAnswer(answer, sources, userText) });
     }
     emit(event);
   };
-  if (hasGroq()) return runAgentGroq(history, tap, sources, signal);
-  return runAgentClaude(history, tap, sources, signal);
+
+  // Caminho determinístico: pergunta de renda fixa com valor, produto, taxa e prazo claros → o servidor calcula
+  // pelo núcleo (lib/rf-core) antes do modelo; o modelo só explica, com os números já fixados.
+  const last = history.at(-1);
+  const lastText = last && last.role === "user" && typeof last.content === "string" ? last.content : "";
+  const intent = lastText ? parseRFQuestion(lastText, { lciTax: ir5Rate() }) : null;
+  let messages = history;
+  if (intent) {
+    const x = intent.indexer;
+    const args = {
+      valor: intent.principal,
+      prazo_quantidade: intent.term.unit === "datas" ? 0 : intent.term.n,
+      prazo_unidade: intent.term.unit === "datas" ? "dias" : intent.term.unit,
+      indexador: x.type === "cdi_pct" ? "percentual_cdi" : x.type === "cdi_spread" ? "cdi_mais_spread" : "prefixado",
+      taxa_percentual: Math.round((x.type === "cdi_pct" ? x.pct : x.type === "cdi_spread" ? x.spread : x.type === "prefixado" ? x.rate : 0) * 1e8) / 1e6,
+      tributacao: intent.tax.regime === "regressivo" ? "regressivo" : intent.tax.regime === "isento" ? "isento" : "aliquota_fixa",
+      ...(intent.tax.regime === "fixo" ? { aliquota_fixa_percentual: intent.tax.rate * 100 } : {}),
+    };
+    tap({ type: "tool", name: "simular_renda_fixa", label: TOOL_LABELS.simular_renda_fixa });
+    const r = await runTool("simular_renda_fixa", args);
+    if (!r.isError) {
+      sources.push(r.content);
+      const data = JSON.parse(r.content) as RFCalc;
+      const fallback = explainRF(data as never, intent.product) + (intent.taxNote ? `\n- ${intent.taxNote}` : "");
+      tap({ type: "calc", data, product: intent.product, fallback });
+      messages = [
+        ...history.slice(0, -1),
+        {
+          role: "user",
+          content:
+            `${lastText}\n\n[Resultado da ferramenta simular_renda_fixa, já calculado pelo servidor com o CDI oficial. ` +
+            `A tabela com estes números já aparece para a pessoa. Explique em poucas linhas usando EXATAMENTE estes valores, ` +
+            `cite a convenção de prazo e a alíquota de IR, e não recalcule nem chame simular_renda_fixa de novo: ${r.content}]` +
+            (intent.taxNote ? ` [Tributação: ${intent.taxNote}]` : ""),
+        },
+      ];
+    }
+  }
+
+  if (opts.llm === false) {
+    // Sem chave de IA: só a resposta determinística, se houver; senão o erro explica a limitação.
+    if (calcFallback) { tap({ type: "text", text: calcFallback }); tap({ type: "done" }); return; }
+    throw new Error("no-llm");
+  }
+  try {
+    if (hasGroq()) return await runAgentGroq(messages, tap, sources, signal);
+    return await runAgentClaude(messages, tap, sources, signal);
+  } catch (err) {
+    // O modelo falhou (limite, timeout, stream caído), mas o cálculo já existe: entrega a explicação determinística.
+    if (calcFallback && !signal?.aborted) {
+      tap({ type: "text", text: (answer ? "\n\n" : "") + calcFallback });
+      tap({ type: "done" });
+      return;
+    }
+    throw err;
+  }
+}
+
+/** Emite o quadro estruturado quando o próprio modelo chamou simular_renda_fixa. */
+function emitCalc(name: string, content: string, isError: boolean, emit: (e: AgentEvent) => void) {
+  if (name !== "simular_renda_fixa" || isError) return;
+  try {
+    const data = JSON.parse(content) as RFCalc;
+    if (data.ok) emit({ type: "calc", data, product: null, fallback: explainRF(data as never) });
+  } catch { /* conteúdo não-JSON: ignora */ }
 }
 
 async function runAgentClaude(
@@ -122,7 +195,7 @@ async function runAgentClaude(
       emit({ type: "tool", name: t.name, label: isToolName(t.name) ? TOOL_LABELS[t.name] : t.name });
     }
     const results = await Promise.all(toolUses.map((t) => runTool(t.name, t.input)));
-    results.forEach((r) => { if (!r.isError) sources.push(r.content); });
+    results.forEach((r, k) => { if (!r.isError) sources.push(r.content); emitCalc(toolUses[k].name, r.content, r.isError, emit); });
     messages.push({
       role: "user",
       content: toolUses.map(
@@ -162,7 +235,7 @@ const GROQ_NOTE =
   "Não mostre ao usuário os nomes internos das ferramentas (ex.: calcular_juros_compostos); descreva o que faz em linguagem simples. " +
   "Escreva contas em texto simples (ex.: 5.000 × 1,1256² = R$ 6.334,65), nunca em LaTeX nem entre \\[ \\]. " +
   "1 ano = 365 dias = 17,5% de IR. " +
-  "Para comparar aplicações de renda fixa (CDB, LCI, LCA, Tesouro) use comparar_renda_fixa; calcular_juros_compostos é para projeções com aportes. " +
+  "Para quanto rende UMA aplicação (X% do CDI, CDI + spread, prefixado) use simular_renda_fixa; para comparar aplicações use comparar_renda_fixa; calcular_juros_compostos é para projeções com aportes. Nunca passe 13,65 × 1,10 como taxa anual. " +
   "A taxa mensal equivalente é (1 + taxa anual)^(1/12) − 1; nunca divida a taxa anual por 12. " +
   "Percentual do CDI incide sobre a taxa DI diária: explique com o campo como_calculamos da ferramenta, nunca como CDI × percentual. " +
   "Na linha de fonte cite o Banco Central, o Tesouro, a B3 ou a CoinGecko e 'simulação da Monixing', sem nome de ferramenta. " +
@@ -265,6 +338,7 @@ async function runAgentGroq(
       }),
     );
     out.toolCalls.forEach((t, i) => {
+      emitCalc(t.function.name, results[i].content, results[i].isError, emit);
       sources.push(t.function.arguments || "{}");
       if (!results[i].isError) sources.push(results[i].content);
     });

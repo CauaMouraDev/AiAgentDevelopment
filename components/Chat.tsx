@@ -3,9 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Markdown } from "./Markdown";
 import { IconFerramenta } from "./brand/Icons";
+import { CalcCard, PREFILL_KEY, type RFCalcData } from "./chat/CalcCard";
 
 type Check = { checked: number; unverified: string[] };
-type ChatMessage = { role: "user" | "assistant"; content: string; tools?: string[]; error?: boolean; check?: Check };
+type Calc = { data: RFCalcData; product: string | null; fallback: string };
+type ChatMessage = { role: "user" | "assistant"; content: string; tools?: string[]; error?: boolean; check?: Check; calc?: Calc; incomplete?: boolean };
 type Conversation = { id: string; title: string; updatedAt: number; messages: ChatMessage[] };
 type Store = { current: string | null; list: Conversation[] };
 
@@ -32,6 +34,7 @@ const when = (t: number) => new Date(t).toLocaleString("pt-BR", { day: "2-digit"
 /** Nomes internos de ferramentas que escapem para o texto viram linguagem simples. */
 const TOOL_WORDS: Record<string, string> = {
   calcular_juros_compostos: "simulador de juros compostos",
+  simular_renda_fixa: "simulador de renda fixa",
   comparar_renda_fixa: "comparador de renda fixa",
   indicadores_macro: "consulta ao Banco Central",
   consultar_cotacao: "consulta de cotações",
@@ -39,7 +42,7 @@ const TOOL_WORDS: Record<string, string> = {
   ultimas_noticias: "leitura de notícias",
   produtos_renda_fixa: "catálogo de renda fixa",
 };
-const plain = (s: string) => s.replace(/`?\b(calcular_juros_compostos|comparar_renda_fixa|indicadores_macro|consultar_cotacao|consultar_cripto|ultimas_noticias|produtos_renda_fixa)\b`?/g, (_, k: string) => TOOL_WORDS[k]);
+const plain = (s: string) => s.replace(/`?\b(calcular_juros_compostos|simular_renda_fixa|comparar_renda_fixa|indicadores_macro|consultar_cotacao|consultar_cripto|ultimas_noticias|produtos_renda_fixa)\b`?/g, (_, k: string) => TOOL_WORDS[k]);
 
 const SUGGESTIONS = [
   "Quanto rende R$ 10 mil em um CDB de 110% do CDI por 2 anos, líquido de IR?",
@@ -150,6 +153,14 @@ export function Chat({ compact = false }: { compact?: boolean }) {
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
+  // Caminho inverso: a calculadora deixa uma pergunta pronta nesta aba (sem valores na URL)
+  useEffect(() => {
+    try {
+      const q = sessionStorage.getItem(PREFILL_KEY);
+      if (q) { sessionStorage.removeItem(PREFILL_KEY); setInput(q); }
+    } catch { /* sem storage */ }
+  }, []);
+
   async function send(text: string, base: ChatMessage[] = messages) {
     const question = text.trim();
     if (!question || busy) return;
@@ -179,6 +190,7 @@ export function Chat({ compact = false }: { compact?: boolean }) {
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
       let buffer = "";
+      let finished = false, gotText = false, gotCalc = false, gotError = false;
       for (;;) {
         const { value, done } = await reader.read();
         if (done) break;
@@ -187,12 +199,22 @@ export function Chat({ compact = false }: { compact?: boolean }) {
         buffer = events.pop() ?? "";
         for (const raw of events) {
           if (!raw.startsWith("data: ")) continue;
-          const event = JSON.parse(raw.slice(6));
-          if (event.type === "text") update((m) => ({ ...m, content: m.content + event.text }));
-          else if (event.type === "tool") update((m) => ({ ...m, tools: [...(m.tools ?? []), event.label] }));
-          else if (event.type === "check") update((m) => ({ ...m, check: { checked: event.checked, unverified: event.unverified } }));
-          else if (event.type === "error") update((m) => ({ ...m, content: event.message, error: true }));
+          let event: { type: string; [k: string]: unknown };
+          try { event = JSON.parse(raw.slice(6)); } catch { continue; }
+          if (event.type === "text") { gotText = true; update((m) => ({ ...m, content: m.content + (event.text as string) })); }
+          else if (event.type === "tool") update((m) => ({ ...m, tools: [...(m.tools ?? []), event.label as string] }));
+          else if (event.type === "calc") { gotCalc = true; update((m) => ({ ...m, calc: { data: event.data as RFCalcData, product: (event.product as string) ?? null, fallback: event.fallback as string } })); }
+          else if (event.type === "check") update((m) => ({ ...m, check: { checked: event.checked as number, unverified: event.unverified as string[] } }));
+          else if (event.type === "done") finished = true;
+          else if (event.type === "error") { gotError = true; update((m) => ({ ...m, content: event.message as string, error: true })); }
         }
+      }
+      if (!finished && !gotError && !controller.signal.aborted) {
+        // Conexão caiu ou o servidor encerrou sem concluir: mantém o que chegou e oferece nova tentativa
+        if (!gotText && !gotCalc) throw new Error("A resposta veio vazia ou foi interrompida. Sua pergunta foi mantida.");
+        update((m) => (m.content || m.calc ? { ...m, content: m.content || m.calc?.fallback || "", incomplete: true } : m));
+      } else if (finished && !gotText && !gotCalc) {
+        throw new Error("O FinAgent não devolveu texto desta vez. Sua pergunta foi mantida.");
       }
     } catch (err) {
       if (!controller.signal.aborted) {
@@ -261,6 +283,7 @@ export function Chat({ compact = false }: { compact?: boolean }) {
                     ))}
                   </div>
                 )}
+                {m.calc && !m.error && <CalcCard data={m.calc.data} product={m.calc.product} />}
                 {m.content ? (
                   m.error ? (
                     <>
@@ -271,8 +294,24 @@ export function Chat({ compact = false }: { compact?: boolean }) {
                     </>
                   ) : (
                     <>
-                      <Markdown>{plain(m.content)}</Markdown>
-                      {m.check && m.check.checked > 0 && <CheckNote check={m.check} />}
+                      {m.calc && m.check && m.check.unverified.length > 0 ? (
+                        // A conferência achou números sem origem: mostra a explicação montada só com o cálculo
+                        <>
+                          <Markdown>{m.calc.fallback}</Markdown>
+                          <p className="chat-check warn">⚠️ O texto gerado pela IA trazia valores sem correspondência com o cálculo ({m.check.unverified.slice(0, 4).join(", ")}) e foi substituído pela explicação acima, montada só com os números calculados.</p>
+                        </>
+                      ) : (
+                        <>
+                          <Markdown>{plain(m.content)}</Markdown>
+                          {m.check && m.check.checked > 0 && <CheckNote check={m.check} />}
+                        </>
+                      )}
+                      {m.incomplete && (
+                        <p className="chat-check warn">
+                          ⚠️ A resposta foi interrompida antes do fim.{" "}
+                          {i === messages.length - 1 && !busy && <button type="button" className="chat-bar-btn chat-retry" onClick={retry}>Tentar de novo</button>}
+                        </p>
+                      )}
                     </>
                   )
                 ) : (

@@ -238,7 +238,8 @@ export function compareFixedIncome(
   const years = days / 365;
   const results = options.map((o) => {
     let annual: number;
-    if (o.kind === "pos_cdi") annual = cdiPctAnnual(market.cdi, o.rate) + (o.spread ?? 0);
+    // CDI + spread é composto (fator DI × fator do spread), como em lib/rf-core; não se soma à taxa anual
+    if (o.kind === "pos_cdi") annual = (1 + cdiPctAnnual(market.cdi, o.rate)) * (1 + (o.spread ?? 0)) - 1;
     else if (o.kind === "prefixado") annual = o.rate;
     else annual = (1 + o.rate) * (1 + (market.ipca ?? 0)) - 1;
 

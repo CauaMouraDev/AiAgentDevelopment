@@ -16,9 +16,7 @@ const Body = z.object({
 });
 
 export async function POST(req: Request) {
-  if (!hasGroq() && !process.env.ANTHROPIC_API_KEY) {
-    return Response.json({ error: "O FinAgent AI ainda não foi configurado (chave de IA ausente)." }, { status: 503 });
-  }
+  const hasLlm = hasGroq() || !!process.env.ANTHROPIC_API_KEY;
   const limit = rateLimit(`chat:${clientIp(req)}`, 20, 10 * 60 * 1000);
   if (!limit.allowed) {
     return Response.json(
@@ -40,11 +38,13 @@ export async function POST(req: Request) {
     async start(controller) {
       const send = (event: AgentEvent) => controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`));
       try {
-        await runAgent(history, send, req.signal);
+        await runAgent(history, send, req.signal, { llm: hasLlm });
       } catch (err) {
-        console.error("FinAgent error", err);
+        // Sem conteúdo da conversa no log: só o tipo do erro e o status
+        console.error("FinAgent error", err instanceof Error ? err.name : "erro", (err as { status?: number })?.status ?? "");
         let message = "O FinAgent está indisponível no momento. Tente novamente em instantes.";
-        if (err instanceof GroqError && (err.status === 401 || err.status === 403)) message = "O FinAgent não está configurado (chave da API ausente ou inválida).";
+        if (err instanceof Error && err.message === "no-llm") message = "O FinAgent AI ainda não foi configurado (chave de IA ausente). As calculadoras em /ferramentas funcionam normalmente.";
+        else if (err instanceof GroqError && (err.status === 401 || err.status === 403)) message = "O FinAgent não está configurado (chave da API ausente ou inválida).";
         else if (err instanceof GroqError && err.status === 429) message = "O FinAgent está com muita demanda agora. Tente em instantes.";
         else if (err instanceof Anthropic.AuthenticationError) message = "O FinAgent não está configurado (chave da API ausente ou inválida).";
         else if (err instanceof Anthropic.RateLimitError) message = "O FinAgent está com muita demanda agora. Tente em instantes.";

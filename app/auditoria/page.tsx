@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import REPORT from "@/content/test-report.json";
 
 export const metadata: Metadata = {
   title: "Auditoria financeira",
@@ -9,7 +10,10 @@ export const metadata: Metadata = {
 
 /** Data da última revisão desta página (America/Sao_Paulo). */
 const ATUALIZADO = "21/12/2026";
-const TESTES = 49;
+// Contagem da última execução registrada (scripts/test-report.mjs), não um número digitado
+const RUN = REPORT as { executadoEm: string; commitBase: string | null; alteracoesLocaisNaoCommitadas: boolean; total: number; aprovados: number; falhas: number; nomesDasFalhas: string[]; escopo: string };
+const RUN_AT = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" }).format(new Date(RUN.executadoEm));
+const TESTES_TXT = `${RUN.aprovados} de ${RUN.total} testes automáticos aprovados na execução de ${RUN_AT}`;
 
 type Status = "ok" | "fixed" | "partial" | "pending" | "locked";
 const STATUS: Record<Status, string> = {
@@ -101,7 +105,7 @@ export default function AuditoriaPage() {
             erros que encontramos, como corrigimos, o que foi testado e o que ainda depende de verificação.
           </p>
           <p className="dim">
-            Atualizado em {ATUALIZADO} (horário de Brasília) · {total} itens revisados em {CICLOS.length} ciclos · {TESTES} testes automáticos aprovados
+            Atualizado em {ATUALIZADO} (horário de Brasília) · {total} itens revisados em {CICLOS.length} ciclos · {TESTES_TXT}
           </p>
         </div>
       </section>
@@ -152,7 +156,9 @@ export default function AuditoriaPage() {
 
           <h2 id="testes">Testes automáticos</h2>
           <p>
-            {TESTES} testes, todos aprovados, rodam a cada alteração. Cobrem as fronteiras do IR (180, 360 e 720 dias) e do IOF
+            Última execução: {RUN_AT} (Brasília), base {RUN.commitBase ?? "?"}{RUN.alteracoesLocaisNaoCommitadas ? " com alterações locais" : ""}: {RUN.aprovados} de {RUN.total} aprovados
+            {RUN.falhas ? `, ${RUN.falhas} falha(s): ${RUN.nomesDasFalhas.join("; ")}` : ""}. São testes automáticos (sem rede); não substituem
+            reconciliação externa nem revisão humana. Cobrem as fronteiras do IR (180, 360 e 720 dias) e do IOF
             (1 a 30 dias), a ordem IOF → IR, prejuízo sem IR, taxas zero e negativas, inflação negativa, entradas inválidas,
             valores extremos, feriados nacionais por regra, cupons do Tesouro, convergência do Monte Carlo, 5.000 perfis de
             investidor aleatórios e o link de cancelamento da newsletter.

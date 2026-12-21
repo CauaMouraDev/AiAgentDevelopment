@@ -260,7 +260,8 @@ export default async function Home() {
                 e compara investimentos mostrando sempre o valor bruto, o líquido e o real, com as premissas de cada cálculo.
               </p>
               <ul className="muted" style={{ paddingLeft: "1.2em" }}>
-                <li>Nunca inventa cotações ou indicadores: se o dado não estiver disponível, ele avisa.</li>
+                <li>Contas de renda fixa saem do mesmo motor da calculadora; os números do texto passam por uma conferência automática e o que não bater é sinalizado.</li>
+                <li>Se um dado oficial não estiver disponível, ele avisa em vez de estimar. Ainda assim, confira antes de decidir.</li>
                 <li>Diferencia rentabilidade nominal e real, bruta e líquida.</li>
                 <li>Educacional: não promete rentabilidade nem dá recomendação de compra.</li>
               </ul>

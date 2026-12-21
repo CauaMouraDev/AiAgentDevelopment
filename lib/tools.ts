@@ -4,6 +4,7 @@
  */
 
 import { cdiEquivalence, cdiPctAnnual, iofRate, irRate, netYield } from "./finance";
+import { simulateRF } from "./rf-core";
 import { ir5Rate } from "./ir-isentos";
 
 // ───────────────────────── Tributação de renda fixa ─────────────────────────
@@ -16,13 +17,18 @@ export type RFRow = { name: string; gross: number; iof: number; ir: number; net:
 /** Compara CDB (tributado) e LCI/LCA (isenta até 2026; 5% se emitida a partir de 2027) indexados ao CDI. */
 export function compareFixedIncome(p: { amount: number; days: number; cdi: number; cdbPct: number; lciPct: number; ipca: number; /** IR da LCI/LCA: 0 (emitida até 2026) ou 0,05 (a partir de 2027, Lei 15.588/2026) */ lciTax?: number }) {
   const t = Math.max(1, p.days) / 365;
-  // (1 + CDI_dia × %)^(dias úteis), com dias úteis = dias corridos × 252/365 quando não há datas reais
-  const yieldOf = (pct: number) => p.amount * (Math.pow(1 + cdiPctAnnual(p.cdi, pct), t) - 1);
   const lciTax = p.lciTax ?? 0;
+  // Mesmo núcleo do FinAgent (lib/rf-core): (1 + %CDI × DI diário)^DU, DU = dias corridos × 252/365 sem datas reais
   const row = (name: string, pct: number, taxed: boolean): RFRow => {
-    const { gross, iof, ir, net } = netYield(yieldOf(pct), p.days, taxed ? undefined : lciTax, taxed); // LCI/LCA: sem IOF
+    const r = simulateRF({
+      principal: p.amount, term: { unit: "dias", n: Math.max(1, p.days) }, convention: "simplificada", start: "2000-01-03",
+      indexer: { type: "cdi_pct", pct }, market: { cdi: p.cdi },
+      tax: taxed ? { regime: "regressivo" } : lciTax ? { regime: "fixo", rate: lciTax } : { regime: "isento" }, iof: taxed, // LCI/LCA: sem IOF
+    });
+    if (!r.ok) return { name, gross: NaN, iof: NaN, ir: NaN, net: NaN, netAnnual: NaN, realAnnual: NaN };
+    const net = r.netGain;
     const netAnnual = Math.pow(1 + net / p.amount, 1 / t) - 1;
-    return { name, gross, iof, ir, net, netAnnual, realAnnual: (1 + netAnnual) / (1 + p.ipca) - 1 };
+    return { name, gross: r.grossGain, iof: r.iof, ir: r.ir, net, netAnnual, realAnnual: (1 + netAnnual) / (1 + p.ipca) - 1 };
   };
   const cdb = row("CDB", p.cdbPct, true);
   const lci = row("LCI/LCA", p.lciPct, false);

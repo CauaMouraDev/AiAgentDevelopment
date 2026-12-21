@@ -1,0 +1,105 @@
+# Verificação e rastreabilidade — Monixing
+
+Registro vivo das correções pedidas em "Instruções para corrigir, ampliar e validar o produto" (21/12/2026).
+Cada linha diz o que foi observado, a causa confirmada, onde foi corrigido, qual teste cobre e o que falta.
+
+**Estados:** ✅ corrigido e testado · ☑️ verificado sem alteração · 🟡 parcial · ⛔ bloqueado · ⏳ pendente.
+**Ambiente:** implementação **local** (branch `claude/zen-knuth-viviyw`). Nada desta rodada foi publicado em produção.
+
+## Versão inicial e execução
+
+| Item | Valor |
+|---|---|
+| Commit base | `eaefeca` (main, 21/12/2026) |
+| Suíte antes | `npm test`: 49 testes, 49 aprovados |
+| Suíte depois | `npm run test:report`: resultado gravado em `content/test-report.json` (lido pelo /auditoria) |
+| Tipos | `npm run typecheck` (tsc --noEmit): sem erros |
+| Build | `npm run build`: concluído |
+| Testes com rede | separados: `scripts/finagent-eval.mjs` (precisa do site no ar e da chave de IA) |
+
+Comandos para reproduzir:
+
+```bash
+npm ci
+npm run typecheck
+npm test
+npm run test:report
+npm run build
+```
+
+## P0 — FinAgent × calculadora
+
+| # | Rota | Observado | Causa confirmada | Arquivos | Teste | Estado | Pendência |
+|---|---|---|---|---|---|---|---|
+| P0-1 | /agente × /ferramentas | Chat R$ 12.744,18; calculadora R$ 12.763,38 para "R$ 10 mil, CDB 110% do CDI, 2 anos" | O modelo converteu 110% do CDI em 13,65% × 1,10 = 15,015% a.a. e chamou `calcular_juros_compostos`: 10.000 × 1,15015² = 13.228,45; IR 15% → 12.744,18 (reproduzido à mão). A convenção correta é o % sobre o DI diário: (1 + 1,1·d)^504 | `lib/rf-core.ts` (núcleo único), `lib/agent/tools.ts` (`simular_renda_fixa`), `lib/agent/intent-rf.ts`, `lib/agent/run.ts`, `lib/tools.ts` | `tests/rf-core.test.ts` | ✅ | Paráfrases com o modelo real: ver P0-4 |
+| P0-2 | /agente | Mistura de 720 dias com prazo acima de 720 | "2 anos" virava 24 × 30 = 720 dias (IR 17,5%) em vez de 730 (IR 15%) | `lib/rf-core.ts` (`resolveTerm`): anos/meses mantêm a unidade; convenção simplificada anunciada (2 anos = 504 DU / 730 corridos) ou datas reais (21/12/2028 = 731 corridos) | `rf-core.test.ts` (faixas 179–181, 359–361, 719–721; calendário 29/02/2028) | ✅ | — |
+| P0-3 | /agente | Valores do chat vinham do texto livre do modelo | Nada obrigava pergunta numérica a passar por função tipada | Caminho determinístico: o servidor lê valor/produto/taxa/prazo, calcula pelo núcleo **antes** do modelo, envia evento `calc` e o chat desenha a tabela direto do retorno (`components/chat/CalcCard.tsx`). Se a conferência achar número sem origem, o texto da IA é trocado pela explicação determinística (`lib/agent/explain-rf.ts`) | `rf-core.test.ts`; teste de navegador local (abaixo) | ✅ | — |
+| P0-4 | /agente | Aceitação: 5 paráfrases, inclusive "10k" e "10.000,00" | — | `intent-rf.ts` | `rf-core.test.ts` ("cinco paráfrases"): todas → 13.251,03 / 487,65 / 12.763,38 | 🟡 | O caminho determinístico está testado. A resposta com o modelo real não pôde ser exercida daqui (api.groq.com bloqueado no sandbox); rodar `node scripts/finagent-eval.mjs <url>` numa prévia com chave |
+| P0-5 | /agente | Sem chave, limite, timeout, stream interrompido, resposta vazia | A rota devolvia 503 sem chave; resposta vazia ficava sem aviso; stream cortado não oferecia nova tentativa | `app/api/chat/route.ts` (sem chave: responde o cálculo determinístico quando houver), `lib/agent/run.ts` (falha do modelo após o cálculo → explicação determinística), `components/Chat.tsx` (vazia/interrompida: mantém a pergunta, marca "interrompida" e oferece "Tentar de novo" sem duplicar) | Local: com o provedor de IA inacessível, `/api/chat` respondeu com cálculo + texto determinístico + conferência 19/19 | ✅ | Teste de conversa cancelada/retomada em WebKit ⏳ |
+| P0-6 | / e /agente | Promessa de infalibilidade ("Nunca inventa cotações", "Cada número é conferido com a fonte") | Texto de marketing | `app/page.tsx`, `app/agente/page.tsx` | revisão manual | ✅ | — |
+| P0-7 | /agente | Encaminhamento para "consultor da Monixing" sem canal publicado | Prompt mandava convidar a um consultor; `content/site.ts` não tem canal | `lib/agent/system-prompt.ts`: sem canal, orienta procurar profissional habilitado | revisão do prompt | ✅ | — |
+| P0-8 | /agente ↔ /ferramentas | "Abrir esta conta na calculadora" e caminho inverso | Não existia | `CalcCard.tsx` → `sessionStorage` da aba (sem valores na URL) → `components/tools/InvestTools.tsx` lê e mostra "Conta aberta a partir do FinAgent (cenário …, CDI de …, referência …)"; botão "Perguntar ao FinAgent sobre este CDB" preenche a pergunta no chat | Playwright local: chat → calculadora mostrou R$ 2.763,38 de ganho líquido (= R$ 12.763,38 de saldo) com o mesmo CDI e referência; volta ao chat com a pergunta preenchida | ✅ | — |
+| P0-9 | /ferramentas | Calculadora rotulava o **ganho** como "CDB líquido" e o chat chamava de líquido o **saldo** | Rótulo ambíguo | `InvestTools.tsx`: "ganho líquido" + "saldo líquido" separados | visual | ✅ | — |
+| P0-10 | motor | Diferenciar 110% do CDI, CDI + 1,10 p.p. e prefixado 11% | Spread era somado à taxa anual | `rf-core.ts`: fator do spread = (1 + d)^DU × (1 + s)^(DU/252) | `rf-core.test.ts` | ✅ | Comparador (`lib/finance.compareFixedIncome`) passou a compor o spread também; ainda calcula por taxa anual (equivalente à convenção simplificada) e arredonda o bruto em centavos antes do IR: migrar para o núcleo ⏳ |
+
+### Valores de aceitação (cenário congelado)
+
+R$ 10.000; CDI efetivo 13,65% a.a.; 110% do CDI; 504 DU; 730 corridos; sem custos; IOF zero; IR 15%.
+Referência independente (no teste, sem usar o código testado): d = 1,1365^(1/252) − 1; bruto = 10.000 × (1 + 1,1·d)^504.
+
+| Campo | Esperado | Núcleo | Calculadora | Chat (ferramenta) |
+|---|---|---|---|---|
+| Bruto | R$ 13.251,03 | 13.251,0308 | 13.251,0308 | 13.251,03 |
+| IR | R$ 487,65 | 487,6546 | 487,6546 | 487,65 |
+| Líquido | R$ 12.763,38 | 12.763,3762 | 12.763,3762 | 12.763,38 |
+
+Sem truncamento intermediário; arredondamento só na exibição (centavos).
+
+## Casos de referência (seção 9)
+
+Todos em `tests/referencias.test.ts`, com o esperado calculado de forma independente no próprio teste.
+
+| Caso | Referência | Resultado | Estado |
+|---|---|---|---|
+| R$ 10 mil, 12% a.a., 5 anos | R$ 17.623,42 | 17.623,42 | ✅ |
+| LCI 90% isenta × CDB IR 17,5%, 252 DU/365 dias | empate ≈ 107,83264% do CDI; R$ 1.220,54 | 107,83264%; 1.220,54 | ✅ |
+| À vista 5% × 10 parcelas, modelo mensal | VP R$ 954,66; à vista vence por R$ 4,66 | 954,66; −4,66 | ✅ |
+| Mesma compra com datas (21/12/2026; 1ª em 21/01/2027) | DU 21, 41, 61, 82, 103, 123, 145, 168, 188, 209; VP R$ 955,06 | iguais; 955,06 | ✅ |
+| R$ 300 mil, 11,5% a.a., 360 meses | SAC R$ 3.567,07; Price R$ 2.842,24 | iguais; saldo final 0 | ✅ |
+| DCF FCFF 1.200 mi, 8% × 5, g 4%, WACC 14% | R$ 14,55/ação | 14,55; r ≤ g recusado | ✅ |
+| −10%, +10%, 10 meses zero | acumulado −1%; drawdown −10% | iguais | ✅ |
+| R$ 5 mil/mês em perpetuidade a 6,5% reais | R$ 950.264,26 | 950.264,26 | ✅ |
+| Zero cupom R$ 10 mil, 6 anos, 13,5% → 14,5% | −R$ 512,71 | −512,71 | ✅ |
+| Renda 5.200, gastos 3.830, parcelas 520 | sobra 850 (1.370 se parcelas já nos gastos) | 850 / 1.370 | ✅ (a detecção de duplicidade parcela × gasto ainda não existe ⏳) |
+
+## P0/P1/P2 restantes (não iniciados nesta rodada)
+
+| Seção | Item | Estado | Observação |
+|---|---|---|---|
+| 3 | Regras fiscais versionadas por data (Lei 15.588 arts. 36–40, LIG/LCI/LCA/CRI/CRA, FII/Fiagro) | ⏳ | planalto.gov.br bloqueado no sandbox; precisa conferência do texto consolidado |
+| 3 | IR/IOF por lote em resgates parciais; prejuízos | ⏳ | núcleo atual trata um lote |
+| 3 | Empate numérico com fluxos diferentes ("qualquer taxa empata" × "não existe") | ⏳ | |
+| 3 | Precisão decimal (decimal.js) | ⏳ | hoje float64 com arredondamento só na exibição; diferenças < 1e−6 nos casos testados |
+| 4 | Catálogo `docs/fontes.md` por campo | 🟡 | existe `docs/FONTES_DE_DADOS.md`; falta o formato por campo pedido |
+| 4 | VALE3 −0,15% (barra) × −0,14% (mapa) | ⏳ | exige comparar valores brutos no pregão |
+| 4 | Relógios por sessão oficial; contradição /auditoria × home sobre feriados | ⏳ | |
+| 5 | Revisão das 12 ferramentas (itens 1–12) | ⏳ | |
+| 6 | Cinco estudos reproduzíveis | ⏳ | |
+| 7 | Novos módulos (comparador, análise gráfica, simulador histórico…) | ⏳ | |
+| 8 | /auditoria com contagem gerada pela última execução | ✅ | `scripts/test-report.mjs` → `content/test-report.json` |
+| 8 | Acessibilidade 200%, WebKit, 360/768/1440 px | ⏳ | |
+
+## O que não foi possível validar daqui
+
+- Respostas do modelo de linguagem (Groq/Anthropic): host bloqueado no sandbox.
+- Fontes B3, Yahoo, Olinda/BCB, Tesouro Direto, Planalto: hosts bloqueados no sandbox; validar numa prévia.
+
+## Reversão
+
+Todas as mudanças desta rodada estão em commits separados no branch `claude/zen-knuth-viviyw`. Para desfazer:
+
+```bash
+git revert <commit>
+```
+
+O núcleo novo (`lib/rf-core.ts`) é aditivo; a calculadora voltou a depender dele. Para isolar, revertam-se juntos `lib/tools.ts` e `lib/rf-core.ts`.

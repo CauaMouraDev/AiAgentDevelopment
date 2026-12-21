@@ -2619,3 +2619,40 @@ html[data-motion="off"] .ad { animation: none; }
 }
 .chat-check { margin: 10px 0 0; padding: 8px 10px; font-size: .82rem; line-height: 1.45; border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text-muted); }
 .chat-check.warn { border-color: color-mix(in srgb, var(--warn) 45%, transparent); color: var(--text); }
+
+/* Cena 3D no cabeçalho das páginas */
+.pc { position: absolute; inset: 0 0 0 auto; width: min(62%, 860px); pointer-events: none; z-index: 0;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 38%), linear-gradient(180deg, #000 70%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 38%), linear-gradient(180deg, #000 70%, transparent 100%);
+  -webkit-mask-composite: source-in; mask-composite: intersect; }
+.pc-video { width: 100%; height: 100%; object-fit: cover; object-position: center; opacity: .78; display: block; background: transparent; }
+.fx-head .lead { max-width: 62ch; }
+@media (max-width: 860px) {
+  .pc { width: 100%; }
+  .pc-video { opacity: .28; }
+}
+
+/* Seções entram ao rolar: só deslocamento e opacidade, nada some se o JavaScript falhar */
+.rv { opacity: 0; transform: translateY(18px); }
+.rv.rv-in { opacity: 1; transform: none; transition: opacity 620ms var(--ease-out), transform 620ms var(--ease-out); transition-delay: var(--rv-d, 0ms); }
+@media (prefers-reduced-motion: reduce) { .rv { opacity: 1; transform: none; } }
+html[data-motion="off"] .rv { opacity: 1; transform: none; }
+.agent-page-head { padding-bottom: 8px; }
+.agent-page-body { padding-top: 8px; }
+
+/* Quadro de cálculo do FinAgent (vem do retorno estruturado, não do texto da IA) */
+.calc-card { margin: 8px 0 10px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: color-mix(in srgb, var(--accent) 5%, transparent); }
+.calc-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin-bottom: 8px; font-size: .92rem; }
+.calc-head .dim { font-family: var(--font-mono, monospace); font-size: .72rem; }
+.calc-table { width: 100%; border-collapse: collapse; font-size: .88rem; font-variant-numeric: tabular-nums; }
+.calc-table th { text-align: left; font-weight: 400; color: var(--text-muted); padding: 4px 8px 4px 0; }
+.calc-table td { text-align: right; padding: 4px 0; white-space: nowrap; }
+.calc-table tr + tr { border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent); }
+.calc-total th, .calc-total td { color: var(--text); font-weight: 600; }
+.calc-meta { margin: 8px 0 0; font-size: .78rem; color: var(--text-muted); }
+.calc-more { margin-top: 6px; font-size: .8rem; }
+.calc-more summary { cursor: pointer; color: var(--accent); }
+.calc-more code { white-space: normal; }
+.calc-open { margin-top: 10px; }
+.tool-note { margin: 10px 0 0; font-size: .82rem; color: var(--text-muted); border-left: 2px solid var(--accent); padding-left: 10px; }
+.tool-ask { margin-top: 12px; }
