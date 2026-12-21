@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { Markdown } from "./Markdown";
 import { IconFerramenta } from "./brand/Icons";
 
-type ChatMessage = { role: "user" | "assistant"; content: string; tools?: string[]; error?: boolean };
+type Check = { checked: number; unverified: string[] };
+type ChatMessage = { role: "user" | "assistant"; content: string; tools?: string[]; error?: boolean; check?: Check };
 type Conversation = { id: string; title: string; updatedAt: number; messages: ChatMessage[] };
 type Store = { current: string | null; list: Conversation[] };
 
@@ -177,6 +178,7 @@ export function Chat({ compact = false }: { compact?: boolean }) {
           const event = JSON.parse(raw.slice(6));
           if (event.type === "text") update((m) => ({ ...m, content: m.content + event.text }));
           else if (event.type === "tool") update((m) => ({ ...m, tools: [...(m.tools ?? []), event.label] }));
+          else if (event.type === "check") update((m) => ({ ...m, check: { checked: event.checked, unverified: event.unverified } }));
           else if (event.type === "error") update((m) => ({ ...m, content: event.message, error: true }));
         }
       }
@@ -255,7 +257,12 @@ export function Chat({ compact = false }: { compact?: boolean }) {
                         <button type="button" className="chat-bar-btn chat-retry" onClick={retry}>Tentar de novo</button>
                       )}
                     </>
-                  ) : <Markdown>{m.content}</Markdown>
+                  ) : (
+                    <>
+                      <Markdown>{m.content}</Markdown>
+                      {m.check && m.check.checked > 0 && <CheckNote check={m.check} />}
+                    </>
+                  )
                 ) : (
                   <span className="typing" aria-label="FinAgent está pensando"><span /><span /><span /></span>
                 )}
@@ -292,5 +299,19 @@ export function Chat({ compact = false }: { compact?: boolean }) {
       </form>
       <div className="chat-disclaimer">Respostas geradas por IA, educacionais, sem recomendação de investimento. Não envie CPF, senhas ou dados bancários. <a href="/privacidade">Privacidade</a></div>
     </div>
+  );
+}
+
+/** Selo da conferência automática: quantos valores batem com os cálculos e as fontes, e quais não. */
+function CheckNote({ check }: { check: Check }) {
+  const ok = check.checked - check.unverified.length;
+  if (!check.unverified.length) {
+    return <p className="chat-check ok">✅ {check.checked === 1 ? "O valor desta resposta foi conferido" : `Os ${check.checked} valores desta resposta foram conferidos`} com os cálculos da Monixing e as fontes oficiais.</p>;
+  }
+  return (
+    <p className="chat-check warn">
+      ⚠️ Conferência automática: {ok} de {check.checked} valores batem com os cálculos e as fontes. Não encontramos a origem de{" "}
+      {check.unverified.slice(0, 6).join(", ")}{check.unverified.length > 6 ? " e outros" : ""}. Confira esses números nas ferramentas do site antes de decidir.
+    </p>
   );
 }

@@ -2615,3 +2615,5 @@ html[data-motion="off"] .ad { animation: none; }
   .fut-chart th:nth-child(5), .fut-chart td:nth-child(5),
   .fut-chart th:nth-child(7), .fut-chart td:nth-child(7) { display: none; }
 }
+.chat-check { margin: 10px 0 0; padding: 8px 10px; font-size: .82rem; line-height: 1.45; border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text-muted); }
+.chat-check.warn { border-color: color-mix(in srgb, var(--warn) 45%, transparent); color: var(--text); }

@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { SITE_CONTEXT, SITE_CONTEXT_COMPACT, SYSTEM_PROMPT } from "./system-prompt";
 import { CLIENT_TOOLS, TOOL_LABELS, isToolName, runTool } from "./tools";
 import { GroqError, groqStream, hasGroq, type GroqMessage, type GroqTool } from "./groq";
+import { checkAnswer } from "./verify";
 
 export const MODEL = "claude-opus-5-5";
 const MAX_ITERATIONS = 8;
@@ -9,6 +10,7 @@ const MAX_ITERATIONS = 8;
 export type AgentEvent =
   | { type: "text"; text: string }
   | { type: "tool"; name: string; label: string }
+  | { type: "check"; checked: number; unverified: string[] }
   | { type: "done" }
   | { type: "error"; message: string };
 
@@ -31,7 +33,27 @@ export async function runAgent(
   emit: (event: AgentEvent) => void,
   signal?: AbortSignal,
 ) {
-  if (hasGroq()) return runAgentGroq(history, emit, signal);
+  // Conferência: guarda o texto da resposta e os números das ferramentas; antes do "done", confere um contra o outro.
+  let answer = "";
+  const sources: string[] = [];
+  const tap = (event: AgentEvent) => {
+    if (event.type === "text") answer += event.text;
+    if (event.type === "done") {
+      const userText = history.filter((m) => m.role === "user").map((m) => (typeof m.content === "string" ? m.content : "")).join("\n");
+      emit({ type: "check", ...checkAnswer(answer, sources, userText) });
+    }
+    emit(event);
+  };
+  if (hasGroq()) return runAgentGroq(history, tap, sources, signal);
+  return runAgentClaude(history, tap, sources, signal);
+}
+
+async function runAgentClaude(
+  history: Anthropic.Beta.BetaMessageParam[],
+  emit: (event: AgentEvent) => void,
+  sources: string[],
+  signal?: AbortSignal,
+) {
   const messages: Anthropic.Beta.BetaMessageParam[] = [...history];
   let jsonRetries = 0;
 
@@ -93,11 +115,14 @@ export async function runAgent(
     }
 
     messages.push({ role: "assistant", content: message.content });
+    // Resultados de pesquisa na web e argumentos das ferramentas também são origem válida de números
+    for (const b of message.content) if (b.type !== "text") sources.push(JSON.stringify(b));
 
     for (const t of toolUses) {
       emit({ type: "tool", name: t.name, label: isToolName(t.name) ? TOOL_LABELS[t.name] : t.name });
     }
     const results = await Promise.all(toolUses.map((t) => runTool(t.name, t.input)));
+    results.forEach((r) => { if (!r.isError) sources.push(r.content); });
     messages.push({
       role: "user",
       content: toolUses.map(
@@ -180,6 +205,7 @@ const NEEDS_TOOL =
 async function runAgentGroq(
   history: Anthropic.Beta.BetaMessageParam[],
   emit: (event: AgentEvent) => void,
+  sources: string[],
   signal?: AbortSignal,
 ) {
   const messages: GroqMessage[] = [
@@ -237,6 +263,10 @@ async function runAgentGroq(
         return runTool(t.function.name, input);
       }),
     );
+    out.toolCalls.forEach((t, i) => {
+      sources.push(t.function.arguments || "{}");
+      if (!results[i].isError) sources.push(results[i].content);
+    });
     out.toolCalls.forEach((t, i) =>
       messages.push({
         role: "tool",
