@@ -40,7 +40,7 @@ export function FuturesPanel({ ifix, curve }: { ifix: IfixQuote | null; curve: D
 }
 
 function DiChart({ curve, pts }: { curve: Di1Curve; pts: Di1Curve["contracts"] }) {
-  const W = 720, H = 270, L = 46, R = 14, T = 16, B = 34;
+  const W = 720, H = 270, L = 46, R = 30, T = 16, B = 34;
   const xs = pts.map((p) => p.du / 252);
   const ys = pts.flatMap((p) => [p.rate, p.prevAdj ?? p.rate]);
   const x0 = 0, x1 = Math.max(1, Math.ceil(Math.max(...xs)));
@@ -52,7 +52,7 @@ function DiChart({ curve, pts }: { curve: Di1Curve; pts: Di1Curve["contracts"] }
     pts.filter((p) => get(p) != null).map((p, i) => `${i ? "L" : "M"}${X(p.du / 252).toFixed(1)},${Y(get(p)!).toFixed(1)}`).join(" ");
   const yt = Array.from({ length: 5 }, (_, i) => y0 + ((y1 - y0) * i) / 4);
   const step = x1 > 8 ? 2 : 1;
-  const xt = Array.from({ length: Math.floor(x1 / step) + 1 }, (_, i) => i * step);
+  const xt = Array.from({ length: Math.floor(x1 / step) + 1 }, (_, i) => i * step).filter((v) => X(v) <= W - 24);
   const first = pts[0], last = pts[pts.length - 1];
   const summary = `Curva de DI futuro: ${n(first.rate, 3)}% a.a. em ${venc(first.maturity)} e ${n(last.rate, 3)}% a.a. em ${venc(last.maturity)}.`;
   return (
@@ -61,7 +61,7 @@ function DiChart({ curve, pts }: { curve: Di1Curve; pts: Di1Curve["contracts"] }
         <strong>Curva de juros futuros (DI1)</strong>
         <span className="fut-legend"><i className="fut-k now" /> taxa do pregão <i className="fut-k prev" /> ajuste do pregão anterior</span>
       </figcaption>
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={summary}>
+      <div className="fut-svg"><svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={summary}>
         {yt.map((v) => (
           <g key={v}>
             <line x1={L} x2={W - R} y1={Y(v)} y2={Y(v)} className="fut-grid" />
@@ -76,11 +76,11 @@ function DiChart({ curve, pts }: { curve: Di1Curve; pts: Di1Curve["contracts"] }
             <title>{`${p.symb} (${venc(p.maturity)}): ${n(p.rate, 3)}% a.a.${p.traded ? "" : ", sem negócio hoje (ajuste anterior)"}`}</title>
           </circle>
         ))}
-      </svg>
+      </svg></div>
       <div className="table-wrap" tabIndex={0} role="region" aria-label="Contratos de DI futuro">
         <table>
           <caption className="sr-only">Taxas dos contratos de DI futuro</caption>
-          <thead><tr><th>Contrato</th><th>Vencimento</th><th className="num">Dias úteis</th><th className="num">Taxa (% a.a.)</th><th className="num">Ajuste anterior</th><th className="num">Variação</th><th className="num">Contratos em aberto</th></tr></thead>
+          <thead><tr><th>Contrato</th><th>Vencimento</th><th className="num">Dias úteis</th><th className="num">Taxa (% a.a.)</th><th className="num">Ajuste anterior</th><th className="num">Variação</th><th className="num">Em aberto</th></tr></thead>
           <tbody>{pts.map((p) => {
             const bps = p.prevAdj != null ? (p.rate - p.prevAdj) * 100 : null;
             return (
