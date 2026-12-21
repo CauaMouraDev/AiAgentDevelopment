@@ -214,7 +214,7 @@ export function PerformanceTool({ cdi }: Rates) {
       <div className="tf">
         <label htmlFor="perf-in">Retornos mensais (%)</label>
         <textarea id="perf-in" className="tool-text" rows={3} value={text} onChange={(e) => setText(e.target.value)} spellCheck={false} />
-        <small className="dim">{rets.length} meses lidos · exemplo fictício já preenchido</small>
+        <small className="dim">{rets.length} meses lidos{text === SAMPLE ? " · exemplo fictício já preenchido" : " · série informada por você"}</small>
       </div>
       <div className="tool-grid">
         <div className="tf">
@@ -237,8 +237,8 @@ export function PerformanceTool({ cdi }: Rates) {
           <Out label={pro ? "Drawdown máximo" : "Maior queda do topo"} tone="down"><Num value={p.maxDD} fmt={(v) => pct(v, 1)} /></Out>
           {!pro && <Out label="Meses positivos">{pct(p.positive, 0)}</Out>}
           {pro && <>
-            <Out label="Sharpe" hint={<Formula>média(r − CDI do mês) ÷ σ(r − CDI) × √12</Formula>} tone={p.sharpe > 0 ? "up" : "down"}>{num(p.sharpe, 2)}</Out>
-            <Out label="Sortino" hint="só penaliza a volatilidade negativa">{num(p.sortino, 2)}</Out>
+            <Out label="Sharpe" hint={<Formula>média(r − CDI do mês) ÷ σ(r − CDI) × √12</Formula>} tone={p.sharpe > 0 ? "up" : "down"}>{Number.isFinite(p.sharpe) ? num(p.sharpe, 2) : "—"}</Out>
+            <Out label="Sortino" hint="só penaliza a volatilidade negativa">{Number.isFinite(p.sortino) ? num(p.sortino, 2) : "—"}</Out>
             <Out label="Calmar" hint="retorno anual ÷ drawdown">{num(p.calmar, 2)}</Out>
             <Out label="VaR 95% mensal" hint={`paramétrico ${pct(p.varParam, 1)}`}>{pct(p.varHist, 1)}</Out>
             <Out label="CVaR 95% (perda média nos 5% piores)">{pct(p.cvar, 1)}</Out>
@@ -247,9 +247,17 @@ export function PerformanceTool({ cdi }: Rates) {
             <Out label="Meses positivos">{pct(p.positive, 0)}</Out>
           </>}
         </div>
+        {pro && (
+          <p className="dim" style={{ margin: "6px 0" }}>
+            Desvio-padrão amostral (n − 1), mensal, anualizado por √12. Sortino usa o CDI do mês como retorno mínimo. VaR 95% histórico
+            = 5º percentil dos meses; CVaR = média dos meses abaixo dele.
+            {rets.length < 60 && ` Com ${rets.length} meses, a cauda de 5% se apoia em ${Math.max(1, Math.floor(rets.length * 0.05))} observação(ões): VaR e CVaR são estimativas frágeis.`}
+            {p.vol === 0 && " Volatilidade nula: Sharpe e Sortino não são definidos."}
+          </p>
+        )}
         <Verdict tone={p.cumulative > p.rfCumulative ? "good" : "warn"}>
           {p.cumulative > p.rfCumulative ? `Rendeu mais que o CDI no período (${pct(p.cumulative, 1)} contra ${pct(p.rfCumulative, 1)}),` : `Rendeu menos que o CDI no período (${pct(p.cumulative, 1)} contra ${pct(p.rfCumulative, 1)}),`}
-          {` mas chegou a cair ${pct(-p.maxDD, 1)} do ponto mais alto. ${p.sharpe > 0.5 ? "O retorno compensou bem o risco." : p.sharpe > 0 ? "O retorno extra foi pequeno para o risco." : "O risco não foi recompensado."}`}
+          {` mas chegou a cair ${pct(-p.maxDD, 1)} do ponto mais alto. ${!Number.isFinite(p.sharpe) ? "Sem oscilação no período: não dá para medir risco." : p.sharpe > 0.5 ? "O retorno compensou bem o risco." : p.sharpe > 0 ? "O retorno extra foi pequeno para o risco." : "O risco não foi recompensado."}`}
         </Verdict>
         <LineChart label="Patrimônio acumulado (base 100)" fmtY={(v) => num(v * 100, 0)}
           series={[{ name: "Carteira", cls: "tc-a", data: p.curve }, ...(pro ? [{ name: "CDI", cls: "tc-b", data: p.rfCurve }] : [])]} />
