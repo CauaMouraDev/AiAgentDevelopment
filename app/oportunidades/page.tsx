@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { RADAR } from "@/content/radar";
 import { compareFixedIncome, FALLBACK_RATES } from "@/lib/finance";
-import { fmtBRL, fmtBRLCompact, fmtDateTime, fmtPct, trendClass } from "@/lib/format";
+import { fmtBRL, fmtDateTime, fmtPct, fmtQuote, trendClass } from "@/lib/format";
 import { getCryptoQuotes, getDailyCloses, getMacroIndicators, getQuotes, type Quote } from "@/lib/market";
 import { getFundamentals } from "@/lib/fundamentals";
 import { scoreFii, scoreStock, type Cell } from "@/lib/fundamentals-score";
@@ -64,7 +64,7 @@ function ScoreTable({ rows, meta, metaLabel, hist, kind, fund, cdi }: {
               <tr key={q.symbol}>
                 <td><strong>{q.symbol}</strong><div className="dim">{q.name ?? ""}</div></td>
                 <td className="muted">{meta[q.symbol] ?? "—"}</td>
-                <td className="num">{fmtBRL(q.price)}</td>
+                <td className="num">{fmtQuote(q.price)}</td>
                 <td className={`num ${trendClass(q.changePercent)}`}>{fmtPct(q.changePercent, true)}</td>
                 <td className={`num ${trendClass(h?.m12 ?? null)}`}>{h?.m12 != null ? fmtPct(h.m12, true) : "—"}</td>
                 <td className="num">{h?.vol != null ? fmtPct(h.vol) : "—"}</td>
@@ -209,8 +209,8 @@ export default async function OportunidadesPage() {
                   return (
                     <div key={c.id} className="stat">
                       <div className="stat-label">{meta?.nome ?? c.id} ({meta?.simbolo})</div>
-                      <div className="stat-value" style={{ fontSize: "1.5rem" }}>{fmtBRL(c.priceBrl)}</div>
-                      <div className="stat-foot"><span className={trendClass(c.change24h)}>{fmtPct(c.change24h, true)} em 24h</span> · valor de mercado {fmtBRLCompact(c.marketCapBrl)}</div>
+                      <div className="stat-value" style={{ fontSize: "1.5rem" }}>{fmtQuote(c.priceBrl)}</div>
+                      <div className="stat-foot"><span className={trendClass(c.change24h)}>{fmtPct(c.change24h, true)} em 24h</span> · valor de mercado {fmtBRL(c.marketCapBrl)}</div>
                     </div>
                   );
                 })}

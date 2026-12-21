@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useMemo, useState } from "react";
 import type { AssetClass, ListedAsset } from "@/lib/market";
-import { fmtBRL, fmtBRLCompact, fmtCompact, fmtPct, trendClass } from "@/lib/format";
+import { fmtBRL, fmtPct, fmtQuote, trendClass } from "@/lib/format";
 import { AssetSheet } from "./AssetSheet";
 
 const CLASSES: Array<{ id: AssetClass; hint: string }> = [
@@ -141,7 +141,7 @@ export function VariableIncomeExplorer({ assets: listAssets, updatedAt }: { asse
             <div><dt>Altas · estáveis · quedas</dt><dd><span className="up">{breadth.up}</span> · {breadth.flat} · <span className="down">{breadth.down}</span></dd></div>
             <div><dt>Variação mediana</dt><dd className={trendClass(breadth.median)}>{fmtPct(breadth.median, true)}</dd></div>
             {breadth.weighted != null && <div><dt>Ponderada por valor de mercado</dt><dd className={trendClass(breadth.weighted)}>{fmtPct(breadth.weighted, true)}</dd></div>}
-            <div><dt>Volume financeiro {cls === "Cripto" ? "24h" : "estimado"}</dt><dd>{fmtBRLCompact(breadth.fin)}</dd></div>
+            <div><dt>Volume financeiro {cls === "Cripto" ? "24h" : "estimado"}</dt><dd>{fmtBRL(breadth.fin)}</dd></div>
           </dl>
         </div>
       )}
@@ -166,10 +166,10 @@ export function VariableIncomeExplorer({ assets: listAssets, updatedAt }: { asse
                     <strong>{a.symbol}</strong><span className="as-toggle-l">{open === a.symbol ? "Fechar ficha" : "Ver ficha"}</span>
                   </button>) : <strong>{a.symbol}</strong>}<div className="dim" style={{ maxWidth: 320, overflow: "hidden", textOverflow: "ellipsis" }}>{a.name}</div></td>
                 {sectors.length > 0 && <td className="muted">{a.sector ?? "—"}</td>}
-                <td className="num">{fmtBRL(a.price)}{a.time && <div className="dim" title="Horário do último negócio (B3 via Yahoo Finance, atraso de 15 min)">{new Date(a.time).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" })}</div>}</td>
+                <td className="num">{fmtQuote(a.price)}{a.time && <div className="dim" title="Horário do último negócio (B3 via Yahoo Finance, atraso de 15 min)">{new Date(a.time).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" })}</div>}</td>
                 <td className={`num ${trendClass(a.changePercent)}`}>{fmtPct(a.changePercent, true)}</td>
-                <td className="num">{a.volume === null ? "—" : cls === "Cripto" ? fmtBRLCompact(a.volume) : a.volume === 0 ? <span className="dim">sem negócios</span> : fmtCompact(a.volume)}</td>
-                {showCap && <td className="num">{fmtBRLCompact(a.marketCap)}</td>}
+                <td className="num">{a.volume === null ? "—" : cls === "Cripto" ? fmtBRL(a.volume) : a.volume === 0 ? <span className="dim">sem negócios</span> : a.volume.toLocaleString("pt-BR")}</td>
+                {showCap && <td className="num">{fmtBRL(a.marketCap)}</td>}
               </tr>
               {open === a.symbol && (
                 <tr className="as-row"><td colSpan={6}><AssetSheet symbol={a.symbol} /></td></tr>

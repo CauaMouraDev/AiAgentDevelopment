@@ -4,7 +4,7 @@ import { useState } from "react";
 import { CLASSES, type ClassKey } from "@/lib/portfolio";
 import { kindLabel, type Kind, type Valued } from "@/lib/wallet";
 
-const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const pc = (v: number) => `${v.toFixed(1).replace(".", ",")}%`;
 
 type Seg = { id: string; label: string; v: number; color: string; alpha: number; cls: ClassKey };

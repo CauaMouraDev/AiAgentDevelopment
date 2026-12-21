@@ -141,9 +141,9 @@ async function getPtaxToday(): Promise<SpotDollar["ptax"]> {
 }
 
 /** Dólar comercial agora: USD/BRL à vista (Yahoo Finance, atualizado a cada minuto) e a PTAX mais recente do BCB. */
-export async function getSpotDollar(): Promise<Result<SpotDollar>> {
+export async function getSpotDollar(revalidateSeconds = 30): Promise<Result<SpotDollar>> {
   const source = "USD/BRL à vista: Yahoo Finance · PTAX: Banco Central";
-  const [live, ptax] = await Promise.all([getLiveQuotes(["USDBRL=X"]).catch(() => ({} as Record<string, LiveQuote>)), getPtaxToday()]);
+  const [live, ptax] = await Promise.all([getLiveQuotes(["USDBRL=X"], revalidateSeconds).catch(() => ({} as Record<string, LiveQuote>)), getPtaxToday()]);
   const q = live["USDBRL=X"];
   if (q) {
     const data = { price: q.price, changePercent: q.changePercent, time: q.time, ptax, source };
@@ -212,7 +212,7 @@ async function fetchSgs(key: MacroKey): Promise<Result<MacroIndicator>> {
   const { code, label } = SGS_SERIES[key];
   const source = `Banco Central do Brasil - SGS série ${code}`;
   try {
-    const last = await sgsLatest(code, 60 * 60);
+    const last = await sgsLatest(code, 15 * 60);
     const value = last ? Number(last.valor.replace(",", ".")) : NaN;
     if (!last || !Number.isFinite(value)) {
       return { ok: false, error: "Série sem valor publicado", source };
@@ -681,13 +681,13 @@ export async function getDollarSeries(): Promise<Result<SeriesPoint[]>> {
 export type CryptoSpark = { id: string; symbol: string; name: string; price: number; change24h: number | null; spark: number[] };
 
 /** Preço, variação de 24h e histórico de 7 dias (CoinGecko). */
-export async function getCryptoSparks(ids: string[]): Promise<Result<CryptoSpark[]>> {
+export async function getCryptoSparks(ids: string[], revalidateSeconds = 60): Promise<Result<CryptoSpark[]>> {
   const source = "CoinGecko";
   const clean = ids.filter((i) => CRYPTO_ID_RE.test(i));
   try {
     const json = (await getJson(
       `https://api.coingecko.com/api/v3/coins/markets?vs_currency=brl&ids=${clean.join(",")}&sparkline=true&price_change_percentage=24h`,
-      60,
+      revalidateSeconds,
     )) as Array<Record<string, unknown>>;
     const data = json.flatMap((c): CryptoSpark[] => {
       const price = num(c.current_price);

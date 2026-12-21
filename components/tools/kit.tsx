@@ -233,7 +233,7 @@ export function LineChart({ series, height = 150, label, fmtY, zero }: {
 // ───────────────────────── Formatação ─────────────────────────
 
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
-const brl0 = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+const brl0 = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export const R$ = (v: number) => (Number.isFinite(v) ? brl.format(v) : "—");
 export const R$0 = (v: number) => (Number.isFinite(v) ? brl0.format(v) : "—");
 export const pct = (v: number, d = 2) => (Number.isFinite(v) ? `${(v * 100).toFixed(d).replace(".", ",")}%` : "—");

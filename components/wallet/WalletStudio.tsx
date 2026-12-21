@@ -22,7 +22,7 @@ type Quote = { price: number | null; kind: "acao" | "fii" | "etf" | "bdr" | null
 type Api = { stocks: Record<string, StockData>; fiis: Record<string, FiiData>; quotes: Record<string, Quote>; unknown: string[]; sources: Array<{ id: string; label: string; url: string; ok: boolean; restored?: boolean }>; asOf: string };
 
 const LS_H = "mx-wallet-v1", LS_B = "mx-brokers-v1", LS_P = "mx-wallet-profile";
-const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const pc = (v: number, d = 1) => `${v.toFixed(d).replace(".", ",")}%`;
 /** Campo em reais dentro da tabela da carteira: formata como moeda já na digitação. */
 function BrlCell({ value, onChange, className, label, commit = "change" }: { value: number | null; onChange: (v: number | null) => void; className?: string; label?: string; commit?: "change" | "blur" }) {

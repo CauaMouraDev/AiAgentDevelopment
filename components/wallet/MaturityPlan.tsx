@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { BROKERS, curveRead, daysUntil, fmtDate, kindLabel, netAnnual, rateLabel, reinvestOptions, type Holding, type TesouroLite } from "@/lib/wallet";
 
-const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const pct = (v: number) => (Number.isFinite(v) ? `${(v * 100).toFixed(2).replace(".", ",")}%` : "—");
 const NEAR = 90;
 const HORIZONS: Array<[number, string]> = [[180, "6 meses"], [365, "1 ano"], [730, "2 anos"], [1095, "3 anos"], [1825, "5 anos"]];

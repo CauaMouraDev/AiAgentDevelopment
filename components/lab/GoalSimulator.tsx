@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { formatMoneyTyping } from "@/lib/money";
 import { FALLBACK_RATES } from "@/lib/finance";
 
-const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const short = (v: number) => (v >= 1e6 ? `R$ ${(v / 1e6).toLocaleString("pt-BR", { maximumFractionDigits: 2 })} mi` : v >= 1e3 ? `R$ ${(v / 1e3).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} mil` : brl(v));
 const MAX_GOAL = 1_000_000_000;
 /** "1.500.000", "1,5 mi", "300 mil", "2mi" → número */

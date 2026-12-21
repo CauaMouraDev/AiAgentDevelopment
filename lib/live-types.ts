@@ -1,5 +1,5 @@
 /** Tipos e formatação do instantâneo ao vivo (usados no servidor e no navegador). */
-import { fmtBRL, fmtBRLCompact, fmtNum, fmtPct } from "./format";
+import { fmtBRL, fmtPct, fmtPts, fmtQuote } from "./format";
 
 export type Ind = { v: number; ref: string } | null;
 
@@ -11,6 +11,7 @@ export type TapeItem = {
   chg: number | null; // variação % (dia ou 24h)
   t: string | null; // horário da informação (ISO)
   delayed?: boolean; // dados da B3: atraso de 15 min
+  src?: string; // fonte do último valor (ex.: "Binance, tempo real")
 };
 
 export type LiveSnapshot = {
@@ -18,10 +19,10 @@ export type LiveSnapshot = {
   tape: TapeItem[];
   term: {
     selic: Ind; cdi: Ind; ipca: Ind; poupanca: Ind; dolar: Ind; ibov: Ind;
-    cripto: Array<{ sym: string; name: string; price: number; chg: number | null }>;
+    cripto: Array<{ sym: string; name: string; price: number; chg: number | null; src?: string }>;
     tesouro: Array<{ name: string; label: string; live: boolean }>;
   };
 };
 
 export const fmtTape = (it: Pick<TapeItem, "v" | "fmt">) =>
-  it.fmt === "pct" ? fmtPct(it.v) : it.fmt === "brl4" ? fmtBRL(it.v, 4) : it.fmt === "brlc" ? fmtBRLCompact(it.v) : it.fmt === "pts" ? `${fmtNum(it.v, 0)} pts` : fmtBRL(it.v);
+  it.fmt === "pct" ? fmtPct(it.v) : it.fmt === "brl4" ? fmtBRL(it.v, 4) : it.fmt === "brlc" ? fmtQuote(it.v) : it.fmt === "pts" ? fmtPts(it.v) : fmtQuote(it.v);

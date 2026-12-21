@@ -9,7 +9,7 @@ export async function TickerTape() {
   if (!snap || snap.tape.length === 0) return null;
   return (
     <div className="tape" role="region" aria-label="Cotações e indicadores">
-      <span className="tape-live" title="Horário de Brasília. Sincroniza com as fontes a cada 15 segundos: câmbio e cripto em tempo real; ações e Ibovespa com o atraso de 15 minutos que a B3 exige para dados gratuitos.">
+      <span className="tape-live" title="Horário de Brasília. Sincroniza com as fontes a cada 5 segundos. Cripto em tempo real, negócio a negócio (Binance, pares em reais). Câmbio à vista com poucos segundos de defasagem. Ações e Ibovespa com o atraso de 15 minutos que a B3 exige para dados gratuitos.">
         <i /> <LiveClock />
       </span>
       <MotionToggle />

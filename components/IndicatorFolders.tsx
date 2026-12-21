@@ -3,7 +3,7 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import { LEVELS, type IndicatorGroup, type Level, type LiveKey } from "@/content/indicadores";
 import type { LiveSnapshot } from "@/lib/live-types";
-import { fmtBRL, fmtNum } from "@/lib/format";
+import { fmtBRL, fmtNum, fmtPts } from "@/lib/format";
 import { useLive } from "@/components/brand/useLive";
 import { StudyIcon } from "@/components/learn/StudyIcon";
 import { QuizCard } from "@/components/learn/QuizCard";
@@ -27,10 +27,10 @@ function liveValue(snap: LiveSnapshot, k: LiveKey): { label: string; value: stri
     case "ipca": return t.ipca && { label: "IPCA em 12 meses", value: pct(t.ipca.v), ref: t.ipca.ref, src: "IBGE via Banco Central" };
     case "poupanca": return t.poupanca && { label: "Poupança (anualizada)", value: `${pct(t.poupanca.v)} a.a.`, ref: t.poupanca.ref, src: "Banco Central" };
     case "dolar": return t.dolar && { label: "Dólar agora", value: fmtBRL(t.dolar.v, 4), ref: t.dolar.ref, src: "mercado à vista" };
-    case "ibov": return t.ibov && { label: "Ibovespa agora", value: `${fmtNum(t.ibov.v, 0)} pts`, ref: t.ibov.ref, src: "B3" };
+    case "ibov": return t.ibov && { label: "Ibovespa agora", value: fmtPts(t.ibov.v), ref: t.ibov.ref, src: "B3" };
     case "btc": {
       const b = t.cripto.find((c) => c.sym === "BTC");
-      return b ? { label: "Bitcoin agora", value: fmtBRL(b.price), ref: b.chg != null ? `${b.chg >= 0 ? "+" : ""}${fmtNum(b.chg, 2)}% em 24 h` : "", src: "CoinGecko" } : null;
+      return b ? { label: "Bitcoin agora", value: fmtBRL(b.price), ref: b.chg != null ? `${b.chg >= 0 ? "+" : ""}${fmtNum(b.chg, 2)}% em 24 h` : "", src: b.src ?? "CoinGecko" } : null;
     }
   }
 }

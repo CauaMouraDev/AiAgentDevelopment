@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { fmtBRL, fmtBRLCompact } from "@/lib/format";
+import { fmtBRL, fmtQuote } from "@/lib/format";
 
 /**
  * Mapa do mercado: blocos do tamanho do valor de mercado, coloridos pela variação do dia.
@@ -238,8 +238,8 @@ export function MarketHeatmap({ data, title, updatedAt }: { data: HeatmapItem[];
             </div>
             <div className="dim">{hotTile.co.name}{hotTile.co.sector ? ` · ${hotTile.co.sector}` : ""}</div>
             <div className="heat-tip-row dim">
-              <span>{fmtBRL(hotTile.co.price)}</span>
-              <span>{fmtBRLCompact(hotTile.co.cap)}</span>
+              <span>{fmtQuote(hotTile.co.price)}</span>
+              <span>{fmtBRL(hotTile.co.cap)}</span>
             </div>
           </div>
         )}

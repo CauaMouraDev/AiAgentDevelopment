@@ -22,7 +22,7 @@ type Space = { id?: string; name: string; data: WorkspaceData; savedAt: number }
 type Store = { v: 1; mode: Mode; spaces: Partial<Record<Mode, Space>> };
 type Sync = "local" | "saving" | "cloud" | "error" | "offline";
 
-const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const R$ = (v: number) => (Number.isFinite(v) ? brl.format(v) : "—");
 const P = (v: number) => (Number.isFinite(v) ? `${Math.round(v * 100)}%` : "—");
 const TONE: Record<Diagnosis["grade"], string> = { crítico: "var(--bad)", atenção: "#f5a524", estável: "var(--accent-2)", saudável: "var(--good)", blindado: "var(--good)" };
@@ -582,7 +582,7 @@ function Bars({ items, total }: { items: Array<[string, number]>; total: number 
 /** Indicadores financeiros técnicos com fórmula e referência de mercado. */
 function Ratios({ mode, data, dx }: { mode: Mode; data: WorkspaceData; dx: Diagnosis }) {
   const t = dx.totals;
-  const brl = (v: number) => (Number.isFinite(v) ? v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 }) : "—");
+  const brl = (v: number) => (Number.isFinite(v) ? v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—");
   const pc = (v: number, d = 1) => (Number.isFinite(v) ? `${(v * 100).toFixed(d).replace(".", ",")}%` : "—");
   const debts = data.debts.filter((x) => x.balance > 0);
   const bal = debts.reduce((s, x) => s + x.balance, 0);

@@ -279,7 +279,7 @@ function Dashboard({ id, r, cdi, ipca }: { id: string; r: R; cdi: number; ipca: 
         <Kpi label="Retorno esperado" value={`${stats.ret.toFixed(1).replace(".", ",")}% a.a.`} foot={`≈ ${(((1 + stats.ret / 100) / (1 + ipca / 100) - 1) * 100).toFixed(1).replace(".", ",")}% acima da inflação (bruto)`} />
         <Kpi label="Volatilidade estimada" value={`${stats.vol.toFixed(1).replace(".", ",")}% a.a.`} foot="Oscilação típica em um ano" />
         <Kpi label="Ano ruim (≈ 1 em 40)" value={`${worst >= 0 ? "+" : ""}${worst.toFixed(1).replace(".", ",")}%`} foot={base > 0 ? `Em ${baseLbl}: ${fmtBRL((base * worst) / 100)}` : "A carteira começa depois de completar a reserva"} tone={worst < 0 ? "down" : "up"} />
-        <Kpi label={`Patrimônio em ${a.prazo} ${a.prazo === 1 ? "ano" : "anos"}`} value={fmtBRLCompact(last.p50)} foot={`Cenário mediano · ≈ ${fmtBRLCompact(deflate(last.p50))} em reais de hoje · investido ${fmtBRLCompact(proj.invested)}`} />
+        <Kpi label={`Patrimônio em ${a.prazo} ${a.prazo === 1 ? "ano" : "anos"}`} value={fmtBRL(last.p50)} foot={`Cenário mediano · ${fmtBRL(deflate(last.p50))} em reais de hoje · investido ${fmtBRL(proj.invested)}`} />
         <Kpi label="Renda passiva estimada" value={`${fmtBRL((base * income) / 12)}/mês`} foot={base > 0 ? `${(income * 100).toFixed(1).replace(".", ",")}% a.a. sobre ${baseLbl}` : `${(income * 100).toFixed(1).replace(".", ",")}% a.a. sobre o valor da carteira`} />
         <Kpi label="Isento de IR" value={`${exempt.toFixed(0)}%`} foot={`Liquidez em até D+2: ${liquid.toFixed(0)}%`} />
       </div>

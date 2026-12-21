@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Ind, LiveSnapshot } from "@/lib/live-types";
+import { fmtPts, fmtQuote } from "@/lib/format";
 import { useAgo, useLive } from "@/components/brand/useLive";
 
 export type TermData = LiveSnapshot["term"];
@@ -42,7 +43,7 @@ function run(input: string, d: TermData): Array<Omit<Line, "id">> {
     case "poupanca": case "poupança": return ind("Poupança", d.poupanca, "a.a. (rendimento do mês, anualizado)");
     case "dolar": case "dólar": case "usd": return ind("Dólar", d.dolar, "R$");
     case "ibov": case "ibovespa": return d.ibov
-      ? [{ kind: "ok", text: `Ibovespa  ${d.ibov.v.toLocaleString("pt-BR", { maximumFractionDigits: 0 })} pts` }, { kind: "dim", text: `          ${d.ibov.ref}` }]
+      ? [{ kind: "ok", text: `Ibovespa  ${fmtPts(d.ibov.v)}` }, { kind: "dim", text: `          ${d.ibov.ref}` }]
       : [{ kind: "err", text: "Ibovespa: dado indisponível agora" }];
     case "status": return [
       { kind: "out", text: "fonte                     dado                        atualização" },
@@ -112,7 +113,7 @@ function run(input: string, d: TermData): Array<Omit<Line, "id">> {
   }
 }
 
-const brlc = (v: number) => v >= 1e6 ? `R$ ${(v / 1e6).toFixed(2).replace(".", ",")} mi` : v >= 1e3 ? `R$ ${(v / 1e3).toFixed(1).replace(".", ",")} mil` : brl(v);
+const brlc = (v: number) => fmtQuote(v);
 const chgText = (c: number | null | undefined) => (c == null ? null : `${c >= 0 ? "▲" : "▼"} ${pct(Math.abs(c))}`);
 
 type Deck = { cmd: string; label?: string; title: string; value: string; chg?: number | null; live?: boolean };
@@ -123,7 +124,7 @@ function deckOf(d: TermData, snap: LiveSnapshot): Deck[] {
   return [
     { cmd: "taxas", title: "Juros e inflação", value: d.selic ? `Selic ${pct(d.selic.v)}` : "Selic, CDI, IPCA" },
     { cmd: "dolar", title: "Dólar à vista", value: d.dolar ? brl4(d.dolar.v) : "indisponível", chg: tape("USDBRL")?.chg, live: true },
-    { cmd: "ibov", title: "Ibovespa", value: d.ibov ? `${d.ibov.v.toLocaleString("pt-BR", { maximumFractionDigits: 0 })} pts` : "indisponível", chg: tape("IBOV")?.chg, live: true },
+    { cmd: "ibov", title: "Ibovespa", value: d.ibov ? fmtPts(d.ibov.v) : "indisponível", chg: tape("IBOV")?.chg, live: true },
     { cmd: "cripto", title: "Cripto em R$", value: btc ? `BTC ${brlc(btc.price)}` : "BTC, ETH, SOL", chg: btc?.chg, live: true },
     { cmd: "tesouro", title: "Tesouro Direto", value: tIpca ? `${tIpca.label.replace("IPCA + ", "IPCA+ ")}` : "taxas de agora", live: !!tIpca?.live },
     { cmd: "leituras", title: "Juro real e spreads", value: d.selic && d.ipca ? `real ${pct(((1 + d.selic.v / 100) / (1 + d.ipca.v / 100) - 1) * 100)}` : "leituras derivadas" },

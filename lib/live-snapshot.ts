@@ -15,9 +15,9 @@ export async function getLiveSnapshot(): Promise<LiveSnapshot> {
   const [macro, poup, usd, live, crypto, td] = await Promise.all([
     getMacroIndicators(),
     getPoupanca().catch(() => null),
-    getSpotDollar().catch(() => null),
-    getLiveQuotes(["EURBRL=X", "^BVSP", ...tickers], 15).catch(() => ({} as Record<string, LiveQuote>)),
-    getCryptoSparks(RADAR.cripto.map((c) => c.id)).catch(() => null),
+    getSpotDollar(5).catch(() => null),
+    getLiveQuotes(["EURBRL=X", "^BVSP", ...tickers], 5).catch(() => ({} as Record<string, LiveQuote>)),
+    getCryptoSparks(RADAR.cripto.map((c) => c.id), 20).catch(() => null),
     getTesouroBonds().catch(() => null),
   ]);
 
@@ -37,7 +37,7 @@ export async function getLiveSnapshot(): Promise<LiveSnapshot> {
   const cr = crypto?.ok ? crypto.data : [];
   for (const c of cr) {
     const sym = RADAR.cripto.find((x) => x.id === c.id)?.simbolo ?? c.symbol;
-    tape.push({ k: sym, label: sym, v: c.price, fmt: "brlc", chg: c.change24h, t: crypto?.ok ? crypto.fetchedAt : null });
+    tape.push({ k: sym, label: sym, v: c.price, fmt: "brl", chg: c.change24h, t: crypto?.ok ? crypto.fetchedAt : null, src: "CoinGecko" });
   }
 
   const ind = (r: typeof macro.selic) => (r.ok ? { v: r.data.value, ref: r.data.referenceDate } : null);
@@ -58,7 +58,7 @@ export async function getLiveSnapshot(): Promise<LiveSnapshot> {
       poupanca: poup?.ok ? { v: poup.data.annualized, ref: poup.data.periodStart } : null,
       dolar: usd?.ok ? { v: usd.data.price, ref: fmtRef(usd.data.time) } : null,
       ibov: ibov ? { v: ibov.price, ref: `${fmtRef(ibov.time)} (atraso de 15 min)` } : null,
-      cripto: cr.map((c) => ({ sym: RADAR.cripto.find((x) => x.id === c.id)?.simbolo ?? c.symbol, name: c.name, price: c.price, chg: c.change24h })),
+      cripto: cr.map((c) => ({ sym: RADAR.cripto.find((x) => x.id === c.id)?.simbolo ?? c.symbol, name: c.name, price: c.price, chg: c.change24h, src: "CoinGecko" })),
       tesouro: [
         selicB && { name: selicB.name, label: `Selic + ${f2(selicB.buyRate)}%`, live: selicB.live },
         pre && { name: pre.name, label: `${f2(pre.buyRate)}% a.a.`, live: pre.live },

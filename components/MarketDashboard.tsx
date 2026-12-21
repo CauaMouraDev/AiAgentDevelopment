@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { RADAR } from "@/content/radar";
 import { Seta } from "@/components/brand/Icons";
-import { fmtBRL, fmtDateTime, fmtNum, fmtPct } from "@/lib/format";
+import { fmtBRL, fmtDateTime, fmtNum, fmtPct, fmtQuote } from "@/lib/format";
 import { getCryptoSparks, getDollarSeries, getListedAssets, getMacroIndicators, getPoupanca, getSpotDollar } from "@/lib/market";
 import { getTesouroBonds, tesouroSource } from "@/lib/tesouro";
 
@@ -206,7 +206,7 @@ export async function MarketDashboard() {
                 <li key={c.id}>
                   <div><strong>{c.symbol}</strong><span className="dim">{c.name}</span></div>
                   <Sparkline values={c.spark} up={up} id={c.id} h={36} />
-                  <div className="num"><span>{fmtBRL(c.price)}</span><span className={(c.change24h ?? 0) >= 0 ? "up" : "down"}>{fmtPct(c.change24h, true)} 24h</span></div>
+                  <div className="num"><span>{fmtQuote(c.price)}</span><span className={(c.change24h ?? 0) >= 0 ? "up" : "down"}>{fmtPct(c.change24h, true)} 24h</span></div>
                 </li>
               );
             })}

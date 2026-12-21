@@ -6,7 +6,7 @@ import { poly, proj, type Cam, type V3 } from "@/components/fx/project3d";
 
 export type SurfaceLine = { key: string; label: string; rate: number; note: string; color: string };
 
-const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const brlShortFmt = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", notation: "compact", maximumFractionDigits: 1 });
 const brlShort = (v: number) => brlShortFmt.format(v);
 const pct = (v: number) => `${v.toFixed(2).replace(".", ",")}%`;
