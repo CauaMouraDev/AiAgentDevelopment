@@ -8,6 +8,13 @@ Ilustrações: não representam cotações reais.
 | Bolsa em movimento (candles) | `scene_candles.py` | `public/media/bolsa-infinita.*` |
 | Juros sobre juros (moedas) | `scene_coins.py` | `public/media/juros-compostos.*` |
 | Capital sem fronteiras (planeta) | `scene_globe.py` | `public/media/fluxo-global.*` |
+| Anéis de alocação (carteira) | `scene_rings.py` | `public/media/carteira-aneis.*` (cabeçalho de /carteira) |
+| Rede neural (FinAgent) | `scene_neural.py` | `public/media/rede-neural.*` (cabeçalho de /agente) |
+| Termômetro (indicadores) | `scene_gauge.py` | `public/media/termometro.*` (cabeçalho de /indicadores) |
+| Cofre com escudo (gestão) | `scene_vault.py` | `public/media/cofre.*` (cabeçalho de /gestao) |
+
+As cenas nos cabeçalhos das páginas são ilustrações decorativas (`aria-hidden`), não dados; com "reduzir movimento"
+fica só o pôster. `MX_RES_PCT=75` renderiza em 960×540 (usado em rede neural, termômetro e cofre).
 
 Cada cena tem 96 quadros (4 s a 24 fps, 1280×720) e fecha um loop perfeito.
 

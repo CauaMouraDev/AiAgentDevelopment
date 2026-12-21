@@ -6,6 +6,8 @@ import { useEffect } from "react";
 const BOOT = ".wg, .heatmap, .pocket, .method, .stat";
 // Só o título decodifica: dado que a pessoa lê não se mexe por estilo.
 const DECODE = ".hero-decode";
+// Títulos, textos de abertura e cartões das seções que entram deslizando ao rolar
+const REVEAL = "main section > .container > :is(.eyebrow, h2, .lead-sm, .section-row), main .cine-card, main .card-link";
 const TICK = ".tape-v, .w-big, .gauge-value, .movers li span, .crypto-list .num span, .tesouro-list strong, .pocket-rows .pr-v";
 const GLYPHS = "0123456789";
 
@@ -76,6 +78,26 @@ export function TechMotion() {
     );
     document.querySelectorAll<HTMLElement>(`main :is(${BOOT}), main .hero-decode`).forEach((el) => io.observe(el));
     return () => io.disconnect();
+  }, [pathname]);
+
+  // Entrada das seções ao rolar: só o que ainda está abaixo da tela ganha o efeito (nada visível pisca)
+  useEffect(() => {
+    if (motionOff()) return;
+    const els = [...document.querySelectorAll<HTMLElement>(REVEAL)].filter((el) => el.getBoundingClientRect().top > innerHeight * 0.92);
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) {
+        if (!e.isIntersecting) continue;
+        e.target.classList.add("rv-in");
+        io.unobserve(e.target);
+      }
+    }, { rootMargin: "0px 0px -8% 0px" });
+    els.forEach((el) => {
+      const sib = el.parentElement ? [...el.parentElement.children].indexOf(el) : 0;
+      el.style.setProperty("--rv-d", `${Math.min(sib, 3) * 70}ms`);
+      el.classList.add("rv");
+      io.observe(el);
+    });
+    return () => { io.disconnect(); els.forEach((el) => el.classList.remove("rv", "rv-in")); };
   }, [pathname]);
 
   useEffect(() => {

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { IndicatorFolders } from "@/components/IndicatorFolders";
 import { INDICATOR_GROUPS } from "@/content/indicadores";
-import { PageFx } from "@/components/fx/PageFx";
+import { PageCinema } from "@/components/fx/PageCinema";
 import { FearGreed } from "@/components/sentiment/FearGreed";
 import { CourseLibrary } from "@/components/learn/CourseLibrary";
 import { COURSES } from "@/content/cursos";
@@ -27,7 +27,7 @@ export default async function IndicadoresPage() {
   return (
     <>
       <section className="page-head fx-head">
-        <PageFx variant="graph" />
+        <PageCinema name="termometro" />
         <div className="container">
           <span className="eyebrow">Estudos</span>
           <h1>Aprenda finanças do zero ao avançado</h1>

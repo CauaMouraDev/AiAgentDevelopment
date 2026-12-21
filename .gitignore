@@ -8,3 +8,4 @@ next-env.d.ts
 data/subscribers.json
 .vercel
 public/vendor/pdf.worker.min.mjs
+__pycache__/

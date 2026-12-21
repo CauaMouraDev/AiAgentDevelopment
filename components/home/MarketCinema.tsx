@@ -28,7 +28,7 @@ const SCENES = [
   },
 ];
 
-/** Vitrine de animações renderizadas em 3D (Blender). Ilustrações: não mostram cotações reais. */
+/** Vitrine de animações renderizadas em 3D (Blender). */
 export function MarketCinema() {
   return (
     <section className="section-tight" id="mercado-3d" aria-labelledby="cine-h">
@@ -38,7 +38,6 @@ export function MarketCinema() {
             <span className="eyebrow">Mercado em 3D</span>
             <h2 id="cine-h">Os conceitos do mercado, em movimento</h2>
           </div>
-          <span className="dim mono">ilustrações renderizadas em 3D · não são cotações</span>
         </div>
         <div className="cine-grid">
           {SCENES.map((s, i) => (

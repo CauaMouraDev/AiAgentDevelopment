@@ -9,7 +9,7 @@ const calm = () =>
  * Vídeo decorativo em loop (renderizado em 3D). Só carrega e toca quando entra na tela, pausa fora dela
  * e fica na imagem estática com as animações desligadas ou "reduzir movimento" ativo.
  */
-export function CinemaLoop({ name, label }: { name: string; label: string }) {
+export function CinemaLoop({ name, label, className = "cine-video" }: { name: string; label: string; className?: string }) {
   const ref = useRef<HTMLVideoElement>(null);
   const [load, setLoad] = useState(false);
   const [near, setNear] = useState(false);
@@ -37,7 +37,7 @@ export function CinemaLoop({ name, label }: { name: string; label: string }) {
   return (
     <video
       ref={ref}
-      className="cine-video"
+      className={className}
       poster={near ? `/media/${name}.jpg` : undefined}
       muted
       loop

@@ -69,6 +69,20 @@ const CICLOS: Array<{ id: string; titulo: string; data: string; itens: Item[] }>
       { erro: "Cancelamento da newsletter aceitava qualquer e-mail digitado", causa: "Sem prova de que o pedido vinha do inscrito", correcao: "Cancelamento por link assinado, pelo aparelho da inscrição ou pela conta", antesDepois: "Testado em produção com um e-mail de teste", status: "fixed" },
     ],
   },
+  {
+    id: "ciclo-4",
+    titulo: "Ciclo 4: FinAgent e calculadora com o mesmo motor (implementação local, ainda não publicada)",
+    data: "21/12/2026",
+    itens: [
+      { erro: "FinAgent dava R$ 12.744,18 e a calculadora R$ 12.763,38 para a mesma pergunta", causa: "O modelo converteu 110% do CDI em 13,65% × 1,10 = 15,015% a.a. por conta própria", correcao: "Núcleo único de renda fixa; perguntas claras são calculadas no servidor antes da IA e a tabela do chat vem direto do cálculo", antesDepois: "R$ 10 mil, CDB 110% do CDI, 2 anos: 12.744,18 → 12.763,38 (bruto 13.251,03; IR 487,65)", status: "fixed" },
+      { erro: "\u201c2 anos\u201d virava 720 dias", causa: "24 × 30 dias", correcao: "Prazo na unidade dita, com a convenção anunciada (504 dias úteis / 730 corridos) ou datas reais", antesDepois: "IR 17,5% → 15%", status: "fixed" },
+      { erro: "Calculadora chamava o ganho de \u201cCDB líquido\u201d", causa: "Rótulo ambíguo; o chat chamava de líquido o saldo", correcao: "Ganho líquido e saldo líquido separados", antesDepois: "R$ 2.763,38 de ganho = R$ 12.763,38 de saldo", status: "fixed" },
+      { erro: "Barra e mapa podiam mostrar variações diferentes para o mesmo papel", causa: "Consultas separadas com caches de 5 s e 15 s", correcao: "O mapa usa a observação da barra para os papéis em comum", antesDepois: "VALE3 −0,15% × −0,14% (caso relatado; não reconferido com dados brutos)", status: "partial" },
+      { erro: "Widget de bolsas dizia \u201cnão considera feriados\u201d", causa: "Rótulo antigo; o cálculo já aplicava feriados", correcao: "Rótulo com as limitações reais e testes da semana do Natal e da Quarta de Cinzas", antesDepois: "—", status: "fixed" },
+      { erro: "Gestão de risco dizia \u201cperde no máximo\u201d", causa: "O stop não garante o preço de execução", correcao: "Perda estimada no stop e cenário de abertura com salto", antesDepois: "—", status: "fixed" },
+      { erro: "Renda passiva mostrava R$ ∞ com juro real zero ou negativo", causa: "Perpetuidade sem solução finita", correcao: "Mensagem explicando e sugerindo prazo definido", antesDepois: "—", status: "fixed" },
+    ],
+  },
 ];
 
 const VALIDADOS: Array<[string, string]> = [

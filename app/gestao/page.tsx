@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { PageFx } from "@/components/fx/PageFx";
+import { PageCinema } from "@/components/fx/PageCinema";
 import { Gestao } from "@/components/gestao/Gestao";
 import { CashVsInstallmentsTool } from "@/components/tools/CashVsInstallments";
 import { getMacroIndicators } from "@/lib/market";
@@ -19,7 +19,7 @@ export default async function GestaoPage() {
   return (
     <>
       <section className="page-head fx-head">
-        <PageFx variant="flow" />
+        <PageCinema name="cofre" />
         <div className="container">
           <span className="eyebrow">Modo de gestão</span>
           <h1>Conserte o seu bolso</h1>

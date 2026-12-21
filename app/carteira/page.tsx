@@ -6,7 +6,7 @@ import { WalletStudio } from "@/components/wallet/WalletStudio";
 import { getTesouroBonds } from "@/lib/tesouro";
 import { FALLBACK_RATES } from "@/lib/finance";
 import { getMacroIndicators } from "@/lib/market";
-import { PageFx } from "@/components/fx/PageFx";
+import { PageCinema } from "@/components/fx/PageCinema";
 
 export const revalidate = 120;
 
@@ -33,7 +33,7 @@ export default async function CarteiraPage() {
   return (
     <>
       <section className="page-head fx-head">
-        <PageFx variant="curve3d" />
+        <PageCinema name="carteira-aneis" />
         <div className="container">
           <span className="eyebrow">Planejamento</span>
           <h1>Monte sua carteira</h1>
