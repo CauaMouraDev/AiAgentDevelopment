@@ -4,7 +4,7 @@ import { compareFixedIncome, compoundInterest } from "@/lib/finance";
 import { IR5 } from "@/lib/ir-isentos";
 import { TERM_BUCKETS } from "@/content/produtos";
 import { getFixedIncomeCatalog } from "@/lib/fixed-income-catalog";
-import { getCryptoQuotes, getMacroIndicators, getQuotes } from "@/lib/market";
+import { getCryptoQuotes, getMacroIndicators, getPoupanca, getQuotes } from "@/lib/market";
 import { NEWS_TOPICS } from "@/lib/news-types";
 import { getNews } from "@/lib/news";
 
@@ -40,7 +40,7 @@ const schemas = {
           z
             .object({
               nome: z.string().min(1).max(80),
-              tipo: z.enum(["pos_cdi", "prefixado", "ipca_mais"]),
+              tipo: z.enum(["pos_cdi", "prefixado", "ipca_mais", "poupanca"]),
               taxa_percentual: z.number().min(0).max(300),
               isento_ir: z.boolean(),
               emitido_a_partir_de_2027: z.boolean().optional(),
@@ -145,7 +145,7 @@ export const CLIENT_TOOLS: Anthropic.Beta.BetaTool[] = [
             type: "object",
             properties: {
               nome: { type: "string", description: "Ex.: CDB 110% CDI, LCI 92% CDI, Tesouro IPCA+ 2035" },
-              tipo: { type: "string", enum: ["pos_cdi", "prefixado", "ipca_mais"] },
+              tipo: { type: "string", enum: ["pos_cdi", "prefixado", "ipca_mais", "poupanca"], description: "poupanca = regra oficial (taxa do Banco Central, com TR); nesse caso taxa_percentual é ignorada (envie 0)" },
               taxa_percentual: {
                 type: "number",
                 description: "pos_cdi: % do CDI (ex.: 110); prefixado: % a.a.; ipca_mais: taxa real % a.a. acima do IPCA",
@@ -309,6 +309,10 @@ export async function runTool(name: string, rawInput: unknown): Promise<ToolOutc
             isError: true,
           };
         }
+        const poup = i.opcoes.some((o) => o.tipo === "poupanca") ? await getPoupanca() : null;
+        if (poup && !poup.ok) {
+          return { content: JSON.stringify({ erro: "Taxa da poupança indisponível no Banco Central agora; não compare a poupança com uma taxa fixa inventada." }), isError: true };
+        }
         const cdi = macro.cdi.ok ? pct(macro.cdi.data.value) : 0;
         const ipca = macro.ipca12m.ok ? pct(macro.ipca12m.data.value) : null;
         const cmp = compareFixedIncome(
@@ -316,21 +320,25 @@ export async function runTool(name: string, rawInput: unknown): Promise<ToolOutc
           i.prazo_dias,
           i.opcoes.map((o) => ({
             name: o.nome,
-            kind: o.tipo,
-            rate: pct(o.taxa_percentual),
-            taxExempt: o.isento_ir,
+            kind: o.tipo === "poupanca" ? ("prefixado" as const) : o.tipo,
+            rate: o.tipo === "poupanca" && poup?.ok ? pct(poup.data.annualized) : pct(o.taxa_percentual),
+            taxExempt: o.tipo === "poupanca" ? true : o.isento_ir,
             taxRate: o.isento_ir && o.emitido_a_partir_de_2027 ? IR5 : undefined,
           })),
           { cdi, ipca },
         );
+        const best = [...cmp.results].sort((a, b) => b.netValue - a.netValue)[0];
         return {
           content: JSON.stringify({
             fontes: {
               cdi: macro.cdi.ok ? { valor: macro.cdi.data.value, data: macro.cdi.data.referenceDate } : "indisponível",
+              ...(poup?.ok ? { poupanca: { rendimento_mensal_percentual: poup.data.monthly, anualizado_percentual: round2(poup.data.annualized), periodo_iniciado_em: poup.data.periodStart, regra: "Selic acima de 8,5%: 0,5% ao mês + TR. Projeção supõe o último rendimento mensal publicado constante." } } : {}),
               ipca_12m: macro.ipca12m.ok
                 ? { valor: macro.ipca12m.data.value, data: macro.ipca12m.data.referenceDate }
                 : "indisponível",
             },
+            melhor_opcao_liquida: best?.name ?? null,
+            observacao_diferencas: "Use os campos diferenca_* para dizer quanto uma opção rende a mais; não faça essa conta de cabeça.",
             resultados: cmp.results.map((r) => ({
               nome: r.name,
               como_calculamos: r.method,
@@ -342,6 +350,8 @@ export async function runTool(name: string, rawInput: unknown): Promise<ToolOutc
               rentabilidade_liquida_anual_percentual: round2(r.netAnnualRate * 100),
               rentabilidade_real_liquida_anual_percentual:
                 r.realNetAnnualRate === null ? null : round2(r.realNetAnnualRate * 100),
+              diferenca_liquida_para_a_melhor_em_reais: best ? round2(r.netValue - best.netValue) : null,
+              diferenca_rentabilidade_liquida_para_a_melhor_pontos_percentuais: best ? round2((r.netAnnualRate - best.netAnnualRate) * 100) : null,
             })),
             premissas: cmp.assumptions,
           }),

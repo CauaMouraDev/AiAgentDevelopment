@@ -166,7 +166,8 @@ const GROQ_NOTE =
   "A taxa mensal equivalente é (1 + taxa anual)^(1/12) − 1; nunca divida a taxa anual por 12. " +
   "Percentual do CDI incide sobre a taxa DI diária: explique com o campo como_calculamos da ferramenta, nunca como CDI × percentual. " +
   "Na linha de fonte cite o Banco Central, o Tesouro, a B3 ou a CoinGecko e 'simulação da Monixing', sem nome de ferramenta. " +
-  "Ao comparar, diga qual opção rende mais líquido e por quanto, sem contradizer a tabela.";
+  "Ao comparar, diga qual opção rende mais líquido e por quanto, sem contradizer a tabela; a diferença vem pronta nos campos diferenca_*. " +
+  "Para a poupança use comparar_renda_fixa com tipo poupanca (taxa oficial com TR), nunca 6% fixo.";
 
 /** Limites para caber na cota de tokens por minuto do Groq. */
 const GROQ_HISTORY_MSGS = 10;

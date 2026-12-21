@@ -29,6 +29,18 @@ const titleOf = (msgs: ChatMessage[]) => {
 };
 const when = (t: number) => new Date(t).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
+/** Nomes internos de ferramentas que escapem para o texto viram linguagem simples. */
+const TOOL_WORDS: Record<string, string> = {
+  calcular_juros_compostos: "simulador de juros compostos",
+  comparar_renda_fixa: "comparador de renda fixa",
+  indicadores_macro: "consulta ao Banco Central",
+  consultar_cotacao: "consulta de cotações",
+  consultar_cripto: "consulta de criptoativos",
+  ultimas_noticias: "leitura de notícias",
+  produtos_renda_fixa: "catálogo de renda fixa",
+};
+const plain = (s: string) => s.replace(/`?\b(calcular_juros_compostos|comparar_renda_fixa|indicadores_macro|consultar_cotacao|consultar_cripto|ultimas_noticias|produtos_renda_fixa)\b`?/g, (_, k: string) => TOOL_WORDS[k]);
+
 const SUGGESTIONS = [
   "Quanto rende R$ 10 mil em um CDB de 110% do CDI por 2 anos, líquido de IR?",
   "O que é P/VP e como uso para analisar FIIs?",
@@ -259,7 +271,7 @@ export function Chat({ compact = false }: { compact?: boolean }) {
                     </>
                   ) : (
                     <>
-                      <Markdown>{m.content}</Markdown>
+                      <Markdown>{plain(m.content)}</Markdown>
                       {m.check && m.check.checked > 0 && <CheckNote check={m.check} />}
                     </>
                   )

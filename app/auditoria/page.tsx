@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 
 /** Data da última revisão desta página (America/Sao_Paulo). */
 const ATUALIZADO = "21/12/2026";
-const TESTES = 44;
+const TESTES = 49;
 
 type Status = "ok" | "fixed" | "partial" | "pending" | "locked";
 const STATUS: Record<Status, string> = {
@@ -83,7 +83,7 @@ const VALIDADOS: Array<[string, string]> = [
 
 const PENDENTES: Array<{ item: string; status: Status; detalhe: string }> = [
   { item: "Lei 15.588/2026 (IR de 5% em LCI, LCA, CRI e CRA emitidas a partir de 2027)", status: "locked", detalhe: "O texto oficial publicado não pôde ser conferido a partir do ambiente de verificação. As telas indicam a regra e a data de emissão; confirme no Diário Oficial antes de decidir." },
-  { item: "Respostas do FinAgent AI", status: "partial", detalhe: "Cálculos vêm do mesmo motor testado; a redação das respostas ainda não tem validação automática." },
+  { item: "Respostas do FinAgent AI", status: "ok", detalhe: "Desde 21/12/2026 cada valor em R$ e % da resposta é conferido automaticamente com os resultados das ferramentas e das fontes oficiais; o chat mostra a conferência e lista o que não tem origem. Bateria de 8 perguntas rodada em produção. Os textos explicativos seguem as regras do sistema, sem conferência automática." },
   { item: "Dados legais da empresa", status: "locked", detalhe: "Razão social, CNPJ e endereço dependem do preenchimento pelo proprietário." },
   { item: "IFIX e contratos de DI futuro", status: "ok", detalhe: "Exibidos desde 21/12/2026 em Estudos (Juros futuros e IFIX) e na faixa de cotações, com dados da B3 (atraso de 15 min) e a hora de cada leitura." },
 ];

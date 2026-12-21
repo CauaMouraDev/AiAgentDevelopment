@@ -33,3 +33,12 @@ test("aponta valor inventado ou arredondado errado", () => {
 test("resposta sem números não gera conferência", () => {
   assert.deepEqual(checkAnswer("P/VP compara o preço da cota com o valor patrimonial.", [], "o que é P/VP"), { checked: 0, unverified: [] });
 });
+
+test("lê milhar com espaço, escala k, constantes do FGC e diferença em pontos percentuais", () => {
+  const r = checkAnswer(
+    "O CDB entrega R$ 12 839,91, 0,26% a.a. acima da LCI (13,31% contra 13,05%). FGC cobre R$ 250 k; diferença de R$ 59,36. Errado: R$ 359,69.",
+    [TOOL],
+    "",
+  );
+  assert.deepEqual(r.unverified, ["R$ 359,69"]);
+});
