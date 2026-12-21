@@ -16,6 +16,7 @@ import { Lab } from "@/components/lab/Lab";
 import { Learn } from "@/components/learn/Learn";
 import { FearGreed } from "@/components/sentiment/FearGreed";
 import { RateSurfaceSection } from "@/components/home/RateSurfaceSection";
+import { MarketCinema } from "@/components/home/MarketCinema";
 
 export const revalidate = 30;
 
@@ -106,6 +107,8 @@ export default async function Home() {
       </section>
 
       <RateSurfaceSection />
+
+      <MarketCinema />
 
       <section className="section-tight ir5-sec" id="ir-lci-lca-2027" aria-labelledby="ir5-h">
         <div className="container">

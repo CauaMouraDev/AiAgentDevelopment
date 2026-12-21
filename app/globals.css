@@ -2579,3 +2579,7 @@ html[data-motion="off"] .ad { animation: none; }
 .cine-link { font-size: .82rem; font-family: var(--font-mono); }
 .cine-main .cine-body h3 { font-size: 1.2rem; }
 @media (max-width: 860px) { .cine-grid { grid-template-columns: 1fr; } .cine-main { grid-row: auto; } }
+@media (min-width: 861px) {
+  .cine-main { grid-template-rows: 1fr auto; }
+  .cine-main .cine-frame { aspect-ratio: auto; min-height: 100%; }
+}
