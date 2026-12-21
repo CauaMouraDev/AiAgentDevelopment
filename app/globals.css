@@ -2611,6 +2611,7 @@ html[data-motion="off"] .ad { animation: none; }
 @media (max-width: 600px) {
   .fut-svg svg { min-width: 520px; }
   .fut-chart th:nth-child(2), .fut-chart td:nth-child(2),
+  .fut-chart th:nth-child(3), .fut-chart td:nth-child(3),
   .fut-chart th:nth-child(5), .fut-chart td:nth-child(5),
   .fut-chart th:nth-child(7), .fut-chart td:nth-child(7) { display: none; }
 }
