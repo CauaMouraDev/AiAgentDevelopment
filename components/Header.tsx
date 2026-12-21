@@ -5,7 +5,6 @@ import { IconMenu } from "./brand/Icons";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { MonixingLogo, type MonixingLogoHandle } from "./brand/MonixingLogo";
-import { supabaseBrowser } from "@/lib/supabase/client";
 import type { User } from "@supabase/supabase-js";
 import { Avatar } from "./account/Avatar";
 
@@ -27,12 +26,19 @@ export function Header() {
   // Mostra "Minha conta" para quem está logado e "Entrar" para os demais
   const [user, setUser] = useState<User | null>(null);
   const signedIn = Boolean(user);
+  // A biblioteca de login só carrega quando o navegador fica livre (não atrasa a primeira tela)
   useEffect(() => {
-    const sb = supabaseBrowser();
-    if (!sb) return;
-    sb.auth.getSession().then(({ data }) => setUser(data.session?.user ?? null));
-    const { data } = sb.auth.onAuthStateChange((_e, session) => setUser(session?.user ?? null));
-    return () => data.subscription.unsubscribe();
+    let off: (() => void) | undefined, dead = false;
+    const start = () => import("@/lib/supabase/client").then(({ supabaseBrowser }) => {
+      const sb = supabaseBrowser();
+      if (!sb || dead) return;
+      sb.auth.getSession().then(({ data }) => !dead && setUser(data.session?.user ?? null));
+      const { data } = sb.auth.onAuthStateChange((_e, session) => setUser(session?.user ?? null));
+      off = () => data.subscription.unsubscribe();
+    });
+    const ric = window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 1500));
+    const id = ric(() => { start(); }, { timeout: 3000 } as IdleRequestOptions);
+    return () => { dead = true; off?.(); window.cancelIdleCallback?.(id as number); };
   }, []);
   // Primeira visita da sessão: o logo se materializa em cubinhos e gira uma vez
   useEffect(() => {

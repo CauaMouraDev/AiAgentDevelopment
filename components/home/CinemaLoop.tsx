@@ -12,6 +12,7 @@ const calm = () =>
 export function CinemaLoop({ name, label }: { name: string; label: string }) {
   const ref = useRef<HTMLVideoElement>(null);
   const [load, setLoad] = useState(false);
+  const [near, setNear] = useState(false);
 
   useEffect(() => {
     const v = ref.current;
@@ -25,16 +26,19 @@ export function CinemaLoop({ name, label }: { name: string; label: string }) {
     };
     const io = new IntersectionObserver(([e]) => { inView = e.isIntersecting; sync(); }, { rootMargin: "200px" });
     io.observe(v);
+    // A imagem de prévia também só baixa perto da tela
+    const pre = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setNear(true); pre.disconnect(); } }, { rootMargin: "800px" });
+    pre.observe(v);
     const mo = new MutationObserver(sync);
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-motion"] });
-    return () => { io.disconnect(); mo.disconnect(); };
+    return () => { io.disconnect(); pre.disconnect(); mo.disconnect(); };
   }, []);
 
   return (
     <video
       ref={ref}
       className="cine-video"
-      poster={`/media/${name}.jpg`}
+      poster={near ? `/media/${name}.jpg` : undefined}
       muted
       loop
       playsInline

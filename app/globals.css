@@ -633,13 +633,15 @@ html[data-motion="off"] .hp-scan { display: none; }
 /* Hero: as linhas do título sobem de trás de uma máscara, uma vez, ao carregar */
 .hero h1 .hl { display: block; overflow: hidden; padding-bottom: 0.08em; margin-bottom: -0.08em; }
 .hero h1 .hl > span { display: block; animation: line-up 700ms var(--ease-out) both; }
+/* O texto do topo nunca começa invisível: só desliza (assim a primeira tela conta como pronta na hora) */
 .hero h1 .hl:nth-child(2) > span { animation-delay: 80ms; }
-.hero .lead, .hero .btn-row, .hero-proof { animation: rise 600ms var(--ease-out) both; }
+.hero .lead, .hero .btn-row, .hero-proof { animation: rise-t 600ms var(--ease-out) both; }
 .hero .lead { animation-delay: 220ms; }
 .hero .btn-row { animation-delay: 290ms; }
 .hero-proof { animation-delay: 360ms; }
-.hero-kicker { animation: rise 500ms var(--ease-out) both; }
+.hero-kicker { animation: rise-t 500ms var(--ease-out) both; }
 @keyframes line-up { from { transform: translateY(105%); } }
+@keyframes rise-t { from { transform: translateY(10px); } }
 @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
 
 /* Janela do FinAgent: sai do botão (origem no canto) e volta para ele */
@@ -664,7 +666,7 @@ html[data-motion="off"] .hp-scan { display: none; }
 /* Movimento reduzido: menos e mais suave, não zero. Some o deslocamento, fica a opacidade. */
 @media (prefers-reduced-motion: reduce) {
   .hero h1 .hl > span { animation: none; }
-  .hero .lead, .hero .btn-row, .hero-proof, .hero-kicker { animation-name: fade; }
+  .hero .lead, .hero .btn-row, .hero-proof, .hero-kicker { animation: none; }
   .widget-panel, .widget-panel:not([data-open]) { transform: none; }
   @starting-style { .msg { transform: none; } .cookie { transform: none; } .nav.open { transform: none; } }
   .btn:active, .choice:active, .tab:active, .nav-toggle:active, .tape-toggle:active, .widget-head button:active, .widget-button:active { transform: none; }

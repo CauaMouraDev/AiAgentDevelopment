@@ -2,12 +2,17 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Chat } from "./Chat";
+import dynamic from "next/dynamic";
 import { FinAgentLogo, type FinAgentLogoHandle } from "./brand/FinAgentLogo";
 import { AgentIntro } from "./brand/AgentIntro";
 
+// O chat (e o leitor de Markdown) só é baixado quando a pessoa abre o FinAgent pela primeira vez
+const Chat = dynamic(() => import("./Chat").then((m) => m.Chat), { ssr: false, loading: () => <p className="dim" style={{ padding: 16 }}>Carregando o FinAgent…</p> });
+
 export function ChatWidget() {
   const [open, setOpen] = useState(false);
+  const [used, setUsed] = useState(false);
+  useEffect(() => { if (open) setUsed(true); }, [open]);
   const [intro, setIntro] = useState<{ key: number; short: boolean } | null>(null);
   const pathname = usePathname();
   const btnRef = useRef<HTMLButtonElement>(null);
@@ -51,7 +56,7 @@ export function ChatWidget() {
             <button onClick={() => { setOpen(false); setIntro(null); btnRef.current?.focus(); }} aria-label="Fechar FinAgent AI">×</button>
           </div>
           <div className="widget-body">
-            <Chat compact />
+            {used && <Chat compact />}
             {open && intro && <AgentIntro key={intro.key} short={intro.short} size={110} onDone={() => setIntro(null)} />}
           </div>
       </div>
