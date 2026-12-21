@@ -44,7 +44,12 @@ export function Header() {
   useEffect(() => {
     let seen = false;
     try { seen = sessionStorage.getItem("mx-logo-intro") === "1"; sessionStorage.setItem("mx-logo-intro", "1"); } catch {}
-    if (!seen) logo.current?.assemble(true);
+    if (seen) return;
+    // Espera a página terminar de carregar e o navegador ficar livre: a animação não disputa a primeira tela
+    let id = 0, dead = false;
+    const go = () => { id = window.setTimeout(() => !dead && logo.current?.assemble(true), 600); };
+    if (document.readyState === "complete") go(); else window.addEventListener("load", go, { once: true });
+    return () => { dead = true; window.clearTimeout(id); window.removeEventListener("load", go); };
   }, []);
   useEffect(() => {
     if (!open) return;
