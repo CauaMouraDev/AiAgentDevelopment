@@ -612,13 +612,17 @@ export const FinAgentLogo = forwardRef<FinAgentLogoHandle, Props>(function FinAg
 
     const sec = () => performance.now() / 1000;
     let raf = 0, running = false, visible = true, lastFrame = 0, lastStatus = "";
-    const idleInterval = full ? 0 : 1 / 30;
+    // Em repouso o balanço é sutil: 12 quadros/s bastam, e nada se mexe até a página terminar de carregar
+    const idleInterval = full ? 1 / 30 : 1 / 12;
+    const settled = () => document.readyState === "complete" && performance.now() > 4000;
+    let wake = 0;
+    const idleWake = () => { if (!wake) wake = window.setTimeout(() => { wake = 0; schedule(); }, 1000); };
 
     function frame(ms: number) {
       raf = 0;
       const now = ms / 1000;
       const busy = st.assembling || st.processing || st.ripples.length > 0 || st.pulses.length > 0;
-      if (!busy && idleInterval && now - lastFrame < idleInterval) { schedule(); return; }
+      if (!busy && (!settled() || now - lastFrame < idleInterval)) { if (settled()) schedule(); else idleWake(); return; }
       lastFrame = now;
       let prog = 1;
       if (st.assembling) {
@@ -717,6 +721,7 @@ export const FinAgentLogo = forwardRef<FinAgentLogoHandle, Props>(function FinAg
     canvas.addEventListener("pointerenter", onEnter);
 
     return () => {
+      window.clearTimeout(wake);
       disposed = true;
       running = false;
       if (raf) cancelAnimationFrame(raf);

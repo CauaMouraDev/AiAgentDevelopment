@@ -416,13 +416,17 @@ export const MonixingLogo = forwardRef<MonixingLogoHandle, Props>(function Monix
     let lastFrame = 0;
     let lastStatus = "";
     // Em tamanhos pequenos e em repouso, 30 quadros por segundo bastam.
-    const idleInterval = full ? 0 : 1 / 30;
+    // Em repouso o balanço é sutil: 12 quadros/s bastam, e nada se mexe até a página terminar de carregar
+    const idleInterval = full ? 1 / 30 : 1 / 12;
+    const settled = () => document.readyState === "complete" && performance.now() > 4000;
+    let wake = 0;
+    const idleWake = () => { if (!wake) wake = window.setTimeout(() => { wake = 0; schedule(); }, 1000); };
 
     function frame(ms: number) {
       raf = 0;
       const now = ms / 1000;
       const busy = st.assembling || st.spinning || st.ripples.length > 0;
-      if (!busy && idleInterval && now - lastFrame < idleInterval) { schedule(); return; }
+      if (!busy && (!settled() || now - lastFrame < idleInterval)) { if (settled()) schedule(); else idleWake(); return; }
       lastFrame = now;
       let prog = 1;
       if (st.assembling) {
@@ -514,6 +518,7 @@ export const MonixingLogo = forwardRef<MonixingLogoHandle, Props>(function Monix
     canvas.addEventListener("pointerenter", onEnter);
 
     return () => {
+      window.clearTimeout(wake);
       running = false;
       if (raf) cancelAnimationFrame(raf);
       io.disconnect();
