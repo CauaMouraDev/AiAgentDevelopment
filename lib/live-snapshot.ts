@@ -1,6 +1,7 @@
 import { RADAR } from "@/content/radar";
 import { getCryptoSparks, getLiveQuotes, getMacroIndicators, getPoupanca, getSpotDollar, type LiveQuote } from "./market";
 import { getTesouroBonds } from "./tesouro";
+import { benchmarkDi, getDi1Curve, getIfix } from "./b3";
 import type { LiveSnapshot, TapeItem } from "./live-types";
 
 const fmtRef = (iso: string) => new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
@@ -12,14 +13,17 @@ const fmtRef = (iso: string) => new Date(iso).toLocaleString("pt-BR", { timeZone
  */
 export async function getLiveSnapshot(): Promise<LiveSnapshot> {
   const tickers = [...RADAR.acoes.map((a) => a.ticker), ...RADAR.fiis.map((f) => f.ticker)];
-  const [macro, poup, usd, live, crypto, td] = await Promise.all([
+  const [macro, poup, usd, live, crypto, td, ifix, di] = await Promise.all([
     getMacroIndicators(),
     getPoupanca().catch(() => null),
     getSpotDollar(5).catch(() => null),
     getLiveQuotes(["EURBRL=X", "^BVSP", ...tickers], 5).catch(() => ({} as Record<string, LiveQuote>)),
     getCryptoSparks(RADAR.cripto.map((c) => c.id), 20).catch(() => null),
     getTesouroBonds().catch(() => null),
+    getIfix().catch(() => null),
+    getDi1Curve().catch(() => null),
   ]);
+  const di1 = di ? benchmarkDi(di.contracts) : null;
 
   const tape: TapeItem[] = [];
   if (macro.selic.ok) tape.push({ k: "SELIC", label: "SELIC", v: macro.selic.data.value, fmt: "pct", chg: null, t: null });
@@ -30,6 +34,8 @@ export async function getLiveSnapshot(): Promise<LiveSnapshot> {
   if (eur) tape.push({ k: "EURBRL", label: "EUR/BRL", v: eur.price, fmt: "brl4", chg: eur.changePercent, t: eur.time });
   const ibov = live["^BVSP"];
   if (ibov) tape.push({ k: "IBOV", label: "IBOV", v: ibov.price, fmt: "pts", chg: ibov.changePercent, t: ibov.time, delayed: true });
+  if (ifix) tape.push({ k: "IFIX", label: "IFIX", v: ifix.value, fmt: "pts", chg: ifix.changePct, t: ifix.time, delayed: true, src: ifix.source });
+  if (di && di1) tape.push({ k: "DI1", label: di1.symb, v: di1.rate, fmt: "pct", chg: null, t: di.time, delayed: true, src: "B3 (DI futuro)" });
   for (const t of tickers) {
     const q = live[t];
     if (q) tape.push({ k: t, label: t, v: q.price, fmt: "brl", chg: q.changePercent, t: q.time, delayed: true });
@@ -58,6 +64,8 @@ export async function getLiveSnapshot(): Promise<LiveSnapshot> {
       poupanca: poup?.ok ? { v: poup.data.annualized, ref: poup.data.periodStart } : null,
       dolar: usd?.ok ? { v: usd.data.price, ref: fmtRef(usd.data.time) } : null,
       ibov: ibov ? { v: ibov.price, ref: `${fmtRef(ibov.time)} (atraso de 15 min)` } : null,
+      ifix: ifix ? { v: ifix.value, ref: `${fmtRef(ifix.time)} (atraso de 15 min)` } : null,
+      di1: di && di1 ? { symb: di1.symb, v: di1.rate, ref: `${fmtRef(di.time)} (atraso de 15 min)` } : null,
       cripto: cr.map((c) => ({ sym: RADAR.cripto.find((x) => x.id === c.id)?.simbolo ?? c.symbol, name: c.name, price: c.price, chg: c.change24h, src: "CoinGecko" })),
       tesouro: [
         selicB && { name: selicB.name, label: `Selic + ${f2(selicB.buyRate)}%`, live: selicB.live },

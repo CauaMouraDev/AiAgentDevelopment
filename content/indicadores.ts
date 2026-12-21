@@ -13,7 +13,7 @@ export const LEVELS: Array<{ n: Level; label: string; short: string; text: strin
 ];
 
 /** Valores do mercado que podem ser mostrados ao vivo ao lado do conceito. */
-export type LiveKey = "selic" | "cdi" | "ipca" | "poupanca" | "dolar" | "ibov" | "btc";
+export type LiveKey = "selic" | "cdi" | "ipca" | "poupanca" | "dolar" | "ibov" | "btc" | "ifix" | "di1";
 
 export type Quiz = { q: string; options: string[]; answer: number; why: string };
 
@@ -248,6 +248,7 @@ export const INDICATOR_GROUPS: IndicatorGroup[] = [
         level: 3,
         tema: "Política monetária",
         name: "Curva de juros (DI futuro)",
+        live: "di1",
         what: "Conjunto das taxas que o mercado cobra para cada prazo, observadas nos contratos de DI futuro da B3. Mostra a expectativa para a Selic e o prêmio de risco ao longo do tempo.",
         read: "Curva inclinada para cima: o mercado espera juros maiores ou cobra mais prêmio pelo prazo. Curva invertida (curtos acima dos longos): expectativa de cortes. Prefixados e IPCA+ andam junto com a curva.",
         caveat: "A curva embute prêmio de risco, não é uma previsão exata da Selic.",
@@ -557,6 +558,16 @@ export const INDICATOR_GROUPS: IndicatorGroup[] = [
           answer: 1,
           why: "CRI são títulos de dívida imobiliária: fundos que investem neles são FIIs de papel.",
         },
+      },
+      {
+        id: "ifix",
+        level: 1,
+        tema: "Tipos de fundo",
+        name: "IFIX: o índice dos fundos imobiliários",
+        what: "Índice da B3 que acompanha uma carteira teórica dos FIIs mais negociados na bolsa. É um índice de retorno total: considera que os rendimentos distribuídos são reinvestidos.",
+        read: "Serve de régua para FIIs, como o Ibovespa para ações. Comparar a sua carteira de FIIs com o IFIX mostra se a escolha dos fundos acrescentou retorno ou só risco.",
+        caveat: "Por incluir os rendimentos, o IFIX não deve ser comparado com a variação só da cota de um fundo.",
+        live: "ifix",
       },
       {
         id: "dy-fii",

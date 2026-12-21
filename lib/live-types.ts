@@ -19,6 +19,8 @@ export type LiveSnapshot = {
   tape: TapeItem[];
   term: {
     selic: Ind; cdi: Ind; ipca: Ind; poupanca: Ind; dolar: Ind; ibov: Ind;
+    ifix?: Ind;
+    di1?: { symb: string; v: number; ref: string } | null;
     cripto: Array<{ sym: string; name: string; price: number; chg: number | null; src?: string }>;
     tesouro: Array<{ name: string; label: string; live: boolean }>;
   };

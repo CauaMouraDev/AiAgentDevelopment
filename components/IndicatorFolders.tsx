@@ -28,6 +28,8 @@ function liveValue(snap: LiveSnapshot, k: LiveKey): { label: string; value: stri
     case "poupanca": return t.poupanca && { label: "Poupança (anualizada)", value: `${pct(t.poupanca.v)} a.a.`, ref: t.poupanca.ref, src: "Banco Central" };
     case "dolar": return t.dolar && { label: "Dólar agora", value: fmtBRL(t.dolar.v, 4), ref: t.dolar.ref, src: "mercado à vista" };
     case "ibov": return t.ibov && { label: "Ibovespa agora", value: fmtPts(t.ibov.v), ref: t.ibov.ref, src: "B3" };
+    case "ifix": return t.ifix ? { label: "IFIX agora", value: fmtPts(t.ifix.v), ref: t.ifix.ref, src: "B3" } : null;
+    case "di1": return t.di1 ? { label: `DI futuro ${t.di1.symb}`, value: `${pct(t.di1.v)} a.a.`, ref: t.di1.ref, src: "B3" } : null;
     case "btc": {
       const b = t.cripto.find((c) => c.sym === "BTC");
       return b ? { label: "Bitcoin agora", value: fmtBRL(b.price), ref: b.chg != null ? `${b.chg >= 0 ? "+" : ""}${fmtNum(b.chg, 2)}% em 24 h` : "", src: b.src ?? "CoinGecko" } : null;

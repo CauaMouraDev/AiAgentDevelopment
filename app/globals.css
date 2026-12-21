@@ -2583,3 +2583,25 @@ html[data-motion="off"] .ad { animation: none; }
   .cine-main { grid-template-rows: 1fr auto; }
   .cine-main .cine-frame { aspect-ratio: auto; min-height: 100%; }
 }
+
+/* Juros futuros (DI1) e IFIX */
+.fut { display: grid; grid-template-columns: minmax(220px, 1fr) 3fr; gap: 16px; align-items: start; }
+.fut-side { display: grid; gap: 16px; }
+.fut-ifix { display: flex; flex-direction: column; gap: 6px; }
+.fut-big { font-family: var(--font-mono); font-size: 1.6rem; font-variant-numeric: tabular-nums; }
+.fut-big small { font-size: .8rem; color: var(--text-muted); }
+.fut-chart { margin: 0; display: grid; gap: 10px; min-width: 0; }
+.fut-chart figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; align-items: baseline; }
+.fut-legend { font-size: .82rem; color: var(--text-muted); display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.fut-k { display: inline-block; width: 18px; height: 0; border-top: 2px solid var(--accent); vertical-align: middle; }
+.fut-k.prev { border-top: 2px dashed var(--text-dim); margin-left: 8px; }
+.fut-chart svg { width: 100%; height: auto; display: block; }
+.fut-grid { stroke: var(--viz-grid); }
+.fut-ax { fill: var(--text-muted); font: 11px var(--font-mono); }
+.fut-now { fill: none; stroke: var(--accent); stroke-width: 2.2; }
+.fut-prev { fill: none; stroke: var(--text-dim); stroke-width: 1.4; stroke-dasharray: 5 4; }
+.fut-dot { fill: var(--accent); stroke: var(--bg); stroke-width: 1.5; }
+.fut-dot.idle { fill: var(--bg); stroke: var(--accent); }
+.fut-chart .num { font-variant-numeric: tabular-nums; }
+.fut-foot { font-size: .8rem; margin: 0; }
+@media (max-width: 860px) { .fut { grid-template-columns: 1fr; } .fut-side { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); } }

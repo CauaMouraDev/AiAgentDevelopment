@@ -30,4 +30,5 @@ A tabela pública fica em `/metodologia#fontes` (mesmo conteúdo, mantido em `ap
 | PIB mensal | BCB SGS 4380 | R$ milhões correntes | mensal | ✅ consultada; soma de 12 meses |
 | Boletim Focus | BCB Olinda `ExpectativasMercadoAnuais` | mediana | semanal | ⚠️ funcionando em produção (boletim de 11/12/2026); só o indicador cheio (sem IndicadorDetalhe). Não houve como conferir os números fora do site (olinda bloqueado no ambiente de teste). A mediana de IPCA 2026 (5,20%) implica cerca de 0,7% em dezembro, já que jan–nov acumulou 4,47% (SGS 433): reconferir no boletim publicado. Selic 2026 sem mediana na última data |
 
-Não usados ainda: IFIX (B3, sem fonte aberta confirmada) e curva de juros futuros (DI1). Ver `PENDENCIAS.md`.
+| IFIX | B3 `cotacao.b3.com.br/mds/api/v1/InstrumentQuotation/IFIX` (reserva: Yahoo `IFIX.SA`) | pontos | 15 s (atraso B3 de 15 min) | ✅ conferida em produção em 21/12/2026 (3.503,91 pts às 11:38) |
+| DI futuro (DI1) | B3 `cotacao.b3.com.br/mds/api/v1/DerivativeQuotation/DI1` | % a.a. por contrato | 15 s (atraso B3 de 15 min) | ✅ conferida em produção em 21/12/2026; sem negócio no dia, usa o ajuste anterior (marcado com *) |
