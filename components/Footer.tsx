@@ -44,6 +44,7 @@ export function Footer() {
               <li><Link href="/privacidade#cookies">Cookies</Link></li>
               <li><Link href="/termos">Termos de Uso</Link></li>
               <li><Link href="/metodologia">Fontes e metodologia</Link></li>
+              <li><Link href="/auditoria">Auditoria financeira</Link></li>
               <li><Link href="/reembolso">Cancelamento e reembolso</Link></li>
               <li><Link href="/termos#licencas">Licenças e créditos</Link></li>
               <li><Link href="/newsletter/cancelar">Cancelar newsletter</Link></li>

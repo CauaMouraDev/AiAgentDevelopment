@@ -1,5 +1,7 @@
 # Auditoria financeira — Monixing (16/12/2026, America/Sao_Paulo)
 
+Versão pública e atualizada (ciclos de 16, 17 e 18/12/2026): página `/auditoria` do site (`app/auditoria/page.tsx`).
+
 Legenda: ✅ VALIDADO · ✅ CORRIGIDO E TESTADO · ⚠️ PARCIALMENTE VALIDADO · ❌ PENDENTE · 🔒 DEPENDE DE ACESSO OU CREDENCIAL
 
 ## Erros encontrados e corrigidos
