@@ -25,7 +25,7 @@ export async function MarketPulse() {
 
   return (
     <div className="pulse">
-      <Wg title="Bolsas pelo mundo" className="w-sess" source="Horário regular de cada bolsa no fuso local · não considera feriados">
+      <Wg title="Bolsas pelo mundo" className="w-sess" source="Sessão regular no fuso local (IANA) · feriados por regra na B3, NYSE, LSE e Xetra; Tóquio e Hong Kong só no fim de ano · sem sessões extraordinárias">
         <MarketSessions />
       </Wg>
       <Wg title="Seu dinheiro agora" className="w-live" source="CDI e IPCA 12m: Banco Central · poupança: rendimento do mês anualizado, que soma a TR (Taxa Referencial) aos 0,5% ao mês da regra; por isso passa dos 6,17% ao ano">
