@@ -197,7 +197,8 @@ export function WalletStudio({ cdi, ipca, cdiLive, tesouro, tesouroAsOf }: { cdi
     const pos = sheets.flatMap((s) => rowsToHoldings(s.data, s.sheet));
     if (pos.length) return { list: pos, how: "" };
     const trades = sheets.flatMap((s) => tradesToHoldings(s.data));
-    return { list: trades, how: trades.length ? " (montada pelas compras e vendas do extrato; confira as quantidades)" : "" };
+    // Extrato de movimentação ou negociação: só aparecem os ativos que tiveram alguma operação ou provento no período
+    return { list: trades, how: trades.length ? " (montada pelas movimentações e proventos do período; ativos sem movimento nas datas do extrato não aparecem nele, e a carteira completa vem do extrato de Posição)" : "" };
   };
   async function readSheets(f: Blob, origin: string) {
     const { default: readXlsxFile } = await import("read-excel-file/browser");

@@ -754,13 +754,25 @@ export function kindSummary(list: Holding[]) {
 // ───────────────────────── Extratos de movimentação e negociação da B3 ─────────────────────────
 
 /** Movimentações que mudam a quantidade em custódia (as de dinheiro, como dividendos e rendimentos, não mudam). */
-const QTY_MOVE = /transfer|liquida|desdobr|bonifica|grupament|fracao em ativos|leilao de fracao|incorpora|^compra|^venda|resgate|conversao|cisao/;
+const QTY_MOVE = /transfer|liquida|desdobr|bonifica|grupament|fracao em ativos|leilao de fracao|incorpora|^compra|^venda|resgate|vencimento|conversao|cisao/;
 const CASH_MOVE = /rendimento|dividendo|juros|amortiza|subscri|cessao|direito|restitui|premio|reembolso/;
+/** Proventos pagos sobre a posição: a quantidade da linha é o que a pessoa tinha naquele dia. */
+const SNAPSHOT_MOVE = /rendimento|dividendo|juros|amortiza/;
+
+/** "LCA - 25F0000001 - BANCO EXEMPLO S/A" → título "LCA - 25F0000001", emissor "BANCO EXEMPLO S/A". */
+function rfProduct(text: string): { kind: Kind; key: string; name: string; issuer: string | null } | null {
+  const kind = kindFromProduct(text);
+  if (!kind || !isRF(kind) || kind === "poupanca") return null;
+  const parts = text.split(/\s+-\s+|\s+-$/).map((p) => p.trim()).filter(Boolean);
+  const name = parts.slice(0, 2).join(" - ");
+  return { kind, key: strip(name).replace(/\s+/g, ""), name, issuer: parts[2] ?? null };
+}
 
 /**
- * Extrato de Negociação (Compra/Venda com preço) ou de Movimentação (Crédito/Débito) da B3:
- * soma as quantidades por código e calcula o preço médio pelas compras (custo médio ponderado,
- * que cai na proporção das vendas). Devolve só o que continua em carteira.
+ * Extrato de Negociação (Compra/Venda com preço) ou de Movimentação (Crédito/Débito) da B3, em Excel ou PDF:
+ * soma as quantidades por ativo e calcula o preço médio pelas compras (custo médio ponderado,
+ * que cai na proporção das vendas). Proventos do período dizem quanto a pessoa tinha no dia do pagamento,
+ * o que completa a posição de quem comprou antes do período. Devolve só o que continua em carteira.
  */
 export function tradesToHoldings(rows: unknown[][]): Holding[] {
   const keyOf = (c: unknown) => (typeof c === "string" ? headKey(c) : "");
@@ -774,38 +786,86 @@ export function tradesToHoldings(rows: unknown[][]): Holding[] {
   const c = {
     dir: col(/^entrada saida$/), type: col(/^(tipo de movimentacao|movimentacao)$/), code: col(/^codigo de negociacao$/), product: col(/^produto$/),
     qty: col(/^quantidade$/), price: col(/^(preco|preco unitario)$/), value: col(/^(valor|valor da operacao)$/), broker: col(/^instituicao$/),
+    date: col(/^(data|data do negocio|data da operacao)$/),
   };
   if (c.qty < 0 || (c.code < 0 && c.product < 0)) return [];
-  const pos = new Map<string, { qty: number; cost: number; broker: string | null }>();
-  for (const r of rows.slice(hi + 1)) {
+  const movement = c.dir >= 0;
+  type Pos = { qty: number; cost: number; costKnown: boolean; broker: string | null; kind: Kind; name: string; issuer: string | null; buyDate: string | null; rf: boolean };
+  const pos = new Map<string, Pos>();
+  // No mesmo dia: primeiro o provento (posição do dia), depois as entradas e por último as saídas
+  // (o título que paga juros e vence no mesmo dia sai da carteira; a transferência entre corretoras não zera o custo)
+  const rank = (r: unknown[]) => {
+    const t = strip(String(r[c.type] ?? "")), dr = strip(String(c.dir >= 0 ? r[c.dir] ?? "" : ""));
+    if (c.dir >= 0 && SNAPSHOT_MOVE.test(t)) return 0;
+    if (/debito|saida/.test(dr) || (!dr && /vencimento|resgate|leilao de fracao|grupament|^venda$/.test(t))) return 2;
+    return 1;
+  };
+  const list = rows.slice(hi + 1).map((r, i) => ({ r, i, d: c.date >= 0 ? toIsoDate(r[c.date]) : null, k: rank(r) }));
+  // O extrato da B3 vem do mais novo para o mais antigo: a conta precisa andar no tempo
+  if (list.some((x) => x.d)) list.sort((a, b) => (a.d ?? "").localeCompare(b.d ?? "") || a.k - b.k || b.i - a.i);
+  for (const { r, d } of list) {
     const txt = (i: number) => (i >= 0 && r[i] != null ? String(r[i]).trim() : "");
-    const raw = (txt(c.code) || txt(c.product)).toUpperCase();
+    const productText = txt(c.product);
+    const raw = (txt(c.code) || productText).toUpperCase();
     // Mercado fracionário (PETR4F) é o mesmo ativo
     const tk = raw.replace(/^([A-Z]{4}\d{1,2}B?)F\b/, "$1").match(TICKER)?.[1];
-    if (!tk) continue;
+    const rf = tk ? null : rfProduct(productText);
+    if (!tk && !rf) continue;
+    const key = tk ?? `rf:${rf!.key}`;
     const type = strip(txt(c.type)), dir = strip(txt(c.dir));
-    if (c.dir >= 0) { if (CASH_MOVE.test(type) || !QTY_MOVE.test(type)) continue; } // Movimentação: só o que mexe na quantidade
     const q = brNum(r[c.qty]);
     if (q == null || q <= 0) continue;
-    const buy = c.dir >= 0 ? /credito|entrada/.test(dir) : /compra|^c$/.test(type);
-    const sell = c.dir >= 0 ? /debito|saida/.test(dir) : /venda|^v$/.test(type);
+    const kindOf = (): Kind => {
+      if (rf) return rf.kind;
+      const k = kindFromProduct(productText);
+      if (k && isRV(k)) return k;
+      // "TAEE11 - TRANSMISSORA ALIANCA ... S/A" é unit de ação, não fundo
+      if (/\bs\.?\/?a\.?(\s|$)/i.test(productText) && !/fundo|fdo|fii|imob/i.test(productText)) return "acao";
+      return guessKind(tk!) ?? "acao";
+    };
+    const p = pos.get(key) ?? { qty: 0, cost: 0, costKnown: true, broker: null, kind: kindOf(), name: rf ? rf.name : tk!, issuer: rf?.issuer ?? null, buyDate: null, rf: !!rf };
+    if (!p.issuer && rf?.issuer) p.issuer = rf.issuer;
+    pos.set(key, p);
+    const broker = txt(c.broker) || null;
+    if (movement && SNAPSHOT_MOVE.test(type) && !/subscri|cessao|direito/.test(type)) {
+      // Provento: a quantidade da linha é a posição no dia. Se ela é maior que a conta do período, houve compra
+      // antes do extrato, de preço desconhecido: o preço médio fica para a pessoa completar
+      if (q > p.qty + 1e-9) p.costKnown = false;
+      if (Math.abs(p.qty - q) > 1e-9) { const avg = p.qty > 0 ? p.cost / p.qty : 0; p.qty = q; p.cost = avg * q; }
+      p.broker ??= broker;
+      continue;
+    }
+    if (movement && (CASH_MOVE.test(type) || !QTY_MOVE.test(type))) continue; // Movimentação: só o que mexe na quantidade
+    let buy = movement ? /credito|entrada/.test(dir) : /compra|^c$/.test(type);
+    let sell = movement ? /debito|saida/.test(dir) : /venda|^v$/.test(type);
+    if (movement && !buy && !sell) {
+      // PDF sem a seta de entrada/saída: vai pelo nome da movimentação; transferência entre corretoras não muda o total
+      if (/vencimento|resgate|leilao de fracao|grupament/.test(type) || /^venda$/.test(type)) sell = true;
+      else if (/transferencia$|sem financeiro|custodia/.test(type)) continue;
+      else if (/compra|liquida|bonifica|desdobr|fracao em ativos|incorpora|conversao/.test(type)) buy = true;
+    }
     if (!buy && !sell) continue;
-    const p = pos.get(tk) ?? { qty: 0, cost: 0, broker: txt(c.broker) || null };
     if (buy) {
       const price = brNum(r[c.price]) ?? (() => { const v = brNum(r[c.value]); return v != null ? v / q : null; })();
-      // Bonificação e desdobramento entram sem custo (o preço médio cai)
-      p.cost += /desdobr|bonifica|fracao/.test(type) ? 0 : (price ?? 0) * q;
+      // Bonificação, desdobramento e transferência entre corretoras entram sem custo novo (o preço médio cai ou fica igual)
+      const free = /desdobr|bonifica|fracao|sem financeiro/.test(type);
+      const avg = p.qty > 0 ? p.cost / p.qty : 0;
+      p.cost += free ? (/sem financeiro/.test(type) ? (avg || price || 0) * q : 0) : (price ?? 0) * q;
       p.qty += q;
+      if (broker) p.broker = broker;
+      if (p.rf && !free && d) p.buyDate ??= d;
     } else {
       const avg = p.qty > 0 ? p.cost / p.qty : 0;
       p.qty -= q; p.cost -= avg * q;
       if (p.qty <= 1e-9) { p.qty = 0; p.cost = 0; }
     }
-    pos.set(tk, p);
   }
-  return [...pos.entries()].filter(([, p]) => p.qty > 0).map(([tk, p]) => ({
-    id: uid(), kind: guessKind(tk) ?? "acao", name: tk, qty: Math.round(p.qty * 1e6) / 1e6, value: null,
-    avgPrice: p.cost > 0 ? Math.round((p.cost / p.qty) * 100) / 100 : null, issuer: null, indexer: null, rate: null, maturity: null, broker: p.broker, buyDate: null, invested: null,
+  return [...pos.values()].filter((p) => p.qty > 0).map((p) => ({
+    id: uid(), kind: p.kind, name: p.name, qty: p.rf ? null : Math.round(p.qty * 1e6) / 1e6,
+    // Renda fixa: o extrato traz a quantidade de títulos e o preço unitário de compra, que dão o valor aplicado
+    value: null, invested: p.rf && p.costKnown && p.cost > 0 ? Math.round(p.cost * 100) / 100 : null,
+    avgPrice: !p.rf && p.costKnown && p.cost > 0 ? Math.round((p.cost / p.qty) * 100) / 100 : null,
+    issuer: p.issuer, indexer: null, rate: null, maturity: null, broker: p.broker, buyDate: p.rf ? p.buyDate : null,
   }));
 }
 

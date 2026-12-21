@@ -4,8 +4,8 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mergeHoldings, rowsToHoldings, toIsoDate } from "../lib/wallet";
-import { pdfSections, type PdfItem } from "../lib/pdf-tables";
+import { mergeHoldings, rowsToHoldings, toIsoDate, tradesToHoldings } from "../lib/wallet";
+import { pdfMovements, pdfSections, type PdfItem, type PdfMark } from "../lib/pdf-tables";
 
 const RF_HEAD = ["Produto", "Instituição", "Emissor", "Código", "Indexador", "Data de Emissão", "Vencimento", "Quantidade", "Valor Atualizado MTM", "Valor Atualizado CURVA"];
 const INST = "XP INVESTIMENTOS CCTVM S/A";
@@ -78,4 +78,83 @@ test("PDF: ano quebrado no nome do Tesouro e rodapé da página", () => {
   ]);
   const hs = pdfSections(its).flatMap((s) => rowsToHoldings(s.data, s.sheet));
   assert.deepEqual(hs.map((h) => [h.name, h.value, h.maturity]), [["Tesouro IPCA+ 2035", 2720.55, "2035-05-15"], ["Tesouro Selic 2029", 7488.1, "2029-03-01"]]);
+});
+
+// ───────────── Extrato de movimentação da B3 em PDF (dados fictícios, no leiaute do arquivo da B3) ─────────────
+
+/** Uma tabela por dia: data, cabeçalho em 3 linhas e linhas com células quebradas, como o PDF da B3 */
+function movPdf(days: Array<[string, Array<[string, string[], string[], string, string, string, string?]>]>) {
+  const its: PdfItem[] = [], marks: PdfMark[] = [];
+  let y = 780, page = 1;
+  const put = (x: number, str: string, yy = y) => its.push({ str, x, y: yy, w: str.length * 4.4, page });
+  put(36, "Extrato de Movimentação"); y -= 30; put(37, "FULANO DE TAL | CPF/CNPJ: 00000000000"); y -= 30;
+  for (const [date, rows] of days) {
+    if (y < 200) { put(29, "acesse investidor.B3.com.br", 17); put(557, `${page}/2`, 17); page++; y = 780; put(36, "Extrato de Movimentação"); y -= 30; }
+    put(37, date); y -= 35;
+    put(465, "Preço", y + 5); put(527, "Valor da", y + 5);
+    put(37, "Movimentação"); put(138, "Produto"); put(289, "Instituição"); put(388, "Quantidade");
+    put(459, "Unitário", y - 6); put(520, "Operação", y - 6); y -= 31;
+    for (const [type, prod, inst, qty, price, value, dir] of rows) {
+      const top = y;
+      put(45, type.split("|")[0]); put(138, prod[0]); put(289, inst[0]);
+      put(403, qty, y - 5); put(459, price, y - 5); put(520, value, y - 5);
+      if (type.includes("|")) put(45, type.split("|")[1], y - 10);
+      if (prod[1]) put(138, prod[1], y - 10);
+      if (inst[1]) put(289, inst[1], y - 10);
+      if (dir) marks.push({ x: 37, y: top - 4, w: 4.4, h: 4.4, page, color: dir === "C" ? "#008750" : "#cc4400" });
+      y -= 36;
+    }
+    y -= 15;
+  }
+  return { its, marks };
+}
+const BTG = ["CORRETORA EXEMPLO", "S.A."], OUTRA = ["DISTRIBUIDORA FICTÍCIA DE", "TITULOS LTDA"];
+
+test("PDF de movimentação: monta a carteira com todos os ativos, entradas e saídas pelas setas", () => {
+  const { its, marks } = movPdf([
+    ["14 de dezembro de 2026", [
+      ["PAGAMENTO DE|JUROS", ["LCA - 25F0000001 - BANCO", "EXEMPLO S/A"], BTG, "100", "R$ 0,21", "R$ 21,00", "C"],
+      ["VENCIMENTO", ["LCA - 25F0000001 - BANCO", "EXEMPLO S/A"], BTG, "100", "R$ 1,00", "R$ 100,00", "D"],
+      ["Rendimento", ["MXRF11 - MAXI RENDA FDO INV IMOB", "- FII"], BTG, "30", "R$ 0,10", "R$ 3,00", "C"],
+    ]],
+    ["09 de dezembro de 2026", [
+      ["TRANSFERÊNCIA|SEM FINANCEIRO", ["CDB - CDBTESTE01"], BTG, "300", "R$ 1,00", "R$ 300,00", "C"],
+      ["TRANSFERÊNCIA|SEM FINANCEIRO", ["CDB - CDBTESTE01 -", "BANCO EMISSOR S.A."], OUTRA, "300", "R$ 1,00", "R$ 300,00", "D"],
+    ]],
+    ["08 de dezembro de 2026", [["Transferência -|Liquidação", ["VALE3 - VALE S.A."], BTG, "2", "R$ 55,00", "R$ 110,00", "D"]]],
+    ["07 de dezembro de 2026", [["COMPRA /|VENDA", ["CDB - CDBTESTE01"], OUTRA, "300", "R$ 1,00", "R$ 300,00", "C"]]],
+    ["04 de dezembro de 2026", [["Transferência -|Liquidação", ["VALE3 - VALE S.A."], BTG, "5", "R$ 54,00", "R$ 270,00", "C"]]],
+    ["26 de novembro de 2026", [["Dividendo", ["TAEE11 - TRANSMISSORA ALIANCA DE", "ENERGIA ELETRICA S/A"], BTG, "6", "R$ 0,24", "R$ 1,44", "C"]]],
+    ["23 de novembro de 2026", [["Juros Sobre Capital|Próprio", ["VALE3 - VALE S.A."], BTG, "10", "R$ 0,50", "R$ 5,00", "C"]]],
+  ]);
+  const mov = pdfMovements(its, marks)!;
+  assert.equal(mov.data.length, 11); // cabeçalho + 10 movimentações
+  assert.deepEqual(mov.data[2].slice(0, 4), ["Debito", "14/12/2026", "VENCIMENTO", "LCA - 25F0000001 - BANCO EXEMPLO S/A"]);
+  // A posição dobra a página: a linha continua lida com o cabeçalho certo
+  assert.ok(mov.data.some((r) => r[3] === "TAEE11 - TRANSMISSORA ALIANCA DE ENERGIA ELETRICA S/A" && r[5] === "6"));
+  const hs = tradesToHoldings(mov.data);
+  const by = Object.fromEntries(hs.map((h) => [h.name, h]));
+  assert.deepEqual(Object.keys(by).sort(), ["CDB - CDBTESTE01", "MXRF11", "TAEE11", "VALE3"]); // a LCA venceu
+  assert.equal(by.VALE3.qty, 13); // 10 no provento + 5 comprados − 2 vendidos
+  assert.equal(by.VALE3.avgPrice, null); // parte foi comprada antes do período: preço médio desconhecido
+  assert.equal(by.TAEE11.kind, "acao");
+  assert.equal(by.MXRF11.kind, "fii");
+  assert.equal(by["CDB - CDBTESTE01"].kind, "cdb");
+  assert.equal(by["CDB - CDBTESTE01"].invested, 300);
+  assert.equal(by["CDB - CDBTESTE01"].buyDate, "2026-12-07");
+  assert.equal(by["CDB - CDBTESTE01"].issuer, "BANCO EMISSOR S.A.");
+  assert.equal(by["CDB - CDBTESTE01"].broker, "CORRETORA EXEMPLO S.A."); // para onde foi transferido
+  // Sem as setas (pdf.js sem a lista de operações), vencimento ainda tira o título e a transferência não muda o total
+  const plain = tradesToHoldings(pdfMovements(its)!.data);
+  assert.deepEqual(plain.map((h) => h.name).sort(), ["CDB - CDBTESTE01", "MXRF11", "TAEE11", "VALE3"]);
+});
+
+test("planilha de movimentação (mais nova primeiro): conta andando no tempo, com preço médio", () => {
+  const hs = tradesToHoldings([
+    ["Entrada/Saída", "Data", "Movimentação", "Produto", "Instituição", "Quantidade", "Preço unitário", "Valor da Operação"],
+    ["Debito", "10/12/2026", "Transferência - Liquidação", "ITSA4 - ITAUSA S.A.", INST, 4, 10, 40],
+    ["Credito", "05/12/2026", "Transferência - Liquidação", "ITSA4 - ITAUSA S.A.", INST, 10, 9, 90],
+    ["Credito", "02/12/2026", "Transferência - Liquidação", "ITSA4 - ITAUSA S.A.", INST, 10, 11, 110],
+  ]);
+  assert.deepEqual(hs.map((h) => [h.name, h.qty, h.avgPrice]), [["ITSA4", 16, 10]]);
 });
