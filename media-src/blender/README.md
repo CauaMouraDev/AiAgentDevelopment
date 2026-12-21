@@ -12,9 +12,11 @@ Ilustrações: não representam cotações reais.
 | Rede neural (FinAgent) | `scene_neural.py` | `public/media/rede-neural.*` (cabeçalho de /agente) |
 | Termômetro (indicadores) | `scene_gauge.py` | `public/media/termometro.*` (cabeçalho de /indicadores) |
 | Cofre com escudo (gestão) | `scene_vault.py` | `public/media/cofre.*` (cabeçalho de /gestao) |
+| Radar de oportunidades (feixe acende pontos por classe: renda fixa, ações, FIIs, cripto) | `scene_radar.py` | `public/media/radar.*` (cabeçalho de /oportunidades) |
+| Edição diária (páginas entrando no envelope) | `scene_edition.py` | `public/media/edicao-diaria.*` (cabeçalho de /newsletter) |
 
 As cenas nos cabeçalhos das páginas são ilustrações decorativas (`aria-hidden`), não dados; com "reduzir movimento"
-fica só o pôster. `MX_RES_PCT=75` renderiza em 960×540 (usado em rede neural, termômetro e cofre).
+fica só o pôster. `MX_RES_PCT=75` renderiza em 960×540 (usado em rede neural, termômetro, cofre, radar e edição diária).
 
 Cada cena tem 96 quadros (4 s a 24 fps, 1280×720) e fecha um loop perfeito.
 
@@ -24,3 +26,5 @@ python3.13 -m venv venv && ./venv/bin/pip install bpy==5.3.1   # Blender oficial
 ./venv/bin/python scene_candles.py quadros                    # todos os quadros (Cycles na CPU, ~20 s por quadro)
 ./encode.sh quadros bolsa-infinita                            # WebM (VP9), MP4 (H.264) e pôster JPG em public/media
 ```
+
+Cada cena ilustra o propósito da página onde aparece; as moedas (juros compostos) ficam na vitrine da página inicial, ligadas às ferramentas.

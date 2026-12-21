@@ -30,7 +30,7 @@ export default async function NewsletterPage() {
   return (
     <>
       <section className="page-head fx-head">
-        <PageCinema name="fluxo-global" />
+        <PageCinema name="edicao-diaria" />
         <div className="container center">
           <span className="eyebrow">Newsletter diária</span>
           <h1>Monixing Daily</h1>

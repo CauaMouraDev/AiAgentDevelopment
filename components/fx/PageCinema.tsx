@@ -9,6 +9,8 @@ export const CINEMA = {
   "rede-neural": "Animação 3D de uma rede neural com pulsos de luz indo da entrada até a resposta",
   "termometro": "Animação 3D de um medidor de medo e ganância com ponteiro oscilando",
   "cofre": "Animação 3D de um cofre com anéis de travamento girando em volta de um escudo",
+  radar: "Animação 3D de um radar varrendo a tela e acendendo pontos coloridos por classe de investimento",
+  "edicao-diaria": "Animação 3D de páginas de uma edição com manchete e gráfico entrando em um envelope",
 } as const;
 export type CinemaName = keyof typeof CINEMA;
 

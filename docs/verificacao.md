@@ -94,6 +94,26 @@ Todos em `tests/referencias.test.ts`, com o esperado calculado de forma independ
 | 8 | /auditoria com contagem gerada pela última execução | ✅ | `scripts/test-report.mjs` → `content/test-report.json` |
 | 8 | Acessibilidade 200%, WebKit, 360/768/1440 px | ⏳ | |
 
+## Animações 3D por seção
+
+Cada cena ilustra o propósito da página (fontes em `media-src/blender/`):
+
+| Página | Cena | Por quê | Status |
+|---|---|---|---|
+| /carteira | anéis de alocação | carteira dividida em classes | ✅ |
+| /agente | rede neural | FinAgent processando a pergunta | ✅ |
+| /indicadores | termômetro | medo e ganância / leitura de indicadores | ✅ |
+| /gestao | cofre | proteger o orçamento | ✅ |
+| /investimentos | candles | preços em movimento | ✅ |
+| /noticias | planeta com arcos | notícias e capital entre mercados | ✅ |
+| /oportunidades | radar (novo) | o "Radar Monixing": pontos por classe (renda fixa, ações, FIIs, cripto) acendem quando o feixe passa | ✅ |
+| /newsletter | edição diária (novo) | páginas com manchete e gráfico entrando no envelope; selo acende a cada entrega | ✅ |
+| início | moedas (juros compostos) | vitrine que leva às ferramentas | ✅ |
+
+Testado (Playwright, build local): vídeo carrega em 1280 e 390 px, sem rolagem lateral, sem erros de página;
+com "reduzir movimento" fica só o pôster. No cabeçalho centralizado da newsletter a cena fica na faixa à direita
+para não ficar atrás do texto.
+
 ## O que não foi possível validar daqui
 
 - Respostas do modelo de linguagem (Groq/Anthropic): host bloqueado no sandbox.
