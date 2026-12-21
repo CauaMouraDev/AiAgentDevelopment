@@ -41,9 +41,21 @@ export function nationalHolidays(y: number): Map<string, string> {
   return m;
 }
 export const holidayName = (s: string) => nationalHolidays(Number(s.slice(0, 4))).get(s) ?? null;
+
+/* Contagem rápida: datas viram números de dia (dias desde 1970-01-01) e os feriados ficam num conjunto por ano. */
+const dayNum = (s: string) => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)) / 86_400_000;
+const holidayDays = new Map<number, Set<number>>();
+function holidaySet(y: number) {
+  let h = holidayDays.get(y);
+  if (!h) { h = new Set([...nationalHolidays(y).keys()].map(dayNum)); holidayDays.set(y, h); }
+  return h;
+}
+const yearOf = (dn: number) => new Date(dn * 86_400_000).getUTCFullYear();
+/** 1970-01-01 foi quinta-feira: (dn + 4) % 7 dá o dia da semana (0 = domingo). */
+const isBusinessDn = (dn: number, y = yearOf(dn)) => { const wd = (((dn + 4) % 7) + 7) % 7; return wd !== 0 && wd !== 6 && !holidaySet(y).has(dn); };
+
 export function isBusinessDay(s: string) {
-  const wd = parseYmd(s).getUTCDay();
-  return wd !== 0 && wd !== 6 && !holidayName(s);
+  return isBusinessDn(dayNum(s), +s.slice(0, 4));
 }
 /** Próximo dia útil (o próprio dia, se já for útil). */
 export function nextBusinessDay(s: string) {
@@ -56,8 +68,12 @@ export function nextBusinessDay(s: string) {
  */
 export function businessDaysBetween(start: string, end: string) {
   if (end <= start) return 0;
-  let n = 0, d = start;
-  while (d < end) { if (isBusinessDay(d)) n++; d = addDaysYmd(d, 1); }
+  const a = dayNum(start), b = dayNum(end);
+  let n = 0, y = +start.slice(0, 4), yEnd = Date.UTC(y + 1, 0, 1) / 86_400_000;
+  for (let d = a; d < b; d++) {
+    if (d >= yEnd) { y++; yEnd = Date.UTC(y + 1, 0, 1) / 86_400_000; }
+    if (isBusinessDn(d, y)) n++;
+  }
   return n;
 }
 /** Data de hoje no fuso de São Paulo (AAAA-MM-DD). */
