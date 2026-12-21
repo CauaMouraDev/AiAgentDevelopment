@@ -85,7 +85,9 @@ Todos em `tests/referencias.test.ts`, com o esperado calculado de forma independ
 | 4 | Contradição /auditoria × home sobre feriados | ✅ | O widget "Bolsas pelo mundo" (`components/pulse/MarketPulse.tsx`) dizia "não considera feriados", mas `lib/market-hours.ts` aplica feriados por regra (o /auditoria estava certo). Rótulo corrigido com a limitação real (Tóquio/Hong Kong só fim de ano; sem sessões extraordinárias). Testes: `tests/market-hours.test.ts` (semana do Natal, Quarta de Cinzas 10/02/2027, horário de verão dos EUA, calendário bancário × negociação em 24/12 e 31/12) |
 | 4 | Relógios: leilão, after-market e sessões especiais | ⏳ | só pré-abertura, contínuo, intervalo e leilão de fechamento modelados |
 | 5.9 | Gestão de risco: "perde no máximo" | ✅ | `components/tools/MarketTools.tsx` agora diz "perda estimada se a ordem for executada no stop" e mostra o cenário de abertura com salto de 5% além do stop (`gapLoss` em `lib/tools.ts`). Testes: stop igual à entrada, alvo invertido, limite do capital sem alavancagem, venda a descoberto |
-| 5 | Demais ferramentas (itens 1–8, 10–12) | ⏳ | |
+| 5.3 | Renda passiva: juro real ≤ 0 | ✅ | Mostrava "R$ ∞". Agora diz que a perpetuidade não tem solução finita e sugere prazo definido. Teste: juro 0 e −1% → infinito; 10 anos a 0% → R$ 600.000 |
+| 5.4 | Monte Carlo: volatilidade zero × juros compostos; semente reproduzível | ✅ | Teste com laço independente (R$ 10 mil + R$ 500/mês, 8% a.a., 10 anos): P5 = P50 = P90 = referência; mesma semente → mesmo P50 |
+| 5 | Demais ferramentas (itens 1, 2, 5–8, 10–12) e o restante de 3, 4 | ⏳ | |
 | 6 | Cinco estudos reproduzíveis | ⏳ | |
 | 7 | Novos módulos (comparador, análise gráfica, simulador histórico…) | ⏳ | |
 | 8 | /auditoria com contagem gerada pela última execução | ✅ | `scripts/test-report.mjs` → `content/test-report.json` |

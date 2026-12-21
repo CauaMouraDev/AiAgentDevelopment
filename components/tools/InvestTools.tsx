@@ -134,7 +134,7 @@ export function PassiveIncomeTool({ cdi, ipca }: Rates) {
       </div>
       <div className="tool-out">
         <Out label="Patrimônio necessário" big hint={pro ? <Formula>{plan === "dep" ? "PV = renda × [1 − (1+i)⁻ⁿ] ÷ i" : "PV = renda ÷ i mensal real"}</Formula> : "para gerar essa renda sem perder poder de compra"}>
-          <Num value={r.target} fmt={R$0} />
+          {Number.isFinite(r.target) ? <Num value={r.target} fmt={R$0} /> : "sem solução finita"}
         </Out>
         <Out label="Tempo até chegar" big tone={Number.isFinite(r.months) ? "up" : "down"}>{months(r.months)}</Out>
         {pro && <>
@@ -143,7 +143,9 @@ export function PassiveIncomeTool({ cdi, ipca }: Rates) {
         </>}
       </div>
       <Verdict tone={Number.isFinite(r.months) ? "good" : "warn"}>
-        {Number.isFinite(r.months)
+        {!Number.isFinite(r.target)
+          ? "Com juro real zero ou negativo, nenhum patrimônio finito paga essa renda para sempre sem encolher: a perpetuidade não tem solução. Use um prazo definido (modo avançado) ou um juro real positivo."
+          : Number.isFinite(r.months)
           ? <>Juntando {R$0(monthly)} por mês, você chega a {R$0(r.target)} em <strong>{months(r.months)}</strong> e passa a receber {R$0(income)} por mês, em valores de hoje.</>
           : "Com esse aporte e esse juro real, a meta não é alcançada. Aumente o aporte, o prazo ou reduza a renda desejada."}
       </Verdict>

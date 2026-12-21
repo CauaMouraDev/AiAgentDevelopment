@@ -131,3 +131,22 @@ test("gestão de risco: perda no stop, salto de abertura, stop igual à entrada,
   const short = positionSize({ capital: 10000, riskPct: 0.01, entry: 20, stop: 21, target: 17 });
   assert.equal(short.long, false); assert.equal(short.rr, 3);
 });
+
+test("Monte Carlo: volatilidade zero reproduz os juros compostos; mesma semente = mesmo resultado", async () => {
+  const { monteCarlo } = await import("../lib/tools");
+  const i = 1.08 ** (1 / 12) - 1; // 8% a.a. efetivos
+  let ref = 10000;
+  for (let t = 1; t <= 120; t++) ref = ref * (1 + i) + 500; // aporte ao fim de cada mês, laço próprio
+  const r = monteCarlo({ initial: 10000, monthly: 500, years: 10, mu: 0.08, vol: 0, goal: 1, paths: 50, seed: 7 })!;
+  cent(r.p5, ref); cent(r.p50, ref); cent(r.p90, ref);
+  const a = monteCarlo({ initial: 10000, monthly: 500, years: 10, mu: 0.08, vol: 0.2, goal: 150000, paths: 500, seed: 11 })!;
+  const b = monteCarlo({ initial: 10000, monthly: 500, years: 10, mu: 0.08, vol: 0.2, goal: 150000, paths: 500, seed: 11 })!;
+  assert.equal(a.p50, b.p50);
+});
+
+test("renda passiva: juro real zero ou negativo não tem perpetuidade finita; com prazo, há solução", async () => {
+  const { passiveIncome } = await import("../lib/tools");
+  assert.equal(passiveIncome({ income: 5000, realRate: 0, current: 0, monthly: 0 }).perpetual, Infinity);
+  assert.equal(passiveIncome({ income: 5000, realRate: -0.01, current: 0, monthly: 0 }).perpetual, Infinity);
+  cent(passiveIncome({ income: 5000, realRate: 0, current: 0, monthly: 0, years: 10 }).depleting!, 600000); // 5.000 × 120
+});
