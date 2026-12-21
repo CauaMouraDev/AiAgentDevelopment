@@ -109,7 +109,7 @@ export function RiskTool() {
       <Verdict tone={!r.validStop ? "warn" : (r.rr ?? 0) >= 2 ? "good" : "info"}>
         {!r.validStop ? "Confira os preços: o stop precisa ficar de um lado da entrada e o alvo do outro." :
           r.qty === 0 ? "Com esse risco, não dá para comprar nem uma unidade do lote escolhido." :
-          <>{r.long ? "Comprando" : "Vendendo a descoberto"} <strong>{r.qty}</strong> ações, você perde no máximo {R$(r.lossMoney)} ({pct(r.lossMoney / capital, 1)} do capital) se der errado.
+          <>{r.long ? "Comprando" : "Vendendo a descoberto"} <strong>{r.qty}</strong> ações, a perda estimada se a ordem for executada no stop é de {R$(r.lossMoney)} ({pct(r.lossMoney / capital, 1)} do capital). O stop não garante o preço: se a ação abrir {pct(r.gapPct, 0)} além dele, a perda iria a cerca de {R$(r.gapLoss)}.
             {r.rr !== null && ` Para cada R$ 1 arriscado, o alvo paga R$ ${num(r.rr, 2)}.`}{r.limitedByCapital && " A quantidade foi limitada pelo capital disponível."}</>}
       </Verdict>
     </Tool>

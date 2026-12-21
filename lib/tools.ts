@@ -131,7 +131,12 @@ export function irr(pv: number, flows: number[]) {
 
 // ───────────────────────── Gestão de risco (trade) ─────────────────────────
 
-export function positionSize(p: { capital: number; riskPct: number; entry: number; stop: number; target?: number | null; lot?: number; winRate?: number | null; costPerTrade?: number }) {
+/**
+ * Tamanho de posição pelo risco. `lossMoney` é a perda ESTIMADA se a ordem for executada exatamente no stop;
+ * `gapLoss` simula a abertura com salto de preço `gapPct` além do stop (o stop não garante o preço). Sem alavancagem:
+ * a quantidade nunca passa do capital.
+ */
+export function positionSize(p: { capital: number; riskPct: number; entry: number; stop: number; target?: number | null; lot?: number; winRate?: number | null; costPerTrade?: number; gapPct?: number }) {
   const lot = Math.max(1, p.lot ?? 1);
   const perShare = Math.abs(p.entry - p.stop);
   const riskMoney = p.capital * p.riskPct;
@@ -144,6 +149,8 @@ export function positionSize(p: { capital: number; riskPct: number; entry: numbe
   const rr = reward !== null && perShare > 0 ? reward / perShare : null;
   const cost = p.costPerTrade ?? 0;
   const lossMoney = qty * perShare + cost * 2;
+  const gapPct = p.gapPct ?? 0.05;
+  const gapLoss = qty * (perShare + p.entry * gapPct) + cost * 2;
   const gainMoney = reward !== null ? qty * reward - cost * 2 : null;
   const w = p.winRate ?? null;
   const expectancyR = rr !== null && w !== null ? w * rr - (1 - w) : null;
@@ -151,7 +158,7 @@ export function positionSize(p: { capital: number; riskPct: number; entry: numbe
   const kelly = rr !== null && w !== null && rr > 0 ? w - (1 - w) / rr : null;
   return {
     qty, perShare, riskMoney, position: qty * p.entry, positionPct: p.capital > 0 ? (qty * p.entry) / p.capital : 0,
-    limitedByCapital, long, rr, lossMoney, gainMoney, expectancyR, breakevenWin, kelly,
+    limitedByCapital, long, rr, lossMoney, gapLoss, gapPct, gainMoney, expectancyR, breakevenWin, kelly,
     validStop: perShare > 0 && (p.target == null || (long ? p.target > p.entry : p.target < p.entry)),
   };
 }

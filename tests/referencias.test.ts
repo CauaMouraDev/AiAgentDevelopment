@@ -117,3 +117,17 @@ test("10. Renda 5.200, gastos 3.830 e parcelas de 520: sobra 850 (1.370 se as pa
   const sem = { ...data, debts: [] } as typeof base;
   assert.equal(diagnose("pessoal", sem, false).totals.leftover, 1370);
 });
+
+test("gestão de risco: perda no stop, salto de abertura, stop igual à entrada, alvo invertido e limite do capital", async () => {
+  const { positionSize } = await import("../lib/tools");
+  const r = positionSize({ capital: 10000, riskPct: 0.01, entry: 20, stop: 19, target: 23 });
+  assert.equal(r.qty, 100); // 100 ÷ (20 − 19)
+  cent(r.lossMoney, 100);
+  cent(r.gapLoss, 100 * (1 + 20 * 0.05)); // abre 5% além do stop
+  assert.equal(positionSize({ capital: 10000, riskPct: 0.01, entry: 20, stop: 20 }).validStop, false);
+  assert.equal(positionSize({ capital: 10000, riskPct: 0.01, entry: 20, stop: 19, target: 18 }).validStop, false);
+  const cap = positionSize({ capital: 1000, riskPct: 0.5, entry: 20, stop: 19.9 });
+  assert.ok(cap.limitedByCapital && cap.qty * 20 <= 1000); // sem alavancagem
+  const short = positionSize({ capital: 10000, riskPct: 0.01, entry: 20, stop: 21, target: 17 });
+  assert.equal(short.long, false); assert.equal(short.rr, 3);
+});

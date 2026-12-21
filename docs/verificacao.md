@@ -84,7 +84,8 @@ Todos em `tests/referencias.test.ts`, com o esperado calculado de forma independ
 | 4 | VALE3 −0,15% (barra) × −0,14% (mapa) | 🟡 | Causa estrutural confirmada no código: barra (`lib/live-snapshot.ts`, cache 5 s) e mapa (`components/MarketMap.tsx` via `withLiveQuotes`, cache 15 s e outro lote de símbolos) faziam consultas separadas ao Yahoo, em instantes diferentes. Correção: o mapa reutiliza a observação da barra (preço, variação e horário) para os papéis em comum. Não confirmado com valores brutos do pregão (Yahoo bloqueado no sandbox); depois que a barra se atualiza no navegador, o mapa mantém o horário da sua leitura, que fica exibido |
 | 4 | Contradição /auditoria × home sobre feriados | ✅ | O widget "Bolsas pelo mundo" (`components/pulse/MarketPulse.tsx`) dizia "não considera feriados", mas `lib/market-hours.ts` aplica feriados por regra (o /auditoria estava certo). Rótulo corrigido com a limitação real (Tóquio/Hong Kong só fim de ano; sem sessões extraordinárias). Testes: `tests/market-hours.test.ts` (semana do Natal, Quarta de Cinzas 10/02/2027, horário de verão dos EUA, calendário bancário × negociação em 24/12 e 31/12) |
 | 4 | Relógios: leilão, after-market e sessões especiais | ⏳ | só pré-abertura, contínuo, intervalo e leilão de fechamento modelados |
-| 5 | Revisão das 12 ferramentas (itens 1–12) | ⏳ | |
+| 5.9 | Gestão de risco: "perde no máximo" | ✅ | `components/tools/MarketTools.tsx` agora diz "perda estimada se a ordem for executada no stop" e mostra o cenário de abertura com salto de 5% além do stop (`gapLoss` em `lib/tools.ts`). Testes: stop igual à entrada, alvo invertido, limite do capital sem alavancagem, venda a descoberto |
+| 5 | Demais ferramentas (itens 1–8, 10–12) | ⏳ | |
 | 6 | Cinco estudos reproduzíveis | ⏳ | |
 | 7 | Novos módulos (comparador, análise gráfica, simulador histórico…) | ⏳ | |
 | 8 | /auditoria com contagem gerada pela última execução | ✅ | `scripts/test-report.mjs` → `content/test-report.json` |
