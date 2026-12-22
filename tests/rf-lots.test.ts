@@ -73,3 +73,30 @@ test("taxa de empate numérica bate com a fórmula fechada e diferencia 'nenhuma
   assert.equal(none.status, "nenhuma");
   assert.equal(solveBreakEven(() => 0).status, "qualquer");
 });
+
+test("tela de resgate: líquido pedido entregue nas duas ordens; FIFO confere com conta independente", () => {
+  const lots = toLots([
+    { date: "2025-04-22", principal: 10000 },
+    { date: "2026-03-23", principal: 5000 },
+    { date: "2026-09-22", principal: 3000 },
+  ]);
+  const m = { cdi: 0.1365, pct: 1.05 };
+  const at = "2026-12-22";
+  const fifo = redeemNet(lots, m, at, 8000, { tax: { regime: "regressivo" }, order: "fifo" });
+  const prop = redeemNet(lots, m, at, 8000, { tax: { regime: "regressivo" }, order: "proporcional" });
+  assert.ok(fifo.ok && prop.ok);
+  assert.ok(Math.abs(fifo.net - 8000) < 0.01 && Math.abs(prop.net - 8000) < 0.01);
+  // FIFO não paga necessariamente menos: o lote antigo tem alíquota menor, mas mais rendimento por real resgatado.
+  // Conta independente do FIFO (só o lote mais antigo): g − 17,5%·(g − g/F) = 8000
+  const F = fac("2025-04-22", at, 1.05);
+  const g = 8000 / (1 - 0.175 * (1 - 1 / F));
+  near(fifo.gross, g, 1e-4);
+  near(fifo.ir, 0.175 * (g - g / F), 1e-4);
+  assert.ok(prop.ir < fifo.ir, "neste caso o proporcional paga menos IR");
+  // FIFO só toca o lote mais antigo (que vale mais de R$ 8 mil líquidos), com alíquota de 17,5% (366–720 dias)
+  assert.equal(fifo.rows.length, 1);
+  assert.equal(fifo.rows[0].irRate, 0.175);
+  // custo conservado: custo que sai + custo que fica = aportado
+  const left = fifo.remaining.reduce((s, l) => s + l.cost, 0);
+  assert.ok(Math.abs(fifo.cost + left - 18000) < 1e-6);
+});

@@ -6,11 +6,12 @@ import { BondTool, LoanTool, PerformanceTool, RiskTool } from "./MarketTools";
 import { ModeProvider, ModeSwitch } from "./kit";
 import { CashVsInstallmentsTool } from "./CashVsInstallments";
 import { CouponTool } from "./CouponTool";
+import { RedeemTool } from "./RedeemTool";
 import { DcfTool, MonteCarloTool, TermStructureTool } from "./ProTools";
 import type { TesouroBond } from "@/lib/tesouro";
 
 const INDEX = [
-  ["renda-fixa", "CDB × LCI"], ["curva", "Curva de juros"], ["renda-passiva", "Renda passiva"], ["monte-carlo", "Monte Carlo"], ["preco-justo", "Preço justo"], ["dcf", "DCF"], ["financiamento", "Financiamento"], ["avista-parcelado", "À vista × parcelado"],
+  ["renda-fixa", "CDB × LCI"], ["resgate", "Resgate parcial"], ["curva", "Curva de juros"], ["renda-passiva", "Renda passiva"], ["monte-carlo", "Monte Carlo"], ["preco-justo", "Preço justo"], ["dcf", "DCF"], ["financiamento", "Financiamento"], ["avista-parcelado", "À vista × parcelado"],
   ["risco", "Gestão de risco"], ["marcacao", "Marcação a mercado"], ["cupons", "Tesouro com cupons"], ["desempenho", "Raio-X de desempenho"],
 ] as const;
 
@@ -38,6 +39,7 @@ export function ToolsBoard({ live, cdiDate, bonds, bondsSource, ...rates }: { cd
       <h2 className="sr-only">Calculadoras</h2>
       <div className="tools" ref={root}>
         <Slot><FixedIncomeTool {...rates} /></Slot>
+        <Slot><RedeemTool cdi={rates.cdi} /></Slot>
         <Slot><TermStructureTool bonds={bonds} source={bondsSource} ipca={rates.ipca} /></Slot>
         <Slot><PassiveIncomeTool {...rates} /></Slot>
         <Slot><MonteCarloTool /></Slot>
