@@ -6,7 +6,7 @@ export const CINEMA = {
   "juros-compostos": "Animação 3D de pilhas de moedas douradas crescendo, com moedas caindo",
   "fluxo-global": "Animação 3D de um planeta com arcos de luz ligando mercados",
   "carteira-aneis": "Animação 3D de anéis metálicos divididos em fatias coloridas girando em volta de um núcleo, como uma carteira dividida em classes",
-  "rede-neural": "Animação 3D de uma rede neural com pulsos de luz indo da entrada até a resposta",
+  "abaco-neural": "Animação 3D de um ábaco que se move sozinho: as contas acendem e lançam sinapses de luz entre as hastes, como uma rede neural fazendo contas",
   "termometro": "Animação 3D de um medidor de medo e ganância com ponteiro oscilando",
   "cofre": "Animação 3D de um cofre com anéis de travamento girando em volta de um escudo",
   radar: "Animação 3D de um radar varrendo a tela e acendendo pontos coloridos por classe de investimento",
@@ -17,7 +17,7 @@ export type CinemaName = keyof typeof CINEMA;
 /** Vídeo 3D de fundo no cabeçalho da página: fica à direita, sob um degradê que mantém o texto legível. */
 export function PageCinema({ name }: { name: CinemaName }) {
   return (
-    <div className="pc" aria-hidden="true">
+    <div className="pc" data-scene={name} aria-hidden="true">
       <CinemaLoop name={name} label={CINEMA[name]} className="pc-video" />
     </div>
   );

@@ -2698,3 +2698,9 @@ html[data-motion="off"] .rv { opacity: 1; transform: none; }
 .rv-month label { display: grid; gap: 4px; font-size: .8rem; color: var(--text-muted); min-width: 0; }
 .rv-month input { width: 100%; min-width: 0; }
 .rv-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+/* FinAgent: texto à esquerda e ábaco inteiro à direita */
+@media (min-width: 861px) {
+  .agent-page-head { min-height: 400px; }
+  .agent-page-head .lead-sm { max-width: 46ch; }
+  .pc[data-scene="abaco-neural"] .pc-video { object-position: center 35%; }
+}

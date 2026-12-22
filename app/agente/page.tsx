@@ -13,7 +13,7 @@ export default function AgentPage() {
   return (
     <>
     <section className="page-head fx-head agent-page-head">
-      <PageCinema name="rede-neural" />
+      <PageCinema name="abaco-neural" />
       <div className="container">
         <span className="eyebrow">Agente de IA</span>
         <div className="agent-head">

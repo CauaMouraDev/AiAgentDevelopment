@@ -9,14 +9,14 @@ Ilustrações: não representam cotações reais.
 | Juros sobre juros (moedas) | `scene_coins.py` | `public/media/juros-compostos.*` |
 | Capital sem fronteiras (planeta) | `scene_globe.py` | `public/media/fluxo-global.*` |
 | Anéis de alocação (carteira) | `scene_rings.py` | `public/media/carteira-aneis.*` (cabeçalho de /carteira) |
-| Rede neural (FinAgent) | `scene_neural.py` | `public/media/rede-neural.*` (cabeçalho de /agente) |
+| O ábaco que pensa (hastes = camadas, contas = neurônios que acendem e lançam sinapses) | `scene_finagent.py` | `public/media/abaco-neural.*` (cabeçalho de /agente) |
 | Termômetro (indicadores) | `scene_gauge.py` | `public/media/termometro.*` (cabeçalho de /indicadores) |
 | Cofre com escudo (gestão) | `scene_vault.py` | `public/media/cofre.*` (cabeçalho de /gestao) |
 | Radar de oportunidades (feixe acende pontos por classe: renda fixa, ações, FIIs, cripto) | `scene_radar.py` | `public/media/radar.*` (cabeçalho de /oportunidades) |
 | Edição diária (páginas entrando no envelope) | `scene_edition.py` | `public/media/edicao-diaria.*` (cabeçalho de /newsletter) |
 
 As cenas nos cabeçalhos das páginas são ilustrações decorativas (`aria-hidden`), não dados; com "reduzir movimento"
-fica só o pôster. `MX_RES_PCT=75` renderiza em 960×540 (usado em rede neural, termômetro, cofre, radar e edição diária).
+fica só o pôster. `MX_RES_PCT=75` renderiza em 960×540 (usado em FinAgent, termômetro, cofre, radar e edição diária).
 
 Cada cena tem 96 quadros (4 s a 24 fps, 1280×720) e fecha um loop perfeito.
 
