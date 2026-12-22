@@ -233,6 +233,7 @@ const GROQ_NOTE =
   "OBRIGATÓRIO: qualquer valor de rendimento, IR, simulação, comparação, taxa ou cotação deve vir de uma ferramenta; " +
   "nunca calcule de cabeça, mesmo que peçam resposta curta. Copie os números e a alíquota exatamente como a ferramenta devolveu. " +
   "Não mostre ao usuário os nomes internos das ferramentas (ex.: calcular_juros_compostos); descreva o que faz em linguagem simples. " +
+  "Responda sempre em português do Brasil. " +
   "Escreva contas em texto simples (ex.: 5.000 × 1,1256² = R$ 6.334,65), nunca em LaTeX nem entre \\[ \\]. " +
   "1 ano = 365 dias = 17,5% de IR. " +
   "Para quanto rende UMA aplicação (X% do CDI, CDI + spread, prefixado) use simular_renda_fixa; para comparar aplicações use comparar_renda_fixa; calcular_juros_compostos é para projeções com aportes. Nunca passe 13,65 × 1,10 como taxa anual. " +
@@ -275,6 +276,11 @@ function recentHistory(history: Anthropic.Beta.BetaMessageParam[]): GroqMessage[
 const NEEDS_TOOL =
   /selic|cdi|ipca|infla|poupan|rend[ea]|render|rentab|juros|simul|aplica|cota[çc]|pre[çc]o d|d[óo]lar|bitcoin|cripto|a[çc][õo]es|\ba[çc][ãa]o\b|\bfiis?\b|tesouro|\bcdb|\blci|\blca|ibov|not[íi]cia|\b[A-Z]{4}\d{1,2}\b/i;
 
+/** Pergunta de conceito, sem número: a resposta pode sair sem ferramenta ("o que é inflação implícita?"). */
+const CONCEPT = /^\s*(o que (é|e|são|sao|significa)|(me )?expli(que|ca)|como funciona|qual (é |e )?a diferen[çc]a|por ?qu[eê]|defin)/i;
+const NOW = /hoje|agora|atual|esta semana|este m[êe]s|\b[A-Z]{4}\d{1,2}\b/;
+export const mustUseTool = (q: string) => NEEDS_TOOL.test(q) && !(CONCEPT.test(q) && !/\d/.test(q) && !NOW.test(q));
+
 /** Mesmo loop de ferramentas do FinAgent, usando o Groq. */
 async function runAgentGroq(
   history: Anthropic.Beta.BetaMessageParam[],
@@ -289,23 +295,34 @@ async function runAgentGroq(
   let waits = 0;
 
   const lastUser = history.at(-1);
-  const forceTool = typeof lastUser?.content === "string" && NEEDS_TOOL.test(lastUser.content);
+  let forceTool = typeof lastUser?.content === "string" && mustUseTool(lastUser.content);
 
   for (let iteration = 0; iteration < MAX_ITERATIONS; iteration++) {
     let out: Awaited<ReturnType<typeof groqStream>>;
+    // Com ferramenta obrigatória o texto fica retido até o fim: se o modelo não chamar nenhuma, o Groq encerra o
+    // stream com erro e a tentativa é descartada sem a pessoa ver uma resposta pela metade.
+    const forced = iteration === 0 && forceTool;
+    let held = "";
     try {
       out = await groqStream(
         {
           messages,
           tools: GROQ_TOOLS,
-          tool_choice: iteration === 0 && forceTool ? "required" : "auto",
+          tool_choice: forced ? "required" : "auto",
           max_tokens: 4000,
           temperature: 0.2,
         },
-        (delta) => emit({ type: "text", text: delta }),
+        (delta) => { if (forced) held += delta; else emit({ type: "text", text: delta }); },
         signal,
       );
+      if (held) emit({ type: "text", text: held });
     } catch (err) {
+      // Modelo não chamou a ferramenta obrigatória: tenta de novo, uma vez, deixando a escolha com ele.
+      if (forced && err instanceof GroqError && (err.status === 500 || err.status === 400) && !signal?.aborted) {
+        forceTool = false;
+        iteration--;
+        continue;
+      }
       // Cota por minuto esgotada: espera o tempo indicado pelo Groq e tenta de novo (até GROQ_MAX_WAITS vezes).
       const wait = err instanceof GroqError ? err.retryAfter : null;
       if (wait === null || wait > GROQ_MAX_WAIT_S || waits >= GROQ_MAX_WAITS || signal?.aborted) throw err;

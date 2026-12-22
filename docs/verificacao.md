@@ -114,9 +114,16 @@ Testado (Playwright, build local): vídeo carrega em 1280 e 390 px, sem rolagem 
 com "reduzir movimento" fica só o pôster. No cabeçalho centralizado da newsletter a cena fica na faixa à direita
 para não ficar atrás do texto.
 
+## Publicação de 22/12/2026 e verificação no ar
+
+- Produção no commit `439c338`: 10 páginas abertas em 1280 e 390 px, sem erro de JavaScript; cenas 3D carregam.
+- FinAgent real: "R$ 10.000 em CDB de 110% do CDI por 730 dias" → bruto R$ 13.251,03, IR R$ 487,65, líquido R$ 12.763,38 (33 números conferidos, 0 sem origem). ✅
+- Defeito achado no ar: "O que é inflação implícita?" respondia e terminava em erro. A pergunta obrigava o uso de ferramenta e o Groq encerra o stream com erro quando o modelo não chama nenhuma. Corrigido (conceito sem número não obriga; se ainda ocorrer, tenta de novo sem mostrar o rascunho). `tests/agent-groq.test.ts` falha no código antigo e passa no novo. ✅
+- Defeito achado no ar: páginas estouravam a largura em 320/360 px e o botão do menu ficava cortado; em /investimentos, também em 390 px (volume financeiro). Corrigido e medido em 320, 360 e 390 px com dados reais. ✅
+
 ## O que não foi possível validar daqui
 
-- Respostas do modelo de linguagem (Groq/Anthropic): host bloqueado no sandbox.
+- Respostas do modelo de linguagem no sandbox (host bloqueado); amostras conferidas direto em produção em 22/12/2026.
 - Fontes B3, Yahoo, Olinda/BCB, Tesouro Direto, Planalto: hosts bloqueados no sandbox; validar numa prévia.
 
 ## Reversão
