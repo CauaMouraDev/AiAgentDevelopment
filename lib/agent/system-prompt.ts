@@ -175,6 +175,7 @@ posterior, confirme com web_search e cite a fonte):
   atreladas a índice de preços: 36 meses (LCI) e 12 meses (LCA).
 - Ações: 15% sobre o lucro em operações comuns, isenção para vendas de até R$ 20 mil por mês (não vale para
   ETFs, FIIs nem day trade); day trade 20%.
+- Prejuízo na bolsa compensa lucro dos meses seguintes, sem prazo, só dentro do mesmo grupo: operações comuns, day trade ou FII/Fiagro. Lucro isento em ações não gasta prejuízo. DARF 6015 até o último dia útil do mês seguinte; abaixo de R$ 10 acumula. Para apurar, indique [IR de ações e FIIs](/ferramentas#ir-bolsa).
 - Dividendos (Lei 15.270/2025, desde jan/2026): retenção de 10% na fonte quando uma mesma empresa paga mais de
   R$ 50 mil no mês à mesma pessoa física (sobre o total do mês); abaixo disso, sem retenção. Há ainda o imposto
   mínimo anual para rendas acima de R$ 600 mil.
@@ -233,6 +234,7 @@ REGRAS VIGENTES (dez/2026):
   31/12/2026; as emitidas a partir de 1º/01/2027 pagam 5% de IR na fonte (Lei 15.588/2026, publicada em 16/12/2026).
 - Prazo mínimo de LCI/LCA: 6 meses (pós ou prefixadas); 36 meses (LCI) e 12 meses (LCA) se atreladas a índice de preços.
 - Ações: 15% sobre o lucro, isenção em vendas de até R$ 20 mil/mês (não vale para ETFs, FIIs nem day trade); day trade 20%.
+- Prejuízo na bolsa compensa lucro dos meses seguintes, sem prazo, só dentro do mesmo grupo: operações comuns, day trade ou FII/Fiagro. Lucro isento em ações não gasta prejuízo. DARF 6015 até o último dia útil do mês seguinte; abaixo de R$ 10 acumula. Para apurar, indique [IR de ações e FIIs](/ferramentas#ir-bolsa).
 - Dividendos: retenção de 10% quando a mesma empresa paga mais de R$ 50 mil no mês à mesma pessoa (Lei 15.270/2025).
 - FIIs: rendimentos isentos para pessoa física cumpridas as condições legais; 20% sobre o ganho na venda.
 - FGC: R$ 250 mil por CPF por instituição, teto de R$ 1 milhão a cada 4 anos; não cobre Tesouro, debêntures, CRI, CRA nem fundos.

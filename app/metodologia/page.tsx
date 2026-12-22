@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getMacroIndicators } from "@/lib/market";
+import { TAX_RULES } from "@/lib/tax-rules";
+
+const dmy = (s: string) => s.split("-").reverse().join("/");
 
 export const revalidate = 3600;
 
@@ -96,12 +99,19 @@ export default async function MetodologiaPage() {
           </ul>
 
           <h2 id="impostos">3. Regras tributárias usadas</h2>
-          <ul>
-            <li>IR regressivo da renda fixa (Lei 11.033/2004), por dias corridos: 22,5% até 180 dias, 20% de 181 a 360, 17,5% de 361 a 720, 15% acima de 720.</li>
-            <li>IOF regressivo nos resgates antes de 30 dias (Decreto 6.306/2007): de 96% do rendimento no 1º dia a 3% no 29º; zero a partir do 30º. Ordem: bruto → IOF → IR sobre (bruto − IOF) → líquido. O capital nunca é tributado.</li>
-            <li>LCI, LCA, CRI, CRA: isentos para pessoa física quando emitidos até 31/12/2026; alíquota de 5% para os emitidos a partir de 1º/01/2027 (Lei 15.588/2026). O critério é a data de emissão do título, não a data de compra.</li>
-            <li>Debêntures incentivadas (Lei 12.431/2011) e poupança: isentas para pessoa física.</li>
-          </ul>
+          <p>A regra que vale é a da data do fato (emissão do título, resgate ou venda), não a de hoje. O capital aplicado nunca é tributado; na renda fixa a ordem é bruto → IOF → IR sobre (bruto − IOF) → líquido.</p>
+          <div className="table-wrap" tabIndex={0} role="region" aria-label="Regras tributárias por vigência">
+            <table>
+              <thead><tr><th>Aplicação</th><th>Regra usada</th><th>Vigência</th><th>Norma</th></tr></thead>
+              <tbody>
+                {TAX_RULES.map((r) => (
+                  <tr key={r.id}><td>{r.subject}</td><td>{r.rule}</td><td>{r.from || r.to ? `${r.basis} ${r.to ? `até ${dmy(r.to)}` : `a partir de ${dmy(r.from!)}`}` : "em vigor"}</td><td className="dim">{r.law}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="dim">Conferência: regras confirmadas em mais de uma fonte pública em 22/12/2026; ainda não lemos o texto oficial consolidado de cada norma. A Receita Federal ainda vai regulamentar a Lei 15.588/2026. Confirme com um contador antes de pagar imposto.</p>
+          <p id="ir-bolsa">IR da bolsa, mês a mês: <F>base = max(0, lucro tributável − prejuízo acumulado da mesma gaveta)</F>, com três gavetas separadas (operações comuns, day trade, FII/Fiagro). O lucro isento em ações não gasta prejuízo guardado. O IR retido na fonte pela corretora não entra na conta.</p>
 
           <h2 id="proprios">4. Índices próprios da Monixing (não são indicadores oficiais)</h2>
           <ul>

@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Markdown } from "@/components/Markdown";
@@ -16,15 +17,32 @@ export const metadata: Metadata = {
   description: "Edição diária completa: números do mercado e todas as notícias de economia, juros, câmbio, bolsa, FIIs e cripto, com links para as fontes.",
 };
 
+/** A edição é gerada pela IA na primeira leitura do dia: carrega à parte para não segurar o resto da página. */
+async function Edition() {
+  const edition: Newsletter | null = await getDailyNewsletter().catch((err) => {
+    console.error("Newsletter unavailable", err);
+    return null;
+  });
+  return edition ? (
+              <article className="card">
+                <p className="dim">Edição de {edition.date.split("-").reverse().join("/")} · gerada em {fmtDateTime(edition.generatedAt)}</p>
+                <Markdown>{edition.markdown}</Markdown>
+                {edition.sources.length > 0 && (
+                  <>
+                    <h2 className="h3" style={{ marginTop: 24 }}>Notícias citadas</h2>
+                    <ul className="dim" style={{ paddingLeft: "1.2em" }}>
+                      {edition.sources.map((s) => <li key={s.url}><a href={s.url} target="_blank" rel="noopener noreferrer">{s.title}</a></li>)}
+                    </ul>
+                  </>
+                )}
+              </article>
+            ) : (
+              <p className="notice">A edição de hoje ainda não está disponível. Enquanto isso, veja as manchetes ao lado.</p>
+            );
+}
+
 export default async function NewsletterPage() {
-  const [editionResult, news] = await Promise.all([
-    getDailyNewsletter().catch((err) => {
-      console.error("Newsletter unavailable", err);
-      return null;
-    }),
-    getNews().catch(() => null),
-  ]);
-  const edition: Newsletter | null = editionResult;
+  const news = await getNews().catch(() => null);
   const headlines = news ? pickHeadlines(news.items, 10) : [];
 
   return (
@@ -44,22 +62,9 @@ export default async function NewsletterPage() {
       <section className="section-tight">
         <div className="container newsletter-layout" id="edicao">
           <div>
-            {edition ? (
-              <article className="card">
-                <p className="dim">Edição de {edition.date.split("-").reverse().join("/")} · gerada em {fmtDateTime(edition.generatedAt)}</p>
-                <Markdown>{edition.markdown}</Markdown>
-                {edition.sources.length > 0 && (
-                  <>
-                    <h2 className="h3" style={{ marginTop: 24 }}>Notícias citadas</h2>
-                    <ul className="dim" style={{ paddingLeft: "1.2em" }}>
-                      {edition.sources.map((s) => <li key={s.url}><a href={s.url} target="_blank" rel="noopener noreferrer">{s.title}</a></li>)}
-                    </ul>
-                  </>
-                )}
-              </article>
-            ) : (
-              <p className="notice">A edição de hoje ainda não está disponível. Enquanto isso, veja as manchetes ao lado.</p>
-            )}
+            <Suspense fallback={<p className="notice" role="status">Preparando a edição de hoje. A primeira leitura do dia pode levar alguns segundos.</p>}>
+              <Edition />
+            </Suspense>
           </div>
           <aside className="card">
             <span className="eyebrow">Ao vivo</span>

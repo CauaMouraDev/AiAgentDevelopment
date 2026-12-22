@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { plainMath } from "@/lib/plain-math";
 import { Markdown } from "./Markdown";
 import { IconFerramenta } from "./brand/Icons";
 import { CalcCard, PREFILL_KEY, type RFCalcData } from "./chat/CalcCard";
@@ -302,7 +303,7 @@ export function Chat({ compact = false }: { compact?: boolean }) {
                         </>
                       ) : (
                         <>
-                          <Markdown>{plain(m.content)}</Markdown>
+                          <Markdown>{plainMath(plain(m.content))}</Markdown>
                           {m.check && m.check.checked > 0 && <CheckNote check={m.check} />}
                         </>
                       )}

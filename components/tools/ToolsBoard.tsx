@@ -7,12 +7,13 @@ import { ModeProvider, ModeSwitch } from "./kit";
 import { CashVsInstallmentsTool } from "./CashVsInstallments";
 import { CouponTool } from "./CouponTool";
 import { RedeemTool } from "./RedeemTool";
+import { StockTaxTool } from "./StockTaxTool";
 import { DcfTool, MonteCarloTool, TermStructureTool } from "./ProTools";
 import type { TesouroBond } from "@/lib/tesouro";
 
 const INDEX = [
   ["renda-fixa", "CDB × LCI"], ["resgate", "Resgate parcial"], ["curva", "Curva de juros"], ["renda-passiva", "Renda passiva"], ["monte-carlo", "Monte Carlo"], ["preco-justo", "Preço justo"], ["dcf", "DCF"], ["financiamento", "Financiamento"], ["avista-parcelado", "À vista × parcelado"],
-  ["risco", "Gestão de risco"], ["marcacao", "Marcação a mercado"], ["cupons", "Tesouro com cupons"], ["desempenho", "Raio-X de desempenho"],
+  ["ir-bolsa", "IR de ações e FIIs"], ["risco", "Gestão de risco"], ["marcacao", "Marcação a mercado"], ["cupons", "Tesouro com cupons"], ["desempenho", "Raio-X de desempenho"],
 ] as const;
 
 /** Cada calculadora num limite de Suspense: o React prepara (hidrata) uma por vez e libera o navegador entre elas. */
@@ -47,6 +48,7 @@ export function ToolsBoard({ live, cdiDate, bonds, bondsSource, ...rates }: { cd
         <Slot><DcfTool {...rates} /></Slot>
         <Slot><LoanTool /></Slot>
         <Slot><CashVsInstallmentsTool cdi={rates.cdi} ipca={rates.ipca} cdiLive={live} cdiDate={cdiDate} /></Slot>
+        <Slot><StockTaxTool /></Slot>
         <Slot><RiskTool /></Slot>
         <Slot><BondTool {...rates} /></Slot>
         <Slot><CouponTool bonds={bonds} source={bondsSource} cdi={rates.cdi} ipca={rates.ipca} /></Slot>

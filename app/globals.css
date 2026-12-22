@@ -2690,3 +2690,11 @@ html[data-motion="off"] .rv { opacity: 1; transform: none; }
   .race-ctrls { grid-template-columns: minmax(0, 1fr); }
   .race-chips, .race-pcts { flex-wrap: wrap; }
 }
+
+/* IR de ações e FIIs: um bloco por mês */
+.rv-months { display: grid; gap: 12px; margin-top: 12px; }
+.rv-month { border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 12px 12px; margin: 0; min-width: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 10px 14px; align-items: start; }
+.rv-month legend { padding: 0 6px; font-family: var(--font-mono); font-size: .84rem; color: var(--accent); }
+.rv-month label { display: grid; gap: 4px; font-size: .8rem; color: var(--text-muted); min-width: 0; }
+.rv-month input { width: 100%; min-width: 0; }
+.rv-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
