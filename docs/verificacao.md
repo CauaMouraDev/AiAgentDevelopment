@@ -102,7 +102,7 @@ Cada cena ilustra o propósito da página (fontes em `media-src/blender/`):
 | Página | Cena | Por quê | Status |
 |---|---|---|---|
 | /carteira | anéis de alocação | carteira dividida em classes | ✅ |
-| /agente | ábaco que pensa (substituiu a rede neural em 22/12) | a primeira máquina de calcular dinheiro funcionando como rede neural: o FinAgent pensa e mostra a conta | ✅ |
+| /agente | robô assistente (substituiu o ábaco, que não foi entendido) | dúvida de dinheiro chega, a IA lê e devolve resolvida e organizada | ✅ |
 | /indicadores | termômetro | medo e ganância / leitura de indicadores | ✅ |
 | /gestao | cofre | proteger o orçamento | ✅ |
 | /investimentos | candles | preços em movimento | ✅ |

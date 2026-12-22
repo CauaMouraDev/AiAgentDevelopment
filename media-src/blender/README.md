@@ -9,7 +9,7 @@ Ilustrações: não representam cotações reais.
 | Juros sobre juros (moedas) | `scene_coins.py` | `public/media/juros-compostos.*` |
 | Capital sem fronteiras (planeta) | `scene_globe.py` | `public/media/fluxo-global.*` |
 | Anéis de alocação (carteira) | `scene_rings.py` | `public/media/carteira-aneis.*` (cabeçalho de /carteira) |
-| O ábaco que pensa (hastes = camadas, contas = neurônios que acendem e lançam sinapses) | `scene_finagent.py` | `public/media/abaco-neural.*` (cabeçalho de /agente) |
+| Robô assistente com a identidade do site (contas com dúvida chegam, ele lê, resolve e empilha; precisa de `pip install fonttools` e de `node_modules` para as fontes) | `scene_robot.py` | `public/media/robo-assistente.*` (cabeçalho de /agente) |
 | Termômetro (indicadores) | `scene_gauge.py` | `public/media/termometro.*` (cabeçalho de /indicadores) |
 | Cofre com escudo (gestão) | `scene_vault.py` | `public/media/cofre.*` (cabeçalho de /gestao) |
 | Radar de oportunidades (feixe acende pontos por classe: renda fixa, ações, FIIs, cripto) | `scene_radar.py` | `public/media/radar.*` (cabeçalho de /oportunidades) |

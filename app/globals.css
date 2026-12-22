@@ -2698,9 +2698,15 @@ html[data-motion="off"] .rv { opacity: 1; transform: none; }
 .rv-month label { display: grid; gap: 4px; font-size: .8rem; color: var(--text-muted); min-width: 0; }
 .rv-month input { width: 100%; min-width: 0; }
 .rv-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
-/* FinAgent: texto à esquerda e ábaco inteiro à direita */
+/* FinAgent: texto à esquerda e cena inteira à direita */
 @media (min-width: 861px) {
   .agent-page-head { min-height: 400px; }
   .agent-page-head .lead-sm { max-width: 46ch; }
-  .pc[data-scene="abaco-neural"] .pc-video { object-position: center 35%; }
+  .pc[data-scene="robo-assistente"] .pc-video { object-position: center 35%; }
+}
+/* No celular a cena ganha faixa própria, abaixo do texto */
+@media (max-width: 860px) {
+  .agent-page-head { padding-bottom: calc(56.25vw + 4px); }
+  .agent-page-head .pc { inset: auto 0 0 0; width: 100%; height: 56.25vw; }
+  .pc[data-scene="robo-assistente"] .pc-video { opacity: 0.95; object-position: center; -webkit-mask-image: linear-gradient(180deg, transparent, #000 10%, #000 88%, transparent); mask-image: linear-gradient(180deg, transparent, #000 10%, #000 88%, transparent); }
 }

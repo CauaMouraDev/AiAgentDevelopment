@@ -6,7 +6,7 @@ export const CINEMA = {
   "juros-compostos": "Animação 3D de pilhas de moedas douradas crescendo, com moedas caindo",
   "fluxo-global": "Animação 3D de um planeta com arcos de luz ligando mercados",
   "carteira-aneis": "Animação 3D de anéis metálicos divididos em fatias coloridas girando em volta de um núcleo, como uma carteira dividida em classes",
-  "abaco-neural": "Animação 3D de um ábaco que se move sozinho: as contas acendem e lançam sinapses de luz entre as hastes, como uma rede neural fazendo contas",
+  "robo-assistente": "Animação 3D do robô do FinAgent, com a engrenagem da Monixing no peito, lendo contas com dúvida, marcando cada uma como resolvida e empilhando tudo em ordem",
   "termometro": "Animação 3D de um medidor de medo e ganância com ponteiro oscilando",
   "cofre": "Animação 3D de um cofre com anéis de travamento girando em volta de um escudo",
   radar: "Animação 3D de um radar varrendo a tela e acendendo pontos coloridos por classe de investimento",
