@@ -101,7 +101,7 @@ Cada cena ilustra o propósito da página (fontes em `media-src/blender/`):
 
 | Página | Cena | Por quê | Status |
 |---|---|---|---|
-| /carteira | anéis de alocação | carteira dividida em classes | ✅ |
+| /carteira | carteira em fatias (recriação em 1600×900 da animação enviada pelo dono, 23/12) | carteira dividida em classes, com etiquetas e sem percentuais (ilustrativa) | ✅ |
 | /agente | robô assistente (substituiu o ábaco, que não foi entendido) | dúvida de dinheiro chega, a IA lê e devolve resolvida e organizada | ✅ |
 | /indicadores | termômetro | medo e ganância / leitura de indicadores | ✅ |
 | /gestao | cofre | proteger o orçamento | ✅ |

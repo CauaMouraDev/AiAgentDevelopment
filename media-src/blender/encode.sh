@@ -3,7 +3,7 @@
 set -e
 src="$1"; name="$2"; dst="$(cd "$(dirname "$0")/../.." && pwd)/public/media"
 mkdir -p "$dst"
-ffmpeg -y -loglevel error -framerate 24 -i "$src/f%04d.png" -c:v libvpx-vp9 -crf 42 -b:v 0 -row-mt 1 -deadline good -cpu-used 2 -pix_fmt yuv420p -an "$dst/$name.webm"
-ffmpeg -y -loglevel error -framerate 24 -i "$src/f%04d.png" -c:v libx264 -crf 27 -preset slow -pix_fmt yuv420p -movflags +faststart -an "$dst/$name.mp4"
+ffmpeg -y -loglevel error -framerate 24 -i "$src/f%04d.png" -c:v libvpx-vp9 -crf "${VP9_CRF:-42}" -b:v 0 -g 240 -row-mt 1 -deadline good -cpu-used 2 -pix_fmt yuv420p -an "$dst/$name.webm"
+ffmpeg -y -loglevel error -framerate 24 -i "$src/f%04d.png" -c:v libx264 -crf "${X264_CRF:-27}" -preset slow -pix_fmt yuv420p -movflags +faststart -an "$dst/$name.mp4"
 ffmpeg -y -loglevel error -i "$src/f0001.png" -q:v 4 "$dst/$name.jpg"
 ls -la "$dst/$name".*

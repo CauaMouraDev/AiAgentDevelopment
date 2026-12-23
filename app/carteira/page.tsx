@@ -32,8 +32,8 @@ export default async function CarteiraPage() {
 
   return (
     <>
-      <section className="page-head fx-head">
-        <PageCinema name="carteira-aneis" />
+      <section className="page-head fx-head wallet-page-head">
+        <PageCinema name="carteira-fatias" />
         <div className="container">
           <span className="eyebrow">Planejamento</span>
           <h1>Monte sua carteira</h1>

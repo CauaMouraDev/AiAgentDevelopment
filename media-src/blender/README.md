@@ -8,7 +8,7 @@ Ilustrações: não representam cotações reais.
 | Bolsa em movimento (candles) | `scene_candles.py` | `public/media/bolsa-infinita.*` |
 | Juros sobre juros (moedas) | `scene_coins.py` | `public/media/juros-compostos.*` |
 | Capital sem fronteiras (planeta) | `scene_globe.py` | `public/media/fluxo-global.*` |
-| Anéis de alocação (carteira) | `scene_rings.py` | `public/media/carteira-aneis.*` (cabeçalho de /carteira) |
+| Carteira em fatias (recriação em 1600×900 da animação enviada pelo dono; metal com varredura holográfica, etiquetas e engrenagem da Monixing) | `scene_wallet.py` | `public/media/carteira-fatias.*` (cabeçalho de /carteira) |
 | Robô assistente com a identidade do site (contas com dúvida chegam, ele lê, resolve e empilha; precisa de `pip install fonttools` e de `node_modules` para as fontes) | `scene_robot.py` | `public/media/robo-assistente.*` (cabeçalho de /agente) |
 | Termômetro (indicadores) | `scene_gauge.py` | `public/media/termometro.*` (cabeçalho de /indicadores) |
 | Cofre com escudo (gestão) | `scene_vault.py` | `public/media/cofre.*` (cabeçalho de /gestao) |
