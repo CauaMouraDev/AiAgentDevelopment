@@ -32,3 +32,6 @@ python3.13 -m venv venv && ./venv/bin/pip install bpy==5.3.1   # Blender oficial
 ```
 
 Cada cena ilustra o propósito da página onde aparece; as moedas (juros compostos) ficam na vitrine da página inicial, ligadas às ferramentas.
+
+O pôster é o primeiro quadro do vídeo. Em `encaixe-certo` (56), `calculadora` (72), `bolso-consertado` (100) e `escada-saber` (70) o ciclo
+foi girado antes de codificar, para começar no quadro indicado: assim quem usa "reduzir movimento" vê o desfecho da cena.
