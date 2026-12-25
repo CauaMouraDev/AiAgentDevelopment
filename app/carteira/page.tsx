@@ -32,7 +32,7 @@ export default async function CarteiraPage() {
 
   return (
     <>
-      <section className="page-head fx-head wallet-page-head">
+      <section className="page-head fx-head scene-head">
         <PageCinema name="carteira-fatias" />
         <div className="container">
           <span className="eyebrow">Planejamento</span>

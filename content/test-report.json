@@ -1,7 +1,7 @@
 {
-  "executadoEm": "2026-12-23T18:06:37.842Z",
+  "executadoEm": "2026-12-25T00:35:11.732Z",
   "fuso": "America/Sao_Paulo",
-  "commitBase": "96ea882",
+  "commitBase": "ba7c307",
   "alteracoesLocaisNaoCommitadas": true,
   "comando": "node --import tsx --test tests/*.test.ts",
   "arquivos": 16,

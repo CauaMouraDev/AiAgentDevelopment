@@ -103,17 +103,18 @@ Cada cena ilustra o propósito da página (fontes em `media-src/blender/`):
 |---|---|---|---|
 | /carteira | carteira em fatias (recriação em 1600×900 da animação enviada pelo dono, 23/12) | carteira dividida em classes, com etiquetas e sem percentuais (ilustrativa) | ✅ |
 | /agente | robô assistente (substituiu o ábaco, que não foi entendido) | dúvida de dinheiro chega, a IA lê e devolve resolvida e organizada | ✅ |
-| /indicadores | termômetro | medo e ganância / leitura de indicadores | ✅ |
-| /gestao | cofre | proteger o orçamento | ✅ |
-| /investimentos | candles | preços em movimento | ✅ |
-| /noticias | planeta com arcos | notícias e capital entre mercados | ✅ |
-| /oportunidades | radar (novo) | o "Radar Monixing": pontos por classe (renda fixa, ações, FIIs, cripto) acendem quando o feixe passa | ✅ |
-| /newsletter | edição diária (novo) | páginas com manchete e gráfico entrando no envelope; selo acende a cada entrega | ✅ |
+| /investimentos | O encaixe certo: opções de formatos diferentes testadas em "Seu objetivo" (25/12) | encontrar o investimento que serve ao objetivo; opções sem nome de produto, para não tratar nenhuma classe como errada | ✅ |
+| /noticias | Notícias que mexem com o mundo: cartões por assunto orbitam o globo e mandam sinais (25/12) | o que está mexendo com o mercado; só assuntos, nenhuma manchete inventada | ✅ |
+| /indicadores | Do zero ao avançado: escada que sai de um livro até o capelo (25/12) | aprender finanças por etapas | ✅ |
+| /ferramentas | A conta na sua frente: calculadora resolve 1000 × 1,1 = R$ 1.100 (25/12) | ferramentas de cálculo; a conta exibida é verdadeira | ✅ |
+| /gestao | Bolso furado que a engrenagem da Monixing conserta (25/12) | conserte o seu bolso: estancar o vazamento antes de acumular | ✅ |
+| /newsletter | A edição de todo dia: a folha sai do envelope e o relógio dá a volta (25/12) | edição diária entregue ao leitor | ✅ |
+| /oportunidades | O que está no radar: a varredura faz surgir cada classe (25/12) | ativos acompanhados; alturas decorativas, sem sentido de retorno | ✅ |
 | início | moedas (juros compostos) | vitrine que leva às ferramentas | ✅ |
 
 Testado (Playwright, build local): vídeo carrega em 1280 e 390 px, sem rolagem lateral, sem erros de página;
-com "reduzir movimento" fica só o pôster. No cabeçalho centralizado da newsletter a cena fica na faixa à direita
-para não ficar atrás do texto.
+com "reduzir movimento" fica só o pôster. Texto à esquerda e cena à direita a partir de 861 px;
+abaixo disso a cena ganha faixa própria depois do texto (`.scene-head` em globals.css).
 
 ## Publicação de 22/12/2026 e verificação no ar
 

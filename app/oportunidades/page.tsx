@@ -112,8 +112,8 @@ export default async function OportunidadesPage() {
 
   return (
     <>
-      <section className="page-head fx-head">
-        <PageCinema name="radar" />
+      <section className="page-head fx-head scene-head">
+        <PageCinema name="radar-classes" />
         <div className="container">
           <span className="eyebrow">Radar Monixing</span>
           <h1>Ativos que acompanhamos em renda fixa, ações, FIIs e cripto</h1>

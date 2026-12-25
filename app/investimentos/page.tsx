@@ -23,8 +23,8 @@ export default async function InvestimentosPage() {
 
   return (
     <>
-      <section className="page-head fx-head">
-        <PageCinema name="bolsa-infinita" />
+      <section className="page-head fx-head scene-head">
+        <PageCinema name="encaixe-certo" />
         <div className="container">
           <span className="eyebrow">Produtos de investimento</span>
           <h1>Encontre o investimento certo para o seu objetivo</h1>

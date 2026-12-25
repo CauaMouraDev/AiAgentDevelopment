@@ -18,8 +18,8 @@ export default async function NoticiasPage() {
 
   return (
     <>
-      <section className="page-head fx-head">
-        <PageCinema name="fluxo-global" />
+      <section className="page-head fx-head scene-head">
+        <PageCinema name="noticias-globo" />
         <div className="container">
           <span className="eyebrow">Notícias</span>
           <h1>O que está mexendo com o mercado</h1>

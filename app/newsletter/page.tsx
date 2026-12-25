@@ -47,9 +47,9 @@ export default async function NewsletterPage() {
 
   return (
     <>
-      <section className="page-head fx-head">
-        <PageCinema name="edicao-diaria" />
-        <div className="container center">
+      <section className="page-head fx-head scene-head">
+        <PageCinema name="edicao-envelope" />
+        <div className="container">
           <span className="eyebrow">Newsletter diária</span>
           <h1>Monixing Daily</h1>
           <p className="lead" style={{ marginBottom: 24 }}>

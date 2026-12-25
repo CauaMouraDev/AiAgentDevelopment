@@ -26,8 +26,8 @@ export default async function IndicadoresPage() {
   const concepts = INDICATOR_GROUPS.reduce((s, g) => s + g.items.length, 0);
   return (
     <>
-      <section className="page-head fx-head">
-        <PageCinema name="termometro" />
+      <section className="page-head fx-head scene-head">
+        <PageCinema name="escada-saber" />
         <div className="container">
           <span className="eyebrow">Estudos</span>
           <h1>Aprenda finanças do zero ao avançado</h1>

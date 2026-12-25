@@ -18,8 +18,8 @@ export default async function GestaoPage() {
   const ipca = macro.ipca12m.ok ? macro.ipca12m.data.value : FALLBACK_RATES.ipca;
   return (
     <>
-      <section className="page-head fx-head">
-        <PageCinema name="cofre" />
+      <section className="page-head fx-head scene-head">
+        <PageCinema name="bolso-consertado" />
         <div className="container">
           <span className="eyebrow">Modo de gestão</span>
           <h1>Conserte o seu bolso</h1>
