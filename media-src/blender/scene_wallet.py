@@ -2,7 +2,7 @@
 Recriação, em alta resolução e com a identidade do site, da animação enviada pelo dono da Monixing: quatro fatias
 metálicas giram em volta de um núcleo facetado, sobre um mostrador. Cada fatia é uma classe de investimento.
 Camada holográfica: contorno projetado acima de cada fatia, linhas de varredura, etiquetas, grade do site e a
-engrenagem da Monixing em volta do núcleo. As fatias são ilustrativas: não trazem percentual nem recomendação.
+engrenagem da Monixing em volta da moeda. As fatias são ilustrativas: não trazem percentual nem recomendação.
 Loop sem emenda: uma volta inteira por ciclo.
 Uso: python scene_wallet.py <saida> [frame_ini frame_fim] [--preview]"""
 import math
@@ -153,26 +153,35 @@ for w, col, glow, em, name in SLICES:
     stem = curve("stem", [(0, 0, 0), (0, 0, 1)], 0.006, ghm)
     items.append({"g": g, "ghost": ghost, "tag": tag, "stem": stem, "mid": (a0 + a1) / 2})
 
-# ── Núcleo facetado com a engrenagem da Monixing em volta ──
-bpy.ops.mesh.primitive_uv_sphere_add(radius=0.42, segments=28, ring_count=16, location=(0, 0, 0.56))
-core = bpy.context.active_object
-import random
-random.seed(4)
-for k, (st, base) in enumerate(((0.10, (0.0, 0.10, 0.055)), (0.3, (0.0, 0.22, 0.12)), (0.75, (0.0, 0.4, 0.2)))):
-    core.data.materials.append(metal(f"Core{k}", base, rough=0.18, emission=GOOD, strength=st))
-for p in core.data.polygons:
-    p.material_index = random.choice((0, 0, 1, 1, 2))
-wire = core.copy()
-wire.data = core.data.copy()
-s.collection.objects.link(wire)
-wire.data.materials.clear()
-wire.data.materials.append(emissive("Wire", (0.2, 0.95, 0.6), 1.6, base=(0, 0, 0)))
-for p in wire.data.polygons:
-    p.material_index = 0
-wm = wire.modifiers.new("w", "WIREFRAME")
-wm.thickness = 0.007
+# ── Moeda de R$ em pé, com a engrenagem da Monixing em volta ──
+AMBER = (0.98, 0.62, 0.10)
+CR, CT, CZ = 0.54, 0.065, 1.0  # raio, meia espessura e altura do centro
 circle = lambda r, z, n=128: [(*polar(r, TAU * k / n), z) for k in range(n)]
-curve("orb", circle(0.58, 0.56), 0.011, edge, cyclic=True)
+coin = empty("coin", (0, 0, CZ))       # gira em torno da vertical
+disc = empty("disc", parent=coin)      # deixa a moeda em pé
+disc.rotation_euler = (math.pi / 2, 0, 0)
+WARM = (1.0, 0.40, 0.03)  # emissão alaranjada: compensa o reflexo verde e azul das fatias
+gold = metal("Gold", (0.95, 0.48, 0.07), rough=0.24, emission=WARM, strength=0.34)
+gold_dark = metal("GoldDark", (0.55, 0.20, 0.02), rough=0.42, emission=WARM, strength=0.20)
+gold_lit = emissive("GoldLit", (1.0, 0.70, 0.22), 2.6, base=(0, 0, 0))
+serr = [polar(CR * (1.0 if k % 4 < 2 else 0.972), TAU * k / 240) for k in range(240)]  # borda serrilhada
+slab(serr, -CT * 0.8, CT * 0.8, gold_dark, disc, 0)
+rim, rim_in = [polar(CR * 0.985, TAU * k / 128) for k in range(128)], [polar(CR * 0.83, TAU * k / 128) for k in range(128)]
+slab(rim, -CT, CT, gold, disc, 0.01, hole=rim_in)
+for side in (0, 1):  # as duas faces são iguais: R$ sempre legível
+    face = empty("face", parent=disc)
+    face.rotation_euler = (0, math.pi * side, 0)
+    curve("fr", circle(CR * 0.83, CT + 0.002), 0.007, gold_lit, cyclic=True, parent=face)
+    curve("fo", circle(CR * 0.97, CT + 0.001), 0.005, gold_lit, cyclic=True, parent=face)
+    c = bpy.data.curves.new("rs", "FONT")
+    c.body, c.size, c.font, c.align_x, c.align_y, c.extrude, c.bevel_depth = "R$", 0.50, MONO, "CENTER", "CENTER", 0.018, 0.004
+    o = bpy.data.objects.new("rs", c)
+    s.collection.objects.link(o)
+    o.data.materials.append(emissive("RS", (1.0, 0.80, 0.42), 1.5, base=(0.5, 0.3, 0.06)))
+    o.parent, o.location = face, (0, 0, CT * 0.8 + 0.018)
+# base de luz que sustenta a moeda
+curve("orb", circle(0.58, 0.2), 0.011, edge, cyclic=True)
+curve("orb2", circle(0.4, 0.2), 0.007, gold_lit, cyclic=True)
 G = 0.78 / 29.9
 gp = [polar(r * G, TAU * t / 10 + math.radians(da)) for t in range(10) for da, r in ((-10.8, 25), (-6.84, 29.9), (6.84, 29.9), (10.8, 25))]
 gh = [(x * 18.9 * G / math.hypot(x, y), y * 18.9 * G / math.hypot(x, y)) for x, y in gp]
@@ -218,13 +227,17 @@ def update(f):
         it["tag"].location = (x, y, z1 + 0.13)
         it["tag"].rotation_euler = cam.rotation_euler
         it["stem"].location, it["stem"].scale = (x, y, z0), (1, 1, z1 - z0)
-    core.rotation_euler = wire.rotation_euler = (0, 0, TAU / 28 * 4 * 7 * t)
+    th = 0.7 + TAU * t
+    coin.rotation_euler = (0, 0, th - 0.32 * math.sin(2 * th))  # demora mais com o R$ de frente, passa rápido de lado
+    coin.location = (0, 0, CZ + 0.03 * math.sin(TAU * 2 * t))
     gear.rotation_euler = (0, 0, TAU * 0.4 * t)
     sweep.rotation_euler = (0, 0, TAU * t)
 
 
 if len(args) >= 3:
     for f in range(int(args[1]), int(args[2]) + 1):
+        if os.path.exists(f"{args[0]}/f{f:04d}.png"):
+            continue
         s.frame_set(f)
         update(f)
         s.render.filepath = f"{args[0]}/f{f:04d}.png"

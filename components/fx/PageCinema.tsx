@@ -2,7 +2,7 @@ import { CinemaLoop } from "@/components/home/CinemaLoop";
 
 /** Cenas 3D (Blender) disponíveis em public/media. */
 export const CINEMA = {
-  "carteira-fatias": "Animação 3D holográfica de uma carteira dividida em quatro fatias, renda fixa, ações, FIIs e exterior, girando em volta de um núcleo verde",
+  "carteira-fatias": "Animação 3D holográfica de uma carteira dividida em quatro fatias, renda fixa, ações, FIIs e exterior, girando em volta de uma moeda dourada de real",
   "robo-assistente": "Animação 3D do robô do FinAgent, com a engrenagem da Monixing no peito, lendo contas com dúvida, marcando cada uma como resolvida e empilhando tudo em ordem",
   "encaixe-certo": "Animação 3D de opções de investimento com formatos diferentes sendo testadas no encaixe do seu objetivo, até a que tem o formato certo entrar",
   "noticias-globo": "Animação 3D de cartões de notícia sobre juros, câmbio, empresas e economia girando em volta do globo e enviando sinais a ele",

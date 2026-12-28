@@ -101,7 +101,8 @@ Cada cena ilustra o propósito da página (fontes em `media-src/blender/`):
 
 | Página | Cena | Por quê | Status |
 |---|---|---|---|
-| /carteira | carteira em fatias (recriação em 1600×900 da animação enviada pelo dono, 23/12) | carteira dividida em classes, com etiquetas e sem percentuais (ilustrativa) | ✅ |
+| /carteira | carteira em fatias (recriação em 1600×900 da animação enviada pelo dono, 23/12; moeda de R$ no centro desde 28/12) | carteira dividida em classes, com etiquetas e sem percentuais (ilustrativa) | ✅ |
+| /carteira (clique na moeda) | moedas enchem o círculo e transbordam (28/12) | juntar patrimônio na carteira; some com "reduzir movimento" | ✅ |
 | /agente | robô assistente (substituiu o ábaco, que não foi entendido) | dúvida de dinheiro chega, a IA lê e devolve resolvida e organizada | ✅ |
 | /investimentos | O encaixe certo: opções de formatos diferentes testadas em "Seu objetivo" (25/12) | encontrar o investimento que serve ao objetivo; opções sem nome de produto, para não tratar nenhuma classe como errada | ✅ |
 | /noticias | Notícias que mexem com o mundo: cartões por assunto orbitam o globo e mandam sinais (25/12) | o que está mexendo com o mercado; só assuntos, nenhuma manchete inventada | ✅ |

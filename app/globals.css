@@ -2720,3 +2720,25 @@ html[data-motion="off"] .rv { opacity: 1; transform: none; }
   .scene-head .pc { inset: auto 0 0 0; width: 100%; height: 56.25vw; -webkit-mask-image: linear-gradient(180deg, transparent, #000 14%, #000 86%, transparent); mask-image: linear-gradient(180deg, transparent, #000 14%, #000 86%, transparent); }
   .scene-head .pc-video { opacity: .95; }
 }
+
+/* Carteira: moeda clicável que faz chover moedas no círculo (WalletCinema) */
+.pc-layers { position: absolute; inset: 0; }
+.scene-head .pc-burst { position: absolute; inset: 0; opacity: 0; }
+.scene-head .pc[data-stage="pour"] .pc-burst { opacity: 1; }
+.scene-head .pc[data-stage="pour"] .pc-video:not(.pc-burst) { opacity: 0; }
+.scene-head:has(.pc-coin) > .container { pointer-events: none; }
+.scene-head:has(.pc-coin) > .container > * { pointer-events: auto; }
+.pc-coin { position: absolute; left: 50%; top: 36.5%; width: 14%; min-width: 48px; aspect-ratio: 1; translate: -50% -50%; padding: 0; border: 0; border-radius: 50%;
+  background: transparent; cursor: pointer; pointer-events: auto; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.pc-coin::before, .pc-coin::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid #ffc44d; opacity: 0; }
+.pc-coin::before { animation: coin-call 3.4s var(--ease-out) infinite; }
+.pc-coin:hover { background: radial-gradient(circle, rgba(255, 190, 70, .28), transparent 70%); }
+.pc-coin:focus-visible { outline: 2px solid #ffc44d; outline-offset: 4px; }
+.pc-coin:active { scale: .96; }
+.pc[data-stage="armed"] .pc-coin::after { animation: coin-hit 620ms var(--ease-out) infinite; }
+.pc:not([data-stage="idle"]) .pc-coin { cursor: default; background: none; }
+.pc:not([data-stage="idle"]) .pc-coin::before { animation: none; }
+@keyframes coin-call { 0%, 55% { transform: scale(.86); opacity: 0; } 62% { opacity: .85; } 100% { transform: scale(1.45); opacity: 0; } }
+@keyframes coin-hit { from { transform: scale(.8); opacity: 1; } to { transform: scale(2); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .pc-coin { display: none; } }
+html[data-motion="off"] .pc-coin { display: none; }

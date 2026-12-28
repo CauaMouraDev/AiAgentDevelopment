@@ -8,7 +8,8 @@ Ilustrações: não representam cotações reais.
 | Bolsa em movimento (candles) | `scene_candles.py` | `public/media/bolsa-infinita.*` |
 | Juros sobre juros (moedas) | `scene_coins.py` | `public/media/juros-compostos.*` |
 | Capital sem fronteiras (planeta) | `scene_globe.py` | `public/media/fluxo-global.*` |
-| Carteira em fatias (recriação em 1600×900 da animação enviada pelo dono; metal com varredura holográfica, etiquetas e engrenagem da Monixing) | `scene_wallet.py` | `public/media/carteira-fatias.*` (cabeçalho de /carteira) |
+| Carteira em fatias (recriação em 1600×900 da animação enviada pelo dono; metal com varredura holográfica, etiquetas, moeda de R$ girando no centro e engrenagem da Monixing) | `scene_wallet.py` | `public/media/carteira-fatias.*` (cabeçalho de /carteira) |
+| Moedas da carteira (resposta ao clique na moeda: o círculo enche e transborda; começa e termina no quadro 1 da cena acima; queda simulada com física) | `scene_wallet_burst.py` | `public/media/carteira-moedas.*` (`components/fx/WalletCinema.tsx`) |
 | Robô assistente com a identidade do site (contas com dúvida chegam, ele lê, resolve e empilha; precisa de `pip install fonttools` e de `node_modules` para as fontes) | `scene_robot.py` | `public/media/robo-assistente.*` (cabeçalho de /agente) |
 | O encaixe certo: opções de formatos diferentes testadas em "Seu objetivo" | `scene_match.py` | `public/media/encaixe-certo.*` (cabeçalho de /investimentos) |
 | Notícias que mexem com o mundo: cartões por assunto orbitam o globo e mandam sinais | `scene_news.py` | `public/media/noticias-globo.*` (cabeçalho de /noticias) |
