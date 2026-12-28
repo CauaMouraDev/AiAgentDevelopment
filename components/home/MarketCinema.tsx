@@ -3,28 +3,28 @@ import { CinemaLoop } from "./CinemaLoop";
 
 const SCENES = [
   {
-    name: "bolsa-infinita",
+    name: "anatomia-candle",
     title: "Bolsa em movimento",
-    text: "Cada candle resume um período: abertura, fechamento, máxima e mínima. Verde quando fechou acima da abertura, vermelho quando abaixo.",
+    text: "Veja um candle nascer: o preço sai da abertura, marca a mínima e a máxima do período e para no fechamento. Verde quando fechou acima da abertura, vermelho quando abaixo.",
     href: "/investimentos",
     cta: "Ver ações e fundos",
-    label: "Animação 3D de gráfico de candles verdes e vermelhos sobre um piso de vidro, com uma linha de preço luminosa",
+    label: "Animação 3D de um candle sendo construído pelo preço, com etiquetas de abertura, mínima, máxima e fechamento",
   },
   {
-    name: "juros-compostos",
+    name: "juros-camadas",
     title: "Juros sobre juros",
-    text: "As pilhas crescem em proporção constante: cada uma tem cerca de 28% a mais que a anterior. É assim que os juros compostos aceleram com o tempo.",
+    text: "O azul é o que você aplicou, o verde são os juros sobre ele e o dourado, os juros que vieram dos próprios juros. No exemplo, cada coluna tem 28% a mais que a anterior, e a parte dourada é a que mais acelera.",
     href: "/ferramentas",
     cta: "Simular juros compostos",
-    label: "Animação 3D de pilhas de moedas douradas crescendo em curva exponencial, com moedas caindo",
+    label: "Animação 3D de sete colunas em três camadas, seu dinheiro, juros e juros sobre juros, crescendo a cada período",
   },
   {
-    name: "fluxo-global",
+    name: "capital-portais",
     title: "Capital sem fronteiras",
-    text: "Juros, câmbio e bolsas de outros países mexem com os preços daqui. O dinheiro circula entre mercados o tempo todo.",
+    text: "O dinheiro circula entre mercados o tempo todo e troca de moeda a cada fronteira. Por isso juros, câmbio e bolsas de outros países mexem com os preços daqui.",
     href: "/noticias",
     cta: "Ler as notícias do dia",
-    label: "Animação 3D de um planeta com arcos de luz ligando pontos, representando o fluxo de capital entre mercados",
+    label: "Animação 3D de moedas circulando em volta do globo e mudando de real para dólar, iene e euro ao cruzar portais",
   },
 ];
 

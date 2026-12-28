@@ -111,7 +111,9 @@ Cada cena ilustra o propósito da página (fontes em `media-src/blender/`):
 | /gestao | Bolso furado que a engrenagem da Monixing conserta (25/12) | conserte o seu bolso: estancar o vazamento antes de acumular | ✅ |
 | /newsletter | A edição de todo dia: a folha sai do envelope e o relógio dá a volta (25/12) | edição diária entregue ao leitor | ✅ |
 | /oportunidades | O que está no radar: a varredura faz surgir cada classe (25/12) | ativos acompanhados; alturas decorativas, sem sentido de retorno | ✅ |
-| início | moedas (juros compostos) | vitrine que leva às ferramentas | ✅ |
+| início | candle nascendo do preço, com as quatro etiquetas (28/12) | explica abertura, mínima, máxima e fechamento; variação total zero no ciclo, para não sugerir tendência | ✅ |
+| início | colunas em três camadas (28/12) | separa o aplicado, os juros e os juros sobre juros; alturas exatas a 28% por período | ✅ |
+| início | moedas trocando de símbolo em portais (28/12) | capital muda de moeda ao cruzar fronteiras; nenhuma cotação | ✅ |
 
 Testado (Playwright, build local): vídeo carrega em 1280 e 390 px, sem rolagem lateral, sem erros de página;
 com "reduzir movimento" fica só o pôster. Texto à esquerda e cena à direita a partir de 861 px;

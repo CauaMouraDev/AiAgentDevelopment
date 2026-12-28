@@ -57,7 +57,7 @@ for k, (name, col) in enumerate(CARDS):
 
 def update(t):
     globe.rotation_euler = (0, 0, TAU * t)
-    g.rotation_euler = (0, 0, -TAU * 0.2 * t)
+    g.rotation_euler = (0, 0, -TAU * 0.5 * t)
     for k, (e, ray, p, rip) in enumerate(items):
         a = -TAU * t + TAU * k / 4 + 0.5
         x, y = polar(2.25, a)

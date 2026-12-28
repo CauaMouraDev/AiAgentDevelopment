@@ -128,17 +128,20 @@ def line(pts, z, w, mat, parent=None, cyclic=True):
     return curve("l", [(x, y, z) for x, y in pts], w, mat, cyclic=cyclic, parent=parent)
 
 
-def holo_metal(color, glow, em=0.12, lines=17):
+def holo_metal(color, glow, em=0.12, lines=17, world=False):
+    """world=True ancora as linhas no mundo: não esticam em peças que crescem."""
     m = metal("Holo", color, rough=0.2)
     nt = m.node_tree
     p = nt.nodes["Principled BSDF"]
     p.inputs["Emission Color"].default_value = (*glow, 1)
     tc, sep = nt.nodes.new("ShaderNodeTexCoord"), nt.nodes.new("ShaderNodeSeparateXYZ")
+    if world:
+        tc = nt.nodes.new("ShaderNodeNewGeometry")
     mul, sn, ma = (nt.nodes.new("ShaderNodeMath") for _ in range(3))
     mul.operation, sn.operation, ma.operation = "MULTIPLY", "SINE", "MULTIPLY_ADD"
     mul.inputs[1].default_value = TAU * lines
     ma.inputs[1].default_value, ma.inputs[2].default_value = em * 0.8, em
-    for a, b in ((tc.outputs["Object"], sep.inputs[0]), (sep.outputs["Z"], mul.inputs[0]), (mul.outputs[0], sn.inputs[0]), (sn.outputs[0], ma.inputs[0]), (ma.outputs[0], p.inputs["Emission Strength"])):
+    for a, b in ((tc.outputs["Position" if world else "Object"], sep.inputs[0]), (sep.outputs["Z"], mul.inputs[0]), (mul.outputs[0], sn.inputs[0]), (sn.outputs[0], ma.inputs[0]), (ma.outputs[0], p.inputs["Emission Strength"])):
         nt.links.new(a, b)
     return m
 

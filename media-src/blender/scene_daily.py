@@ -64,7 +64,7 @@ beam_m = glow(CYAN2, 1.0, 0.10)
 def update(t):
     hand.rotation_euler = (0, 0, math.pi / 2 - TAU * t)
     env.location.z = 0.12 + 0.03 * math.sin(TAU * t)
-    seal.rotation_euler = (0, 0, -TAU * 0.3 * t)
+    seal.rotation_euler = (0, 0, -TAU * 0.5 * t)
     for k, e in enumerate(sheets):
         # u em 0..2: sobe e se mostra no primeiro ciclo, segue viagem no começo do segundo
         u = t + k
