@@ -11,6 +11,7 @@
  * Toda função devolve `ok: false` com o motivo quando o dado não está disponível.
  */
 
+import { cache } from "react";
 import { loadSnapshot, restoredAt, saveSnapshot } from "./snapshots";
 
 export type Result<T> =
@@ -229,14 +230,19 @@ async function fetchSgs(key: MacroKey): Promise<Result<MacroIndicator>> {
   }
 }
 
-export async function getMacroIndicators() {
+/**
+ * Uma leitura por renderização: todos os blocos da página (Seu bolso, Juros compostos, Seu dinheiro agora…)
+ * recebem o mesmo CDI com a mesma data. Antes, cada bloco consultava por conta própria e podia cair em
+ * entradas de cache diferentes do BCB (ex.: CDI de 28/12 num bloco e de 29/12 noutro).
+ */
+export const getMacroIndicators = cache(async function getMacroIndicators() {
   const [selic, cdi, ipca12m] = await Promise.all([
     fetchSgs("selic"),
     fetchSgs("cdi"),
     fetchSgs("ipca12m"),
   ]);
   return { selic, cdi, ipca12m };
-}
+});
 
 /* ------------------------------------------------------------------ */
 /* brapi.dev - ações e FIIs                                            */

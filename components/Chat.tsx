@@ -267,7 +267,7 @@ export function Chat({ compact = false }: { compact?: boolean }) {
                 Olá! Eu sou o <strong>FinAgent AI</strong> da Monixing. Posso explicar conceitos e indicadores, calcular
                 juros compostos, comparar investimentos e consultar cotações e taxas oficiais.
               </p>
-              <p className="dim">Sou um assistente educacional: não faço recomendação de compra ou venda.</p>
+              <p className="dim">Sou um assistente educacional: não faço recomendação de compra ou venda. Orientação personalizada sobre investimentos é papel de um consultor de valores mobiliários registrado na CVM.</p>
             </div>
           </div>
         )}
@@ -349,7 +349,7 @@ export function Chat({ compact = false }: { compact?: boolean }) {
           <button className="btn btn-primary" disabled={!input.trim()} type="submit">Enviar</button>
         )}
       </form>
-      <div className="chat-disclaimer">Respostas geradas por IA, educacionais, sem recomendação de investimento. Não envie CPF, senhas ou dados bancários. <a href="/privacidade">Privacidade</a></div>
+      <div className="chat-disclaimer">Respostas geradas por IA, educacionais, sem recomendação de investimento. Orientação personalizada é papel de consultor registrado na CVM (Resolução CVM 19/2021). Não envie CPF, senhas ou dados bancários. <a href="/privacidade">Privacidade</a></div>
     </div>
   );
 }

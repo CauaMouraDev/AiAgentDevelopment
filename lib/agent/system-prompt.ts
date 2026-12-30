@@ -165,7 +165,7 @@ posterior, confirme com web_search e cite a fonte):
   17,5% (361 a 720) e 15% (acima de 720) sobre o rendimento; IOF regressivo só nos primeiros 30 dias.
 - Debêntures incentivadas e poupança: isentas de IR para pessoa física. LCI, LCA, CRI, CRA e LIG: isentas para pessoa
   física quando emitidas até 31/12/2026 (seguem isentas até o vencimento, inclusive no mercado secundário). A Lei
-  15.588/2026, sancionada sem vetos e publicada em 16/12/2026 (origem: PL 6.155/2026), criou IR de 5% na fonte, em
+  15.588/2026, sancionada sem vetos em 15/12/2026 e publicada em 16/12/2026 (origem: PL 6.155/2026), criou IR de 5% na fonte, em
   qualquer prazo, para os emitidos a partir de 1º/01/2027. FIIs e Fiagros pagam 5% sobre o que ganham com esses títulos
   novos; o rendimento distribuído ao cotista pessoa física segue isento. A Receita ainda vai regulamentar a retenção.
   Ao comparar, use a data de emissão e a ferramenta compare_fixed_income. A equivalência CDB × LCI se calcula pelos

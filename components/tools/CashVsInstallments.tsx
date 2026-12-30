@@ -4,17 +4,18 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { cashVsInstallments, pricePmt } from "@/lib/tools";
 import { Num, R$, R$0, num, parseBR, pct, useMode } from "./kit";
 import { useMoneyInput } from "../useMoneyInput";
-import { addMonthsYmd, holidayName, todaySP } from "@/lib/calendar";
+import { addMonthsYmd, calendarDaysBetween, holidayName, todaySP } from "@/lib/calendar";
 import { cashVsInstallmentsDated } from "@/lib/installments";
 import { ir5Rate } from "@/lib/ir-isentos";
 
 const dmy = (s: string) => `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}`;
 
 /** Modo avançado: datas reais, dias úteis, IOF/IR por resgate, entrada, cashback e tabela parcela a parcela. */
+type DatedResult = ReturnType<typeof cashVsInstallmentsDated>;
 type DatedProps = {
-  price: number; discount: number; n: number; firstNow: boolean; cdi: number; cdiPct: number; taxFree: boolean;
-  /** Parcela para um valor financiado (sem juros: valor ÷ n; com juros: Tabela Price). */
-  pmtFor: (financed: number) => number;
+  price: number; n: number; cdiPct: number; taxFree: boolean; installment: number; r: DatedResult;
+  start: string; firstDue: string; setFirstDue: (v: string) => void;
+  down: number; setDown: (v: number) => void; cashback: number; setCashback: (v: number) => void;
 };
 function DatedPanel({ id, open, ...props }: DatedProps & { id: string; open: boolean }) {
   return (
@@ -25,18 +26,8 @@ function DatedPanel({ id, open, ...props }: DatedProps & { id: string; open: boo
   );
 }
 
-function DatedBody({ price, discount, n, firstNow, cdi, cdiPct, taxFree, pmtFor }: DatedProps) {
-  const [start] = useState(() => todaySP());
-  const [firstDue, setFirstDue] = useState(() => (firstNow ? todaySP() : addMonthsYmd(todaySP(), 1)));
-  useEffect(() => setFirstDue(firstNow ? start : addMonthsYmd(start, 1)), [firstNow, start]);
-  const [down, setDown] = useState(0);
-  const [cashback, setCashback] = useState(0);
+function DatedBody({ price, n, cdiPct, taxFree, installment, r, start, firstDue, setFirstDue, down, setDown, cashback, setCashback }: DatedProps) {
   const downMoney = useMoneyInput({ value: down, onChange: (v) => setDown(Math.max(0, Math.min(price, v ?? 0))), min: 0, max: price, step: 50 });
-  const installment = pmtFor(Math.max(0, price - down));
-  const r = useMemo(() => cashVsInstallmentsDated({
-    start, price, discount, down, n, installment, firstDue: firstDue < start ? start : firstDue, cashback: cashback / 100,
-    cdi, cdiPct, irFixed: taxFree ? ir5Rate() : undefined, iof: !taxFree,
-  }), [start, price, discount, down, n, installment, firstDue, cashback, cdi, cdiPct, taxFree]);
   const short = taxFree && r.rows.some((x) => x.k > 0 && x.days < 180);
   return (
     <div className="dd-body">
@@ -77,7 +68,7 @@ function DatedBody({ price, discount, n, firstNow, cdi, cdiPct, taxFree, pmtFor 
       <p className="dim">
         Estratégia A: paga {R$(r.cash)} hoje. Estratégia B: paga a entrada, aplica o necessário a {num(cdiPct * 100, 0)}% do CDI e resgata cada parcela no dia do pagamento.
         {" "}Rendimento por dias úteis (252/ano, feriados nacionais); IR {taxFree ? `fixo de ${pct(ir5Rate())}` : "regressivo"} pelos dias corridos de cada resgate{taxFree ? "" : "; IOF regressivo nos resgates com menos de 30 dias"}.
-        {" "}* vencimento em fim de semana ou feriado, pago no próximo dia útil. O resultado pode diferir um pouco do duelo acima, que usa meses médios em vez do calendário.{cashback > 0 ? ` Cashback de ${R$(r.cashback)} abatido da 1ª parcela.` : ""}
+        {" "}* vencimento em fim de semana ou feriado, pago no próximo dia útil. O veredito acima usa esta mesma conta, com as datas do calendário.{cashback > 0 ? ` Cashback de ${R$(r.cashback)} abatido da 1ª parcela.` : ""}
         {short ? " Atenção: LCI/LCA têm carência mínima (CMN); as parcelas antes de 6 meses podem não ser resgatáveis a tempo." : ""}
       </p>
     </div>
@@ -175,16 +166,36 @@ export function CashVsInstallmentsTool({ cdi, ipca, cdiLive, cdiDate, id = "avis
     [price, discount, nn, installment, first, cdiIn, cdiPct, where, ipcaIn],
   );
   if (Math.abs(r.implied) < 5e-6) r.implied = 0;
-  const ok = price > 0 && Number.isFinite(installment) && Number.isFinite(r.pv);
+
+  // Datas reais: o veredito, a régua e a tabela usam a mesma conta (dias úteis, IR/IOF por resgate),
+  // para o resumo e o detalhe nunca mostrarem vantagens diferentes para a mesma compra.
+  const [start] = useState(() => todaySP());
+  const [firstDue, setFirstDue] = useState(() => addMonthsYmd(start, 1));
+  useEffect(() => setFirstDue(first === "ato" ? start : addMonthsYmd(start, 1)), [first, start]);
+  const [down, setDown] = useState(0);
+  const [cashback, setCashback] = useState(0);
+  const dInstallment = kind === "sem" ? Math.max(0, price - down) / nn : pricePmt(Math.max(0, price - down), rate / 100, nn);
+  const d = useMemo(() => cashVsInstallmentsDated({
+    start, price, discount: discount / 100, down, n: nn, installment: dInstallment, firstDue: firstDue < start ? start : firstDue, cashback: cashback / 100,
+    cdi: cdiIn / 100, cdiPct: cdiPct / 100, irFixed: where === "lci" ? ir5Rate() : undefined, iof: where !== "lci",
+  }), [start, price, discount, down, nn, dInstallment, firstDue, cashback, cdiIn, cdiPct, where]);
+  const parcRows = d.rows.filter((x) => x.k > 0);
+  const years = Math.max(0, calendarDaysBetween(start, d.lastDate)) / 365;
+  const futureSavingReal = d.finalSurplus / Math.pow(1 + ipcaIn / 100, years);
+  const pvInflation = d.rows.reduce((s, x) => s + x.payment / Math.pow(1 + ipcaIn / 100, Math.max(0, calendarDaysBetween(start, x.paid)) / 365), 0);
+  const paidTotal = d.rows.reduce((s, x) => s + x.payment, 0);
+  const ladderEarn = d.total - d.pv;
+  const savingPct = d.cash > 0 ? d.saving / d.cash : NaN;
+  const ok = price > 0 && Number.isFinite(installment) && Number.isFinite(d.pv);
 
   // Régua de preço: soma das parcelas → (rendimento) → custo real; à vista embaixo
-  const pts = [r.cash, r.pv, r.total];
-  const span = Math.max(...pts) - Math.min(...pts) || Math.max(1, r.total * 0.05);
+  const pts = [d.cash, d.pv, d.total];
+  const span = Math.max(...pts) - Math.min(...pts) || Math.max(1, d.total * 0.05);
   const lo = Math.min(...pts) - span * 0.12, hi = Math.max(...pts) + span * 0.12;
-  const parcWins = r.winner === "parcelado", tie = r.winner === "empate";
-  const maxEarn = Math.max(...r.rows.map((x) => x.earned), 0.01);
-  const lastRow = r.rows.at(-1);
-  const sig = `${price}|${discount}|${nn}|${kind}|${rate}|${first}|${where}|${cdiPct}|${cdiIn}|${ipcaIn}`;
+  const parcWins = d.winner === "parcelado", tie = d.winner === "empate";
+  const maxEarn = Math.max(...parcRows.map((x) => x.net), 0.01);
+  const lastRow = parcRows.at(-1);
+  const sig = `${price}|${discount}|${nn}|${kind}|${rate}|${first}|${where}|${cdiPct}|${cdiIn}|${ipcaIn}|${down}|${cashback}|${firstDue}`;
 
   return (
     <section id={id} className="card tool duel" aria-labelledby={`${id}-t`} data-mode={pro ? "pro" : "simple"}>
@@ -211,51 +222,51 @@ export function CashVsInstallmentsTool({ cdi, ipca, cdiLive, cdiDate, id = "avis
         <>
           <div className={`duel-verdict ${tie ? "is-tie" : parcWins ? "is-parc" : "is-cash"}`} aria-live="polite">
             <span className="duel-v-k">{tie ? "EMPATE TÉCNICO" : parcWins ? "PARCELAR VENCE" : "À VISTA VENCE"}</span>
-            <strong>{tie ? "≈ R$ 0" : <>+<Num value={Math.abs(r.saving)} fmt={R$} /></>}</strong>
-            <span className="duel-v-s">{tie ? "as duas opções custam o mesmo" : `de vantagem em dinheiro de hoje · ${pct(Math.abs(r.savingPct))} do preço à vista`}</span>
+            <strong>{tie ? "≈ R$ 0" : <>+<Num value={Math.abs(d.saving)} fmt={R$} /></>}</strong>
+            <span className="duel-v-s">{tie ? "as duas opções custam o mesmo" : `de vantagem em dinheiro de hoje · ${pct(Math.abs(savingPct))} do preço à vista`}</span>
           </div>
 
           <figure className="duel-ladder" key={sig}>
             <figcaption className="sr-only">
-              Soma das parcelas {R$(r.total)}; menos o rendimento de {R$(r.earned)}, o custo real do parcelado é {R$(r.pv)}; à vista custa {R$(r.cash)}.
+              Soma {down > 0 ? "da entrada e " : ""}das parcelas {R$(d.total)}; menos {R$(ladderEarn)} de rendimento{d.cashback > 0 ? " e cashback" : ""}, o custo real do parcelado é {R$(d.pv)}; à vista custa {R$(d.cash)}.
             </figcaption>
             <div className="dl-zone" aria-hidden>
-              <span className="dl-lab dl-top" style={place(r.total, lo, hi)}><small>soma das parcelas</small>{R$0(r.total)}</span>
-              <span className="dl-lab dl-mid is-parc" style={place(r.pv, lo, hi)}><small>parcelado − {R$0(r.earned)} de rendimento</small>{R$0(r.pv)}</span>
+              <span className="dl-lab dl-top" style={place(d.total, lo, hi)}><small>soma das parcelas</small>{R$0(d.total)}</span>
+              <span className="dl-lab dl-mid is-parc" style={place(d.pv, lo, hi)}><small>parcelado − {R$0(ladderEarn)} de rendimento{d.cashback > 0 ? " e cashback" : ""}</small>{R$0(d.pv)}</span>
               <div className="dl-track">
-                <span className="dl-earn" style={{ left: `${((Math.min(r.pv, r.total) - lo) / (hi - lo)) * 100}%`, width: `${(Math.abs(r.total - r.pv) / (hi - lo)) * 100}%` }}>
+                <span className="dl-earn" style={{ left: `${((Math.min(d.pv, d.total) - lo) / (hi - lo)) * 100}%`, width: `${(Math.abs(d.total - d.pv) / (hi - lo)) * 100}%` }}>
                 </span>
-                <span className={`dl-gap ${parcWins ? "is-parc" : "is-cash"}`} style={{ left: `${((Math.min(r.pv, r.cash) - lo) / (hi - lo)) * 100}%`, width: `${(Math.abs(r.pv - r.cash) / (hi - lo)) * 100}%` }} />
-                <i className="dl-dot is-total" style={{ left: place(r.total, lo, hi).left }} />
-                <i className="dl-dot is-parc" style={{ left: place(r.pv, lo, hi).left }} />
-                <i className="dl-dot is-cash" style={{ left: place(r.cash, lo, hi).left }} />
+                <span className={`dl-gap ${parcWins ? "is-parc" : "is-cash"}`} style={{ left: `${((Math.min(d.pv, d.cash) - lo) / (hi - lo)) * 100}%`, width: `${(Math.abs(d.pv - d.cash) / (hi - lo)) * 100}%` }} />
+                <i className="dl-dot is-total" style={{ left: place(d.total, lo, hi).left }} />
+                <i className="dl-dot is-parc" style={{ left: place(d.pv, lo, hi).left }} />
+                <i className="dl-dot is-cash" style={{ left: place(d.cash, lo, hi).left }} />
               </div>
-              <span className="dl-lab dl-bot is-cash" style={place(r.cash, lo, hi)}>{R$0(r.cash)}<small>à vista{discount ? ` com ${num(discount, discount % 1 ? 1 : 0)}% off` : ""}</small></span>
+              <span className="dl-lab dl-bot is-cash" style={place(d.cash, lo, hi)}>{R$0(d.cash)}<small>à vista{discount ? ` com ${num(discount, discount % 1 ? 1 : 0)}% off` : ""}</small></span>
             </div>
           </figure>
 
           <div className="duel-steps">
             <div className="ds-head">
               <span>Cashback do rendimento em cada parcela</span>
-              <b><Num value={r.earned} fmt={R$} /> no total</b>
+              <b><Num value={parcRows.reduce((s, x) => s + x.net, 0)} fmt={R$} /> no total</b>
             </div>
             <div className="ds-bars" key={sig} role="img"
-              aria-label={`O rendimento paga ${R$(r.rows[0]?.earned ?? 0)} da primeira parcela e ${R$(lastRow?.earned ?? 0)} da última, ${R$(r.earned)} no total.`}>
-              {r.rows.map((x, i) => (
-                <span key={x.k} style={{ ["--h" as string]: `${(x.earned / maxEarn) * 100}%`, ["--i" as string]: i }} title={`${x.k}ª parcela (mês ${x.month}): ${R$(x.earned)} pagos pelo rendimento`}>
+              aria-label={`O rendimento paga ${R$(parcRows[0]?.net ?? 0)} da primeira parcela e ${R$(lastRow?.net ?? 0)} da última, ${R$(parcRows.reduce((s, x) => s + x.net, 0))} no total.`}>
+              {parcRows.map((x, i) => (
+                <span key={x.k} style={{ ["--h" as string]: `${(Math.max(0, x.net) / maxEarn) * 100}%`, ["--i" as string]: i }} title={`${x.k}ª parcela (paga em ${dmy(x.paid)}): ${R$(x.net)} pagos pelo rendimento`}>
                   <i />
                 </span>
               ))}
             </div>
             <div className="ds-foot" aria-hidden><span>1ª</span><span>{nn}ª parcela</span></div>
-            {lastRow && lastRow.earned > 0 && (
-              <p className="ds-note">Na {lastRow.k}ª parcela, <strong>{R$(lastRow.earned)}</strong> dos {R$(installment)} saem do rendimento, não do seu bolso.</p>
+            {lastRow && lastRow.net > 0 && (
+              <p className="ds-note">Na {lastRow.k}ª parcela, <strong>{R$(lastRow.net)}</strong> dos {R$(lastRow.payment)} saem do rendimento, não do seu bolso.</p>
             )}
           </div>
 
           <p className="duel-why">
             {tie ? "Dá praticamente no mesmo: escolha pelo que for mais confortável para o seu caixa."
-              : parcWins ? <>Reservando {R$(r.cash)} hoje e pagando as parcelas com esse dinheiro aplicado, ainda sobram <strong>{R$(Math.max(0, r.futureSaving))}</strong> no fim. Só vale se o dinheiro ficar guardado até a última parcela.</>
+              : parcWins ? <>Reservando {R$(d.cash)} hoje e pagando as parcelas com esse dinheiro aplicado, ainda sobram <strong>{R$(Math.max(0, d.finalSurplus))}</strong> em {dmy(d.lastDate)}. Só vale se o dinheiro ficar guardado até a última parcela.</>
                 : <>O desconto {kind === "com" ? "e os juros da loja pesam" : "pesa"} mais que o rendimento: parcelar equivale a pagar <strong>{pct(r.implied)} ao mês</strong>, e a aplicação rende {pct(r.netMonthly)} ao mês líquido.</>}
             {where === "lci" && " LCI e LCA novas têm prazo mínimo de 6 meses (CMN, desde ago/2025): só funcionam se o dinheiro puder ficar parado nesse prazo. As emitidas a partir de 1º/01/2027 pagam 5% de IR (Lei 15.588/2026), e a conta já considera isso pela data de hoje."}
           </p>
@@ -263,9 +274,9 @@ export function CashVsInstallmentsTool({ cdi, ipca, cdiLive, cdiDate, id = "avis
           <div className="duel-infl" aria-label="Efeito da inflação">
             <span className="duel-infl-k">E a inflação?</span>
             <ul>
-              <li><span>Parcelas em dinheiro de hoje</span><b>{R$(r.pvInflation)}</b><small>a soma de {R$(r.total)} perde {R$(Math.max(0, r.inflationRelief))} de poder de compra até a última parcela, com IPCA de {pct(ipcaIn / 100)} a.a.</small></li>
+              <li><span>Parcelas em dinheiro de hoje</span><b>{R$(pvInflation)}</b><small>a soma de {R$(paidTotal)} perde {R$(Math.max(0, paidTotal - pvInflation))} de poder de compra até a última parcela, com IPCA de {pct(ipcaIn / 100)} a.a.</small></li>
               <li><span>Sua aplicação acima da inflação</span><b className={r.realMonthly >= 0 ? "up" : "down"}>{pct(r.realMonthly)} a.m.</b><small>rendimento líquido de {pct(r.netMonthly)} a.m. descontado o IPCA de {pct(r.ipcaMonthly)} a.m.</small></li>
-              {parcWins && <li><span>Sobra no fim, em dinheiro de hoje</span><b>{R$(Math.max(0, r.futureSavingReal))}</b><small>os {R$(Math.max(0, r.futureSaving))} da última parcela, corrigidos pela inflação</small></li>}
+              {parcWins && <li><span>Sobra no fim, em dinheiro de hoje</span><b>{R$(Math.max(0, futureSavingReal))}</b><small>os {R$(Math.max(0, d.finalSurplus))} da última parcela, corrigidos pela inflação</small></li>}
             </ul>
             <p className="dim">O veredito já considera a inflação: compara as parcelas com a taxa da aplicação, que é nominal e inclui a inflação. Por isso ela não é descontada duas vezes.</p>
           </div>
@@ -283,10 +294,11 @@ export function CashVsInstallmentsTool({ cdi, ipca, cdiLive, cdiDate, id = "avis
                   </div>
                 );
               })}
-              <p className="dim">Valor presente das parcelas: {R$(r.pv)} = Σ parcela ÷ [1 + rendimento × (1 − IR)] até cada vencimento. IR regressivo por parcela; sem IOF (nenhuma sai antes de 30 dias).</p>
+              <p className="dim">Valor presente das parcelas: {R$(d.pv)} = Σ parcela ÷ [1 + rendimento × (1 − IR − IOF)] até cada pagamento, por dias úteis. Os juros mensais acima usam meses médios, só para comparar taxas.</p>
             </div>
           )}
-          <DatedPanel open={pro} price={price} discount={discount / 100} n={nn} pmtFor={(v) => (kind === "sem" ? v / nn : pricePmt(v, rate / 100, nn))} firstNow={first === "ato"} cdi={cdiIn / 100} cdiPct={cdiPct / 100} taxFree={where === "lci"} id={id} />
+          <DatedPanel open={pro} price={price} n={nn} installment={dInstallment} r={d} cdiPct={cdiPct / 100} taxFree={where === "lci"} id={id}
+            start={start} firstDue={firstDue} setFirstDue={setFirstDue} down={down} setDown={setDown} cashback={cashback} setCashback={setCashback} />
         </>
       )}
 

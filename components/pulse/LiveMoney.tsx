@@ -6,7 +6,6 @@ import { useMoneyInput } from "../useMoneyInput";
 type Rate = { k: string; v: number; tone: "good" | "bad" | "flat" };
 
 const YEAR_S = 365.25 * 24 * 3600;
-const brl4 = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: 4, maximumFractionDigits: 4 });
 const brl2 = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 
 /** Início do ano em Brasília (UTC-3, sem horário de verão). */
@@ -15,11 +14,11 @@ const yearStart = (now: Date) => Date.UTC(new Date(now.getTime() - 3 * 3600e3).g
 /**
  * "Seu dinheiro agora": quanto um valor teria rendido (ou perdido para a inflação) desde 1º de janeiro,
  * se as taxas de hoje valessem o ano todo. Os contadores andam em tempo real e
- * mostram o valor desde o primeiro quadro (sem subir do zero, que deixava R$ 0,0000 fora da tela).
+ * mostram o valor desde o primeiro quadro, em reais com centavos (duas casas), como num extrato.
  */
 export function LiveMoney({ rates, now }: { rates: Rate[]; now: number }) {
   const [amount, setAmount] = useState(10000);
-  // Começa com a hora do servidor: o HTML já sai com os valores certos (leitores sem JavaScript não veem R$ 0,0000).
+  // Começa com a hora do servidor: o HTML já sai com os valores certos (leitores sem JavaScript não veem R$ 0,00).
   const [t, setT] = useState<number>(() => (now - yearStart(new Date(now))) / 1000); // segundos desde 1º de janeiro
   const money = useMoneyInput({ value: amount, onChange: (v) => setAmount(v ?? 0), min: 0, max: 1e9, step: 1000 });
 
@@ -53,7 +52,7 @@ export function LiveMoney({ rates, now }: { rates: Rate[]; now: number }) {
           return (
             <li key={r.k} className={`lm-${r.tone}`}>
               <span className="lm-k">{r.k}<small className="dim">{r.v.toFixed(2).replace(".", ",")}% a.a.</small></span>
-              <strong className="lm-v mono" aria-live="off">{r.tone === "bad" ? "−" : "+"}{brl4.format(v)}</strong>
+              <strong className="lm-v mono" aria-live="off">{r.tone === "bad" ? "−" : "+"}{brl2.format(v)}</strong>
               <small className="dim mono">{r.tone === "bad" ? "−" : "+"}{brl2.format(perSec * 3600)} por hora</small>
             </li>
           );

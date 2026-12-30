@@ -18,6 +18,7 @@ import { Learn } from "@/components/learn/Learn";
 import { FearGreed } from "@/components/sentiment/FearGreed";
 import { RateSurfaceSection } from "@/components/home/RateSurfaceSection";
 import { MarketCinema } from "@/components/home/MarketCinema";
+import { Agenda2027 } from "@/components/home/Agenda2027";
 
 export const revalidate = 30;
 
@@ -115,11 +116,24 @@ export default async function Home() {
         <div className="container">
           <div className="notice ir5-notice">
             <strong id="ir5-h">IR de 5% em LCI, LCA, CRI e CRA a partir de 2027.</strong>{" "}
-            A Lei 15.588/2026 (antigo PL 6.155/2026), sancionada em 16/12/2026, cobra 5% de IR na fonte, em qualquer prazo,
+            A Lei 15.588/2026 (antigo PL 6.155/2026), sancionada em 15/12/2026 e publicada no Diário Oficial em 16/12/2026, cobra 5% de IR na fonte, em qualquer prazo,
             sobre os títulos emitidos a partir de 1º/01/2027. Os emitidos até 31/12/2026 continuam isentos até o vencimento.
             Debêntures incentivadas e poupança seguem isentas. Os simuladores e o FinAgent AI já mostram as duas situações.{" "}
             <Link href="/investimentos#simulador-oferta">Simular uma oferta</Link>
           </div>
+        </div>
+      </section>
+
+      <section className="section-tight" id="agenda-2027" aria-labelledby="ag27-h">
+        <div className="container">
+          <div className="section-row">
+            <div>
+              <span className="eyebrow">2027</span>
+              <h2 id="ag27-h">Expectativas e agenda econômica</h2>
+            </div>
+            <span className="dim mono">Boletim Focus · Copom · Tesouro</span>
+          </div>
+          <Suspense fallback={null}><Agenda2027 /></Suspense>
         </div>
       </section>
 

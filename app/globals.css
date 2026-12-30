@@ -2742,3 +2742,25 @@ html[data-motion="off"] .rv { opacity: 1; transform: none; }
 @keyframes coin-hit { from { transform: scale(.8); opacity: 1; } to { transform: scale(2); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .pc-coin { display: none; } }
 html[data-motion="off"] .pc-coin { display: none; }
+
+/* Início: expectativas do Focus e agenda do Copom 2027 */
+.ag27 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 16px; }
+.ag27 .card { padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; }
+.ag27-k { font-family: var(--font-display); text-transform: uppercase; letter-spacing: 0.14em; font-size: 0.74rem; color: var(--accent-2); }
+.ag27-nums { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.ag27-nums li { display: flex; flex-direction: column; gap: 2px; }
+.ag27-nums span { color: var(--text-muted); font-size: 0.85rem; }
+.ag27-nums b { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 1.7rem; font-weight: 600; color: var(--text, #e6eefb); }
+.ag27-nums small { color: var(--text-muted); font-size: 0.78rem; }
+.ag27-next { margin: 0; }
+.ag27-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; }
+.ag27-list li { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px 4px; text-align: center; display: flex; flex-direction: column; gap: 2px; }
+.ag27-list b { text-transform: uppercase; font-size: 0.72rem; letter-spacing: 0.1em; color: var(--accent-2); }
+.ag27-list span { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 0.82rem; }
+.ag27-list li.is-next { border-color: var(--accent); background: rgba(56, 189, 248, 0.08); }
+.ag27-list li.is-past { opacity: 0.5; }
+.ag27-src { margin: 0; font-size: 0.8rem; line-height: 1.5; }
+@media (max-width: 860px) {
+  .ag27 { grid-template-columns: minmax(0, 1fr); }
+  .ag27-list { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}

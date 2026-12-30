@@ -1,13 +1,13 @@
 /**
  * IR de 5% sobre títulos que eram isentos (Lei 15.588/2026, originada do PL 6.155/2026).
  *
- * Sancionada sem vetos e publicada no Diário Oficial em 16/12/2026. Para pessoa física:
+ * Lei de 15/12/2026, sancionada sem vetos e publicada no Diário Oficial em 16/12/2026. Para pessoa física:
  * - LCI, LCA, CRI, CRA e LIG emitidos a partir de 1º/01/2027 pagam 5% de IR na fonte sobre o rendimento, em qualquer prazo;
  * - os emitidos e integralizados até 31/12/2026 seguem isentos até o vencimento, inclusive se vendidos no mercado secundário;
  * - debêntures incentivadas, poupança, LCD, CPR, CDCA e letra hipotecária continuam isentas;
  * - FIIs e Fiagros pagam 5% sobre o que ganham com esses títulos novos; os rendimentos distribuídos
  *   ao cotista pessoa física seguem isentos nas regras atuais.
- * Fontes: Diário Oficial de 16/12/2026 (via O Tempo e WSCOM), Seu Dinheiro (11/12/2026) e Capital Aberto (14/12/2026).
+ * Fontes: Planalto (resenha de dezembro de 2026: Lei 15.588, de 15.12.2026, DOU de 16/12/2026), Senado (legis.senado.leg.br), Seu Dinheiro (11/12/2026) e Capital Aberto (14/12/2026).
  * A Receita Federal ainda vai regulamentar quem retém o imposto e em que momento.
  */
 

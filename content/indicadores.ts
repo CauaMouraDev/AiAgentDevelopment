@@ -346,7 +346,7 @@ export const INDICATOR_GROUPS: IndicatorGroup[] = [
         name: "Debêntures, CRI e CRA",
         what: "Títulos de dívida de empresas (debêntures) ou ligados aos setores imobiliário (CRI) e do agronegócio (CRA). Pagam mais que títulos públicos em troca de risco de crédito.",
         read: "Debêntures incentivadas (infraestrutura), CRI e CRA são isentos de IR para pessoa física. Leia o emissor, as garantias e o rating.",
-        caveat: "Não têm FGC e podem ter pouca liquidez antes do vencimento. Pela Lei 15.588/2026, sancionada em 16/12/2026, LCI, LCA, CRI e CRA emitidas a partir de 1º/01/2027 pagam IR de 5% na fonte; os títulos emitidos até 31/12/2026 continuam isentos até o vencimento.",
+        caveat: "Não têm FGC e podem ter pouca liquidez antes do vencimento. Pela Lei 15.588/2026, sancionada em 15/12/2026 e publicada no Diário Oficial em 16/12/2026, LCI, LCA, CRI e CRA emitidas a partir de 1º/01/2027 pagam IR de 5% na fonte; os títulos emitidos até 31/12/2026 continuam isentos até o vencimento.",
       },
       {
         id: "rating",
