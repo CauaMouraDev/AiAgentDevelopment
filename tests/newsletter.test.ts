@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { CONCEPTS, closeEdition, dailyConcept } from "../lib/daily-concept";
-import { dropUncited, factCheck, linkSources, plainText } from "../lib/newsletter-check";
+import { dropUncited, factCheck, isExplainer, linkSources, plainText, trimOpinion } from "../lib/newsletter-check";
 
 const rates = { cdi: 0.1365, ipca: 0.0482 };
 const get = (id: string) => CONCEPTS.find((c) => c.id === id)!.text(rates)!.replace(/\u00a0/g, " ");
@@ -69,4 +69,27 @@ test("newsletter: item sem fonte some do resumo e da agenda", () => {
   assert.ok(t.includes("- A") && !t.includes("- B") && t.includes("Texto.") && !t.includes("FMI") && !t.includes("- C"));
   assert.match(t, /Sem eventos citados nas fontes de hoje\./);
   assert.doesNotMatch(dropUncited("## O que acompanhar\n- D [V](N2).", set), /Sem eventos/);
+});
+
+test("newsletter: manchete explicativa não vai para a IA e boato do Pix é apagado", () => {
+  for (const t of ["Pix em 2027: O que a Receita Federal pode fiscalizar e quando há cobrança de imposto", "Pix terá imposto?", "Entenda o split payment"]) assert.ok(isExplainer(t), t);
+  for (const t of ["Dólar fecha em alta de 1%", "Receita e CFC lançam perguntas e respostas", "Selic sobe como esperado"]) assert.ok(!isExplainer(t), t);
+  const s = "Pix em 2027: O que a Receita Federal pode fiscalizar e quando há cobrança de imposto";
+  assert.equal(factCheck("O Pix será alvo de fiscalização pela Receita Federal a partir de 2027, com cobrança de imposto [Migalhas](N1).", s).removed, 1);
+});
+
+test("newsletter: nome próprio ou sigla aberta fora das fontes derruba a frase", () => {
+  const s = "Receita Federal e CFC disponibilizam perguntas. Câmara de Anápolis aprova fundos. Déficit fiscal. Contas. Ata do Fed.";
+  const n = (t: string) => factCheck(t, s).removed;
+  assert.equal(n("A Receita Federal e a Câmara Fiscal de Contas (CFC) lançaram perguntas."), 1);
+  assert.equal(n("A Receita Federal e o CFC lançaram perguntas [Governo Digital](N3)."), 0);
+  assert.equal(n("A decisão do Fundo Monetário sai amanhã."), 1);
+  assert.equal(n("A **Câmara de Anápolis** aprovou fundos no Brasil em dezembro."), 0);
+});
+
+test("newsletter: interpretação no fim da frase é cortada e o fato fica", () => {
+  assert.equal(trimOpinion("HGLG11 confirmou dividendos, mantendo a atratividade para investidores [Fiis](N1)."), "HGLG11 confirmou dividendos [Fiis](N1).");
+  assert.equal(trimOpinion("A dívida foi a 83,6% do PIB, o que eleva a pressão e pode afetar 1.000 pessoas ([CNN](N1); [Folha](N2))."), "A dívida foi a 83,6% do PIB ([CNN](N1); [Folha](N2)).");
+  assert.equal(trimOpinion("O índice caiu, indicando cautela. O dólar subiu."), "O índice caiu. O dólar subiu.");
+  assert.equal(trimOpinion("O dólar subiu, segundo o BC (N1)."), "O dólar subiu, segundo o BC (N1).");
 });

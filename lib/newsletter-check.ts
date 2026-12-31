@@ -5,12 +5,46 @@ const normNum = (n: string) => n.replace(/\.(?=\d{3}\b)/g, "").replace(",", ".")
 const hyphens = (s: string) => s.replace(/[\u2010\u2011\u2012\u2013]/g, "-");
 
 /**
- * Checagem automática da newsletter: remove frases com números, códigos de ativos ou cargos "ex-..." que não
- * aparecem nas manchetes nem nos dados enviados ao modelo. Vale para o texto inteiro da IA, sem exceção de seção.
+ * Manchete que pergunta ou explica ("O que a Receita pode fiscalizar", "Pix terá imposto?") não afirma nenhum fato.
+ * Sem o resumo da notícia, a IA tende a responder por conta própria; por isso ela nem recebe essas manchetes.
+ */
+export const isExplainer = (title: string) =>
+  /\?|(?:^|[:;–—]\s*)(?:o que|como|quando|quanto|quais|qual|quem|onde|por que|entenda|veja|saiba|confira|descubra)(?=\s)/i.test(title);
+
+/** Boatos recorrentes: a frase é apagada mesmo que as palavras apareçam nas fontes. */
+const RUMOR = (s: string) => /\bpix\b/i.test(s) && /impost|tax[ao]|tribut|fiscaliz|cobran/i.test(s);
+
+/** Nomes comuns que a IA pode usar mesmo que a manchete traga a sigla ou nada. */
+const COMMON = new Set(
+  "brasil brasileiro brasileira estados unidos nova york banco central federal reserve tesouro direto receita selic ibovespa bitcoin ethereum solana congresso governo união dados janeiro fevereiro março abril maio junho julho agosto setembro outubro novembro dezembro".split(" "),
+);
+const words = (t: string) => t.toLowerCase().match(/[\p{L}\d]+/gu) ?? [];
+
+/** Nomes próprios no meio da frase que não estão nas fontes, ou sigla aberta com um nome que as fontes não trazem. */
+function strangeName(plain: string, known: Set<string>, allowedLower: string): boolean {
+  for (const m of plain.matchAll(/(?<=[\p{L}\d,;:%”"]\s+["“(]?)\p{Lu}\p{Ll}{2,}/gu)) {
+    const w = m[0].toLowerCase();
+    if (!known.has(w) && !COMMON.has(w)) return true;
+  }
+  for (const m of plain.matchAll(/((?:\p{Lu}\p{L}+\s+(?:d[aeo]s?\s+|e\s+)?){2,7})\(\p{Lu}{2,6}\)/gu)) {
+    if (!allowedLower.includes(m[1].trim().toLowerCase())) return true;
+  }
+  return false;
+}
+
+/** Corta a interpretação que a IA pendura no fim da frase (", reforçando...", ", o que pode..."): não vem da fonte. */
+const TAIL =
+  /,\s+(?:reforçando|indicando|sinalizando|refletindo|evidenciando|demonstrando|sugerindo|gerando|mantendo|consolidando|mostrando|oferecendo|o que)\s(?:[^.\n(\[【]|\.(?=\d))*?(?=\s*(?:\(?\s*\[[^\]\n]{1,60}\]\s*\(|\(\s*\[?N\d|\[N\d|【|[.!?](?:\s|$)|$))/gu;
+export const trimOpinion = (s: string) => s.replace(TAIL, "");
+
+/**
+ * Checagem automática da newsletter: remove frases com números, códigos de ativos, nomes próprios ou cargos "ex-..."
+ * que não aparecem nas manchetes nem nos dados enviados ao modelo, além de boatos conhecidos. Vale para o texto inteiro da IA, sem exceção de seção.
  */
 export function factCheck(body: string, allowedText: string): { text: string; removed: number } {
   const allowedNums = new Set((allowedText.match(NUM) ?? []).map(normNum));
   const allowedLower = hyphens(allowedText).toLowerCase();
+  const known = new Set(words(allowedLower));
   const okNum = (n: string) => {
     const v = normNum(n);
     if (allowedNums.has(v)) return true;
@@ -18,7 +52,8 @@ export function factCheck(body: string, allowedText: string): { text: string; re
     return Number.isInteger(i) && (i <= 10 || (i >= 2020 && i <= 2030));
   };
   const sentenceOk = (sentence: string) => {
-    const plain = hyphens(sentence.replace(/\(\s*\[?N\d+\]?\s*\)|\[N\d+\]/g, ""));
+    const plain = hyphens(sentence.replace(/\[[^\]\n]{1,60}\]\s*\(\s*\[?N\d+\]?\s*\)|\(\s*\[?N\d+\]?\s*\)|\[N\d+\]/g, "").replace(/\*/g, ""));
+    if (RUMOR(plain) || strangeName(plain, known, allowedLower)) return false;
     for (const n of plain.match(NUM) ?? []) if (!okNum(n)) return false;
     for (const m of plain.matchAll(TICKER)) if (!allowedText.includes(m[1] ?? m[0])) return false;
     for (const m of plain.match(EX_ROLE) ?? []) if (!allowedLower.includes(m.toLowerCase())) return false;
@@ -33,7 +68,7 @@ export function factCheck(body: string, allowedText: string): { text: string; re
       continue;
     }
     const bullet = line.match(/^(\s*(?:[-*]|\d+\.)\s+)/)?.[1] ?? "";
-    const content = line.slice(bullet.length);
+    const content = trimOpinion(line.slice(bullet.length));
     const sentences = content.split(/(?<=[.!?])\s+(?=[A-ZÁÉÍÓÚÂÊÔÃÕÇ"“(])/);
     const kept = sentences.filter((x) => {
       const ok = sentenceOk(x);
@@ -46,7 +81,7 @@ export function factCheck(body: string, allowedText: string): { text: string; re
 }
 
 /** Remove caracteres invisíveis que o modelo às vezes põe entre os parênteses das citações. */
-export const plainText = (s: string) => s.replace(/[\u200b\u200c\u2060\ufeff]/g, "");
+export const plainText = (s: string) => s.replace(/[\u200b\u200c\u2060\ufeff]/g, "").replace(/\s*\[dados\]/gi, "");
 
 /** No resumo e em "O que acompanhar", todo item precisa citar uma manchete recebida; os demais são apagados. */
 export function dropUncited(body: string, codes: Set<string>): string {

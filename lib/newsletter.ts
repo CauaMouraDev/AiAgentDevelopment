@@ -6,7 +6,7 @@ import { closeEdition, dailyConcept } from "@/lib/daily-concept";
 import { fmtPct } from "@/lib/format";
 import { getLiveSnapshot } from "@/lib/live-snapshot";
 import { fmtTape, type LiveSnapshot } from "@/lib/live-types";
-import { dropUncited, factCheck, linkSources, plainText } from "@/lib/newsletter-check";
+import { dropUncited, factCheck, isExplainer, linkSources, plainText } from "@/lib/newsletter-check";
 import { getNews, NEWS_TOPICS, type NewsItem } from "@/lib/news";
 
 export type Newsletter = {
@@ -28,7 +28,7 @@ Você recebe:
 - <manchetes>: todas as notícias de mercado das últimas horas, cada uma com um código [N1], [N2]... , veículo, tema, horário, título e resumo.
 - <dados>: números de mercado já conferidos (Banco Central, Tesouro Direto, Yahoo Finance, CoinGecko).
 
-Escreva SOMENTE o corpo abaixo, em Markdown, entre 1.200 e 1.700 palavras (o título, o painel de números, o "Conceito do dia" e o aviso final são inseridos pelo site):
+Escreva SOMENTE o corpo abaixo, em Markdown, entre 800 e 1.400 palavras (o título, o painel de números, o "Conceito do dia" e o aviso final são inseridos pelo site):
 
 ## Resumo do dia
 5 a 7 bullets com os fatos que mais movem o mercado hoje, cada um com o link da fonte.
@@ -40,7 +40,7 @@ Escreva SOMENTE o corpo abaixo, em Markdown, entre 1.200 e 1.700 palavras (o tí
 ## Fundos imobiliários
 ## Cripto
 Em cada uma dessas seções: cubra TODAS as manchetes do tema correspondente (agrupe as que tratam do mesmo assunto),
-com 2 a 4 frases por assunto explicando o fato e por que importa para quem investe. Use os números de <dados> quando
+com 1 ou 2 frases por assunto dizendo o fato que a manchete informa, e só ele. Use os números de <dados> quando
 ajudarem (ex.: Selic, CDI, dólar, Ibovespa, variação de ativos do radar, taxas do Tesouro). Se um tema não tiver
 manchetes, escreva só: "Sem manchetes relevantes nas fontes hoje." e, se houver, comente os números de <dados>.
 
@@ -57,7 +57,9 @@ Regras obrigatórias:
 - Use apenas fatos do título e do resumo das manchetes e números de <dados>. Não acrescente números, citações, nomes
   ou previsões que não estejam lá. Não acrescente cargos nem títulos a pessoas (ex.: "presidente", "ex-ministro")
   se a manchete não os trouxer. Se faltar contexto, diga só o que a manchete informa.
-- Não elogie nem critique ativos (ex.: "reforça a atratividade", "distribuição robusta").
+- Não interprete: nada de "o que pode...", "reforçando...", "indicando...". Não elogie nem critique ativos.
+- Não transforme possibilidade em fato ("pode subir" não é "vai subir"). Não abra siglas: escreva como na manchete.
+- Nomes próprios que não estejam nas manchetes ou nos dados também fazem a frase ser apagada.
 - Não faça recomendação de compra ou venda nem projeção de preço. Variação de preço não é recomendação.
 - Não repita o título da newsletter nem crie tabela com os números do painel (ele já é inserido pelo site).
 - Termine em "O que acompanhar": não escreva conceito, exemplo de cálculo nem aviso final.
@@ -75,7 +77,7 @@ const TOPIC_SECTION: Record<string, string> = {
 /** Notícias das últimas 30h, até 9 por tema, na ordem de relevância de cada fonte. */
 function selectHeadlines(items: NewsItem[]): NewsItem[] {
   const cutoff = Date.now() - 30 * 3600 * 1000;
-  const fresh = items.filter((n) => n.relevant && new Date(n.publishedAt).getTime() >= cutoff);
+  const fresh = items.filter((n) => n.relevant && (n.summary || !isExplainer(n.title)) && new Date(n.publishedAt).getTime() >= cutoff);
   const out: NewsItem[] = [];
   for (const topic of NEWS_TOPICS) {
     out.push(
@@ -218,7 +220,7 @@ export function getDailyNewsletter(date = todayKeyBR()): Promise<Newsletter> {
   if (Date.now() - lastFailure < FAILURE_COOLDOWN_MS) {
     return Promise.reject(new Error("Geração da newsletter em espera após falha recente."));
   }
-  const p = unstable_cache(() => generate(date), ["monixing-newsletter-v7", date], {
+  const p = unstable_cache(() => generate(date), ["monixing-newsletter-v8", date], {
     revalidate: 60 * 60 * 24,
     tags: ["newsletter"],
   })()

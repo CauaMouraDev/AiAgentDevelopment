@@ -148,4 +148,5 @@ O núcleo novo (`lib/rf-core.ts`) é aditivo; a calculadora voltou a depender de
 | "Conceito do dia" | Escrito e calculado pelo site (`lib/daily-concept.ts`) com o núcleo financeiro; valores conferidos em `tests/newsletter.test.ts` | ✅ |
 | Checagem do texto da IA | Frase com número, ativo ou cargo "ex-..." fora das fontes é apagada, em todas as seções (`lib/newsletter-check.ts`) | ✅ |
 | Itens do "Resumo" e de "O que acompanhar" | Sem manchete citada, o item é apagado; citações sem parênteses duplicados | ✅ |
-| Interpretação das notícias pela IA | Não há checagem automática de sentido; o leitor tem o link da fonte em cada fato | ⚠️ |
+| Manchetes explicativas, boato do Pix, nomes fora das fontes e opinião no fim da frase | Filtrados antes ou depois da IA, com testes | ✅ |
+| Sentido das notícias resumidas pela IA | Os filtros reduzem o risco, mas não garantem a interpretação; cada fato tem link para a fonte | ⚠️ |
