@@ -167,3 +167,9 @@ export function linkSources(body: string, codes: Map<string, Source>): { text: s
     });
   return { text, cited };
 }
+
+/** Texto cortado no meio: descarta a última seção (incompleta) e devolve o resto se sobrarem ao menos cinco seções. */
+export function wholeSections(text: string): string | null {
+  const parts = text.trim().split(/^(?=##\s)/m).filter((p) => p.startsWith("##")).slice(0, -1);
+  return parts.length >= 5 ? parts.join("").trim() : null;
+}

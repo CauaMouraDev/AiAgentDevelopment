@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { CONCEPTS, closeEdition, dailyConcept } from "../lib/daily-concept";
-import { dropUncited, factCheck, isExplainer, linkSources, plainText, trimOpinion } from "../lib/newsletter-check";
+import { dropUncited, factCheck, isExplainer, linkSources, plainText, trimOpinion, wholeSections } from "../lib/newsletter-check";
 
 const rates = { cdi: 0.1365, ipca: 0.0482 };
 const get = (id: string) => CONCEPTS.find((c) => c.id === id)!.text(rates)!.replace(/\u00a0/g, " ");
@@ -102,4 +102,12 @@ test("newsletter: alta trocada por queda em relação à fonte derruba a frase",
   assert.equal(n("O Ibovespa subiu 4,33 % em 2026, e o Bitcoin perdeu 43 %."), 0);
   assert.equal(n("O Ibovespa caiu 4,33 %."), 1);
   assert.equal(n("Os fundos somam quase 15 % do IFIX."), 0);
+});
+
+test("newsletter: resposta cortada aproveita só as seções completas", () => {
+  const sec = (n: number) => Array.from({ length: n }, (_, i) => `## S${i + 1}\n- item ${i + 1}.`).join("\n\n");
+  const cut = wholeSections(sec(6) + " e mais um ped");
+  assert.ok(cut?.endsWith("item 5.") && !cut.includes("S6"));
+  assert.equal(wholeSections(sec(4)), null);
+  assert.equal(wholeSections(""), null);
 });

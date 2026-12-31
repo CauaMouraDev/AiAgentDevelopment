@@ -6,7 +6,7 @@ import { closeEdition, dailyConcept } from "@/lib/daily-concept";
 import { fmtPct } from "@/lib/format";
 import { getLiveSnapshot } from "@/lib/live-snapshot";
 import { fmtTape, type LiveSnapshot } from "@/lib/live-types";
-import { dropUncited, factCheck, isExplainer, linkSources, plainText } from "@/lib/newsletter-check";
+import { dropUncited, factCheck, isExplainer, linkSources, plainText, wholeSections } from "@/lib/newsletter-check";
 import { getNews, NEWS_TOPICS, type NewsItem } from "@/lib/news";
 
 export type Newsletter = {
@@ -130,16 +130,24 @@ function dataBlock(snap: LiveSnapshot) {
 }
 
 async function generateGroq(prompt: string) {
-  const out = await groqComplete({
-    messages: [
-      { role: "system", content: NEWSLETTER_INSTRUCTIONS },
-      { role: "user", content: prompt },
-    ],
-    max_tokens: 6500,
-    temperature: 0.1,
-  });
-  if (out.finishReason === "length") throw new Error("Newsletter cortada pelo limite de tamanho.");
-  return out.text.trim();
+  const ask = (extra = "") =>
+    groqComplete({
+      messages: [
+        { role: "system", content: NEWSLETTER_INSTRUCTIONS },
+        { role: "user", content: prompt + extra },
+      ],
+      max_tokens: 6500,
+      temperature: 0.1,
+    });
+  const first = await ask();
+  if (first.finishReason !== "length") return first.text.trim();
+  // Bateu no limite de tamanho: aproveita as seções completas ou tenta uma vez uma edição mais curta
+  const usable = wholeSections(first.text);
+  if (usable) return usable;
+  const second = await ask("\n\nIMPORTANTE: no máximo 700 palavras. Uma frase curta por assunto, só os assuntos principais.");
+  const text = second.finishReason === "length" ? wholeSections(second.text) : second.text.trim();
+  if (!text) throw new Error("Newsletter cortada pelo limite de tamanho.");
+  return text;
 }
 
 async function generateAnthropic(prompt: string) {
