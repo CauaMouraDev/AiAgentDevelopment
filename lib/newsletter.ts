@@ -220,7 +220,7 @@ export function getDailyNewsletter(date = todayKeyBR()): Promise<Newsletter> {
   if (Date.now() - lastFailure < FAILURE_COOLDOWN_MS) {
     return Promise.reject(new Error("Geração da newsletter em espera após falha recente."));
   }
-  const p = unstable_cache(() => generate(date), ["monixing-newsletter-v8", date], {
+  const p = unstable_cache(() => generate(date), ["monixing-newsletter-v9", date], {
     revalidate: 60 * 60 * 24,
     tags: ["newsletter"],
   })()

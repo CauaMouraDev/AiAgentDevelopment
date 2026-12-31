@@ -32,9 +32,23 @@ function strangeName(plain: string, known: Set<string>, allowedLower: string): b
   return false;
 }
 
+const UP = /^(?:sub(?:iu|ir|iram|indo|e|em|ida)$|altas?$|avan[çc]|cresc|valoriz|salt|aument|elev|dispar)/;
+const DOWN = /^(?:ca(?:iu|ir|íram|indo|em|i)$|quedas?$|recu(?:o|a|ou|aram|ando|ar)|encolh|desvaloriz|despenc|perd|baixas?$|redu[çz]|cort|derret|tomb)/;
+
+/** Percentuais do texto com o sentido (alta ou queda) da palavra mais próxima antes deles, na mesma oração. */
+function moves(text: string): Array<{ n: string; up: boolean }> {
+  const out: Array<{ n: string; up: boolean }> = [];
+  for (const m of text.matchAll(/(\d+(?:[.,]\d+)*)\s*%/g)) {
+    const clause = text.slice(Math.max(0, m.index - 70), m.index).toLowerCase().split(/[;\n—]|[.,]\s/).pop() ?? "";
+    const near = words(clause).reverse().find((w) => UP.test(w) || DOWN.test(w));
+    if (near) out.push({ n: normNum(m[1]), up: UP.test(near) });
+  }
+  return out;
+}
+
 /** Corta a interpretação que a IA pendura no fim da frase (", reforçando...", ", o que pode..."): não vem da fonte. */
 const TAIL =
-  /,\s+(?:reforçando|indicando|sinalizando|refletindo|evidenciando|demonstrando|sugerindo|gerando|mantendo|consolidando|mostrando|oferecendo|o que)\s(?:[^.\n(\[【]|\.(?=\d))*?(?=\s*(?:\(?\s*\[[^\]\n]{1,60}\]\s*\(|\(\s*\[?N\d|\[N\d|【|[.!?](?:\s|$)|$))/gu;
+  /,\s+(?:reforçando|indicando|sinalizando|refletindo|evidenciando|demonstrando|sugerindo|gerando|mantendo(?:-se)?|consolidando|mostrando|oferecendo|o que)\s(?:[^.\n(\[【]|\.(?=\d))*?(?=\s*(?:\(?\s*\[[^\]\n]{1,60}\]\s*\(|\(\s*\[?N\d|\[N\d|【|[.!?](?:\s|$)|$))/gu;
 export const trimOpinion = (s: string) => s.replace(TAIL, "");
 
 /**
@@ -45,6 +59,7 @@ export function factCheck(body: string, allowedText: string): { text: string; re
   const allowedNums = new Set((allowedText.match(NUM) ?? []).map(normNum));
   const allowedLower = hyphens(allowedText).toLowerCase();
   const known = new Set(words(allowedLower));
+  const sourceMoves = moves(hyphens(allowedText));
   const okNum = (n: string) => {
     const v = normNum(n);
     if (allowedNums.has(v)) return true;
@@ -55,6 +70,11 @@ export function factCheck(body: string, allowedText: string): { text: string; re
     const plain = hyphens(sentence.replace(/\[[^\]\n]{1,60}\]\s*\(\s*\[?N\d+\]?\s*\)|\(\s*\[?N\d+\]?\s*\)|\[N\d+\]/g, "").replace(/\*/g, ""));
     if (RUMOR(plain) || strangeName(plain, known, allowedLower)) return false;
     for (const n of plain.match(NUM) ?? []) if (!okNum(n)) return false;
+    // Alta que na fonte é queda (ou o contrário) derruba a frase
+    for (const x of moves(plain)) {
+      const same = sourceMoves.filter((y) => y.n === x.n);
+      if (same.length && !same.some((y) => y.up === x.up)) return false;
+    }
     for (const m of plain.matchAll(TICKER)) if (!allowedText.includes(m[1] ?? m[0])) return false;
     for (const m of plain.match(EX_ROLE) ?? []) if (!allowedLower.includes(m.toLowerCase())) return false;
     return true;

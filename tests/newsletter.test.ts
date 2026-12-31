@@ -93,3 +93,13 @@ test("newsletter: interpretação no fim da frase é cortada e o fato fica", () 
   assert.equal(trimOpinion("O índice caiu, indicando cautela. O dólar subiu."), "O índice caiu. O dólar subiu.");
   assert.equal(trimOpinion("O dólar subiu, segundo o BC (N1)."), "O dólar subiu, segundo o BC (N1).");
 });
+
+test("newsletter: alta trocada por queda em relação à fonte derruba a frase", () => {
+  const s = "Shoppings vendem acima do esperado, mas ticket médio real caiu 0,5%. Ibovespa fecha 2026 com alta de 4,33%. Bitcoin tem queda de 43%. Fundos somam quase 15% do IFIX.";
+  const n = (t: string) => factCheck(t, s).removed;
+  assert.equal(n("O ticket médio real subiu apenas 0,5 %."), 1);
+  assert.equal(n("O ticket médio real recuou 0,5 %."), 0);
+  assert.equal(n("O Ibovespa subiu 4,33 % em 2026, e o Bitcoin perdeu 43 %."), 0);
+  assert.equal(n("O Ibovespa caiu 4,33 %."), 1);
+  assert.equal(n("Os fundos somam quase 15 % do IFIX."), 0);
+});
