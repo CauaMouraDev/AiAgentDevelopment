@@ -140,3 +140,11 @@ git revert <commit>
 ```
 
 O núcleo novo (`lib/rf-core.ts`) é aditivo; a calculadora voltou a depender dele. Para isolar, revertam-se juntos `lib/tools.ts` e `lib/rf-core.ts`.
+
+## Newsletter: contas fora da IA (31/12/2026)
+
+| Item | Verificação | Situação |
+|---|---|---|
+| "Conceito do dia" | Escrito e calculado pelo site (`lib/daily-concept.ts`) com o núcleo financeiro; valores conferidos em `tests/newsletter.test.ts` | ✅ |
+| Checagem do texto da IA | Frase com número, ativo ou cargo "ex-..." fora das fontes é apagada, em todas as seções (`lib/newsletter-check.ts`) | ✅ |
+| Interpretação das notícias pela IA | Não há checagem automática de sentido; o leitor tem o link da fonte em cada fato | ⚠️ |

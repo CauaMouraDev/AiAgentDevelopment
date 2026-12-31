@@ -2,9 +2,11 @@ import Anthropic from "@anthropic-ai/sdk";
 import { unstable_cache } from "next/cache";
 import { MODEL } from "@/lib/agent/run";
 import { groqComplete, hasGroq } from "@/lib/agent/groq";
+import { closeEdition, dailyConcept } from "@/lib/daily-concept";
 import { fmtPct } from "@/lib/format";
 import { getLiveSnapshot } from "@/lib/live-snapshot";
 import { fmtTape, type LiveSnapshot } from "@/lib/live-types";
+import { factCheck } from "@/lib/newsletter-check";
 import { getNews, NEWS_TOPICS, type NewsItem } from "@/lib/news";
 
 export type Newsletter = {
@@ -26,7 +28,7 @@ Você recebe:
 - <manchetes>: todas as notícias de mercado das últimas horas, cada uma com um código [N1], [N2]... , veículo, tema, horário, título e resumo.
 - <dados>: números de mercado já conferidos (Banco Central, Tesouro Direto, Yahoo Finance, CoinGecko).
 
-Escreva SOMENTE o corpo abaixo, em Markdown, entre 1.300 e 1.900 palavras (o título e o painel de números são inseridos pelo site):
+Escreva SOMENTE o corpo abaixo, em Markdown, entre 1.200 e 1.700 palavras (o título, o painel de números, o "Conceito do dia" e o aviso final são inseridos pelo site):
 
 ## Resumo do dia
 5 a 7 bullets com os fatos que mais movem o mercado hoje, cada um com o link da fonte.
@@ -46,23 +48,18 @@ manchetes, escreva só: "Sem manchetes relevantes nas fontes hoje." e, se houver
 3 a 5 bullets com próximos passos citados nas próprias manchetes (votações, decisões, divulgações). Não invente datas
 nem eventos que não estejam nas manchetes; se não houver, escreva "Sem eventos citados nas fontes de hoje."
 
-## Conceito do dia
-Um conceito financeiro ligado a uma notícia do dia, explicado com um exemplo numérico simples, em texto corrido
-(sem fórmulas LaTeX, sem colchetes). Se o exemplo tiver IR de renda fixa, use a tabela regressiva por dias corridos:
-até 180 dias 22,5%; 181 a 360 dias 20%; 361 a 720 dias 17,5%; acima de 720 dias 15% (1 ano = 365 dias = 17,5%).
-Compare sempre bruto com bruto ou líquido com líquido.
-
 Regras obrigatórias:
 - Cite as fontes SEMPRE no formato [Veículo](N12), usando o código da manchete entre parênteses (o site troca pelo link).
   Toda frase com fato de notícia termina com a citação. Nunca escreva URLs.
 - O site confere o texto: frases com números, tickers ou siglas de ativos que não estejam nas manchetes ou nos dados são
-  apagadas automaticamente. Não arredonde, não converta moedas e não calcule números novos (exceto no Conceito do dia).
+  apagadas automaticamente. Não arredonde, não converta moedas e não calcule números novos, nem como exemplo.
 - Não fale de ativos, empresas ou fundos que não apareçam nas manchetes ou nos dados.
 - Use apenas fatos do título e do resumo das manchetes e números de <dados>. Não acrescente números, citações, nomes
-  ou previsões que não estejam lá. Se faltar contexto, diga só o que a manchete informa.
+  ou previsões que não estejam lá. Não acrescente cargos nem títulos a pessoas (ex.: "presidente", "ex-ministro")
+  se a manchete não os trouxer. Se faltar contexto, diga só o que a manchete informa.
 - Não faça recomendação de compra ou venda nem projeção de preço. Variação de preço não é recomendação.
 - Não repita o título da newsletter nem crie tabela com os números do painel (ele já é inserido pelo site).
-- Termine com a linha: "_Conteúdo educacional gerado por IA a partir de fontes públicas. Não constitui recomendação de investimento._"
+- Termine em "O que acompanhar": não escreva conceito, exemplo de cálculo nem aviso final.
 `.trim();
 
 const TOPIC_SECTION: Record<string, string> = {
@@ -160,56 +157,6 @@ async function generateAnthropic(prompt: string) {
     .trim();
 }
 
-const NUM = /\d+(?:[.,]\d+)*/g;
-const TICKER = /\b[A-Z]{4}\d{1,2}\b|\(([A-Z][A-Z0-9]{2,5})\)/g;
-const normNum = (n: string) => n.replace(/\.(?=\d{3}\b)/g, "").replace(",", ".").replace(/\.0+$/, "");
-
-/**
- * Checagem automática: remove frases com números ou códigos de ativos que não aparecem nas manchetes
- * nem nos dados enviados ao modelo. "Conceito do dia" fica de fora (o exemplo numérico é didático).
- */
-function factCheck(body: string, allowedText: string): { text: string; removed: number } {
-  const allowedNums = new Set((allowedText.match(NUM) ?? []).map(normNum));
-  const okNum = (n: string) => {
-    const v = normNum(n);
-    if (allowedNums.has(v)) return true;
-    const i = Number(v);
-    return Number.isInteger(i) && (i <= 10 || (i >= 2020 && i <= 2030));
-  };
-  const okTicker = (t: string) => allowedText.includes(t);
-  const sentenceOk = (sentence: string) => {
-    const plain = sentence.replace(/\(\s*\[?N\d+\]?\s*\)|\[N\d+\]/g, "");
-    for (const n of plain.match(NUM) ?? []) if (!okNum(n)) return false;
-    for (const m of plain.matchAll(TICKER)) if (!okTicker(m[1] ?? m[0])) return false;
-    return true;
-  };
-
-  let removed = 0;
-  let inConcept = false;
-  const out: string[] = [];
-  for (const line of body.split("\n")) {
-    if (/^#{1,3}\s/.test(line)) {
-      inConcept = /conceito do dia/i.test(line);
-      out.push(line);
-      continue;
-    }
-    if (inConcept || !line.trim() || line.startsWith("|") || line.startsWith("_")) {
-      out.push(line);
-      continue;
-    }
-    const bullet = line.match(/^(\s*(?:[-*]|\d+\.)\s+)/)?.[1] ?? "";
-    const content = line.slice(bullet.length);
-    const sentences = content.split(/(?<=[.!?])\s+(?=[A-ZÁÉÍÓÚÂÊÔÃÕÇ"“(])/);
-    const kept = sentences.filter((x) => {
-      const ok = sentenceOk(x);
-      if (!ok) removed++;
-      return ok;
-    });
-    if (kept.length) out.push(bullet + kept.join(" "));
-  }
-  return { text: out.join("\n").replace(/\n{3,}/g, "\n\n"), removed };
-}
-
 async function generate(date: string): Promise<Newsletter> {
   const [news, snap] = await Promise.all([getNews().catch(() => null), getLiveSnapshot()]);
   const headlines = news ? selectHeadlines(news.items) : [];
@@ -261,6 +208,14 @@ async function generate(date: string): Promise<Newsletter> {
       return `(${[...new Set(parts)].join(", ")})`;
     });
 
+  // O conceito do dia e suas contas são do site, nunca da IA
+  const rate = (k: string) => {
+    const v = snap.tape.find((t) => t.k === k)?.v;
+    return typeof v === "number" ? v / 100 : null;
+  };
+  const newsText = headlines.map((n) => n.title).join("\n");
+  body = closeEdition(body, dailyConcept(date, newsText, { cdi: rate("CDI"), ipca: rate("IPCA") }));
+
   const title = new Intl.DateTimeFormat("pt-BR", { dateStyle: "full", timeZone: "America/Sao_Paulo" }).format(new Date(`${date}T12:00:00-03:00`));
   const markdown = `# Monixing Daily — ${title}\n\n${marketPanel(snap)}\n\n${body}`;
 
@@ -288,7 +243,7 @@ export function getDailyNewsletter(date = todayKeyBR()): Promise<Newsletter> {
   if (Date.now() - lastFailure < FAILURE_COOLDOWN_MS) {
     return Promise.reject(new Error("Geração da newsletter em espera após falha recente."));
   }
-  const p = unstable_cache(() => generate(date), ["monixing-newsletter-v5", date], {
+  const p = unstable_cache(() => generate(date), ["monixing-newsletter-v6", date], {
     revalidate: 60 * 60 * 24,
     tags: ["newsletter"],
   })()

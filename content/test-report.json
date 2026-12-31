@@ -1,12 +1,12 @@
 {
-  "executadoEm": "2026-12-31T12:56:15.843Z",
+  "executadoEm": "2026-12-31T13:09:41.785Z",
   "fuso": "America/Sao_Paulo",
-  "commitBase": "7407cee",
+  "commitBase": "7644e85",
   "alteracoesLocaisNaoCommitadas": true,
   "comando": "node --import tsx --test tests/*.test.ts",
-  "arquivos": 17,
-  "total": 99,
-  "aprovados": 99,
+  "arquivos": 18,
+  "total": 103,
+  "aprovados": 103,
   "falhas": 0,
   "nomesDasFalhas": [],
   "escopo": "Suíte determinística (sem rede): motor financeiro, calendário, tributação, conferência do FinAgent, casos de referência."

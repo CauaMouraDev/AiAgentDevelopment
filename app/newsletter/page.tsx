@@ -54,7 +54,7 @@ export default async function NewsletterPage() {
           <h1>Monixing Daily</h1>
           <p className="lead" style={{ marginBottom: 24 }}>
             Todo dia útil, uma edição completa: painel de números do mercado, economia e contas públicas, juros e renda fixa, câmbio e cenário internacional, bolsa e empresas, FIIs, cripto, o que acompanhar e um conceito financeiro. Gerada por inteligência artificial (FinAgent AI) com
-            dados de fontes públicas e as maiores notícias do InfoMoney, da Bloomberg Línea e do Google News, sempre com link para a fonte.
+            dados de fontes públicas e as maiores notícias do InfoMoney, da Bloomberg Línea e do Google News, sempre com link para a fonte. O conceito do dia e suas contas são do próprio site, com as fórmulas das nossas ferramentas.
           </p>
           <NewsletterForm readHref="#edicao" headlines={headlines.slice(0, 3).map((h) => ({ title: h.title, publisher: h.publisher }))} />
         </div>
