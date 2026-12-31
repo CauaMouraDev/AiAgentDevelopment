@@ -156,6 +156,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .chart-tooltip .k { display: inline-flex; align-items: center; gap: 6px; color: var(--text-muted); }
 
 /* ---------- Markdown ---------- */
+.prose { overflow-wrap: break-word; }
 .prose { line-height: 1.7; }
 .prose h1 { font-size: 1.8rem; }
 .prose h2 { font-size: 1.3rem; margin-top: 1.6em; }
