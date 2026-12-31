@@ -108,7 +108,7 @@ Cada cena ilustra o propósito da página (fontes em `media-src/blender/`):
 | /noticias | Notícias que mexem com o mundo: cartões por assunto orbitam o globo e mandam sinais (25/12) | o que está mexendo com o mercado; só assuntos, nenhuma manchete inventada | ✅ |
 | /indicadores | Do zero ao avançado: escada que sai de um livro até o capelo (25/12) | aprender finanças por etapas | ✅ |
 | /ferramentas | A conta na sua frente: calculadora resolve 1000 × 1,1 = R$ 1.100 (25/12) | ferramentas de cálculo; a conta exibida é verdadeira | ✅ |
-| /gestao | Bolso furado que a engrenagem da Monixing conserta (25/12) | conserte o seu bolso: estancar o vazamento antes de acumular | ✅ |
+| /gestao | Bolso furado vazando moedas; ao clicar, a engrenagem da Monixing tapa o furo e o bolso enche (31/12) | conserte o seu bolso: quem estanca o vazamento é a pessoa | ✅ |
 | /newsletter | A edição de todo dia: a folha sai do envelope e o relógio dá a volta (25/12) | edição diária entregue ao leitor | ✅ |
 | /oportunidades | O que está no radar: a varredura faz surgir cada classe (25/12) | ativos acompanhados; alturas decorativas, sem sentido de retorno | ✅ |
 | início | candle nascendo do preço, com as quatro etiquetas (28/12) | explica abertura, mínima, máxima e fechamento; variação total zero no ciclo, para não sugerir tendência | ✅ |

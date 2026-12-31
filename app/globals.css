@@ -2721,7 +2721,7 @@ html[data-motion="off"] .rv { opacity: 1; transform: none; }
   .scene-head .pc-video { opacity: .95; }
 }
 
-/* Carteira: moeda clicável que faz chover moedas no círculo (WalletCinema) */
+/* Carteira: moeda clicável que faz chover moedas no círculo (ClickCinema) */
 .pc-layers { position: absolute; inset: 0; }
 .scene-head .pc-burst { position: absolute; inset: 0; opacity: 0; }
 .scene-head .pc[data-stage="pour"] .pc-burst { opacity: 1; }
@@ -2764,3 +2764,18 @@ html[data-motion="off"] .pc-coin { display: none; }
   .ag27 { grid-template-columns: minmax(0, 1fr); }
   .ag27-list { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
+
+/* Gestão: bolso clicável; o anel chama para o furo e a etiqueta diz o que fazer */
+.pc-pocket { top: 49%; width: 40%; aspect-ratio: 1.24; border-radius: 12px; }
+.pc-pocket:hover { background: radial-gradient(circle at 50% 80%, rgba(52, 211, 153, .26), transparent 60%); }
+.pc-pocket:focus-visible { outline-color: #34d399; }
+.pc-pocket:active { scale: .985; }
+.pc-pocket::before, .pc-pocket::after { inset: auto; left: 50%; top: 86%; width: 38%; aspect-ratio: 1; margin: -19% 0 0 -19%; border-color: #34d399; }
+.pc-hint { position: absolute; left: 50%; bottom: -16%; translate: -50% 0; padding: clamp(3px, .5vw, 6px) clamp(8px, 1vw, 14px); white-space: nowrap; font: 600 clamp(.72rem, 1vw, .82rem)/1.2 var(--font-mono); color: #d7fbe8;
+  background: rgba(6, 20, 32, .88); border: 1px solid #34d399; border-radius: var(--radius-sm); transition: opacity 200ms var(--ease-out), background 200ms; }
+.pc-pocket:hover .pc-hint { background: #0b4a38; }
+@media (max-width: 860px) { .pc-hint { bottom: -23%; } .scene-head .pc[data-scene="bolso-furado"] { -webkit-mask-image: linear-gradient(180deg, transparent, #000 14%, #000 96%, transparent); mask-image: linear-gradient(180deg, transparent, #000 14%, #000 96%, transparent); } }
+.pc:not([data-stage="idle"]) .pc-hint { opacity: 0; }
+.scene-head .pc-still { position: absolute; inset: 0; display: none; }
+@media (prefers-reduced-motion: reduce) { .scene-head .pc-still { display: block; } }
+html[data-motion="off"] .scene-head .pc-still { display: block; }

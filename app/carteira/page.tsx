@@ -7,7 +7,7 @@ import { getTesouroBonds } from "@/lib/tesouro";
 import { FALLBACK_RATES } from "@/lib/finance";
 import { getMacroIndicators } from "@/lib/market";
 import { CINEMA } from "@/components/fx/PageCinema";
-import { WalletCinema } from "@/components/fx/WalletCinema";
+import { ClickCinema } from "@/components/fx/ClickCinema";
 
 export const revalidate = 120;
 
@@ -34,7 +34,7 @@ export default async function CarteiraPage() {
   return (
     <>
       <section className="page-head fx-head scene-head">
-        <WalletCinema label={CINEMA["carteira-fatias"]} />
+        <ClickCinema scene="carteira" label={CINEMA["carteira-fatias"]} />
         <div className="container">
           <span className="eyebrow">Planejamento</span>
           <h1>Monte sua carteira</h1>

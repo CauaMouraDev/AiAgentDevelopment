@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { PageCinema } from "@/components/fx/PageCinema";
+import { ClickCinema } from "@/components/fx/ClickCinema";
+import { CINEMA } from "@/components/fx/PageCinema";
 import { Gestao } from "@/components/gestao/Gestao";
 import { CashVsInstallmentsTool } from "@/components/tools/CashVsInstallments";
 import { getMacroIndicators } from "@/lib/market";
@@ -19,7 +20,7 @@ export default async function GestaoPage() {
   return (
     <>
       <section className="page-head fx-head scene-head">
-        <PageCinema name="bolso-consertado" />
+        <ClickCinema scene="bolso" label={CINEMA["bolso-furado"]} />
         <div className="container">
           <span className="eyebrow">Modo de gestão</span>
           <h1>Conserte o seu bolso</h1>

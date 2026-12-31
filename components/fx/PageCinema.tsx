@@ -8,7 +8,7 @@ export const CINEMA = {
   "noticias-globo": "Animação 3D de cartões de notícia sobre juros, câmbio, empresas e economia girando em volta do globo e enviando sinais a ele",
   "escada-saber": "Animação 3D de uma esfera de luz saindo de um livro e subindo uma escada, do degrau zero ao avançado, até um capelo",
   calculadora: "Animação 3D de uma calculadora holográfica resolvendo mil vezes um vírgula um, com resultado de 1.100 reais",
-  "bolso-consertado": "Animação 3D de um bolso furado perdendo moedas, que é consertado pela engrenagem da Monixing e volta a encher",
+  "bolso-furado": "Animação 3D de um bolso furado perdendo moedas; ao clicar, a engrenagem da Monixing tapa o furo e ele volta a encher",
   "edicao-envelope": "Animação 3D da edição da Monixing Daily saindo de um envelope, com um relógio dando a volta ao fundo",
   "radar-classes": "Animação 3D de um radar que, ao girar, faz surgir renda fixa, ações, FIIs e cripto",
 } as const;

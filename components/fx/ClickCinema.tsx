@@ -6,11 +6,26 @@ import { CinemaLoop } from "@/components/home/CinemaLoop";
 const calm = () =>
   document.documentElement.dataset.motion === "off" || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+/** Cenas com resposta ao clique: `loop` espera em ciclo e `reply` começa e termina no primeiro quadro dele. */
+const SCENES = {
+  carteira: {
+    loop: "carteira-fatias", reply: "carteira-moedas", spot: "pc-coin",
+    action: "Moeda de real: encher a carteira de moedas", title: "Clique na moeda", hint: null, still: null,
+  },
+  bolso: {
+    loop: "bolso-furado", reply: "bolso-conserto", spot: "pc-coin pc-pocket",
+    action: "Conserte o bolso: chamar a engrenagem para tapar o furo", title: "Clique no bolso", hint: "Conserte o bolso",
+    // Com movimento reduzido não há clique: mostra o desfecho parado
+    still: "bolso-consertado",
+  },
+} as const;
+
 /**
- * Cena da carteira com a moeda clicável. O clique acelera o ciclo até o quadro inicial e emenda no vídeo das moedas,
+ * Cena 3D com um objeto clicável. O clique acelera o ciclo até o quadro inicial e emenda no vídeo de resposta,
  * que começa e termina exatamente nesse quadro; por isso não há corte visível na ida nem na volta.
  */
-export function WalletCinema({ label }: { label: string }) {
+export function ClickCinema({ scene, label }: { scene: keyof typeof SCENES; label: string }) {
+  const { loop, reply, spot, action, title, hint, still } = SCENES[scene];
   const box = useRef<HTMLDivElement>(null);
   const burst = useRef<HTMLVideoElement>(null);
   const raf = useRef(0);
@@ -64,24 +79,28 @@ export function WalletCinema({ label }: { label: string }) {
   };
 
   return (
-    <div className="pc" data-scene="carteira-fatias" data-stage={stage} ref={box}>
+    <div className="pc" data-scene={loop} data-stage={stage} ref={box}>
       <div className="pc-layers" aria-hidden="true">
-        <CinemaLoop name="carteira-fatias" label={label} className="pc-video" />
+        <CinemaLoop name={loop} label={label} className="pc-video" />
         <video ref={burst} className="pc-video pc-burst" muted playsInline preload="auto" width={1280} height={720} onEnded={rest}>
-          {load && <source src="/media/carteira-moedas.webm" type="video/webm" />}
-          {load && <source src="/media/carteira-moedas.mp4" type="video/mp4" />}
+          {load && <source src={`/media/${reply}.webm`} type="video/webm" />}
+          {load && <source src={`/media/${reply}.mp4`} type="video/mp4" />}
         </video>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {still && <img src={`/media/${still}.jpg`} alt="" className="pc-video pc-still" width={1280} height={720} loading="lazy" />}
       </div>
       <button
         type="button"
-        className="pc-coin"
+        className={spot}
         onClick={start}
         onPointerEnter={() => setLoad(true)}
         onFocus={() => setLoad(true)}
         aria-disabled={stage !== "idle"}
-        aria-label="Moeda de real: encher a carteira de moedas"
-        title="Clique na moeda"
-      />
+        aria-label={action}
+        title={title}
+      >
+        {hint && <span className="pc-hint" aria-hidden="true">{hint}</span>}
+      </button>
     </div>
   );
 }
