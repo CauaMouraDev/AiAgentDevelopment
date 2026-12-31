@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { CONCEPTS, closeEdition, dailyConcept } from "../lib/daily-concept";
-import { factCheck } from "../lib/newsletter-check";
+import { dropUncited, factCheck, linkSources, plainText } from "../lib/newsletter-check";
 
 const rates = { cdi: 0.1365, ipca: 0.0482 };
 const get = (id: string) => CONCEPTS.find((c) => c.id === id)!.text(rates)!.replace(/\u00a0/g, " ");
@@ -49,4 +49,24 @@ test("newsletter: número, ativo ou cargo fora das fontes derruba a frase, em qu
   assert.equal(check("O ex-ministro criticou a medida."), 0);
   assert.equal(check("## Conceito do dia\nO retorno seria de R$ 1.099,20."), 1);
   assert.equal(check("PETR4 subiu."), 1);
+});
+
+const src = (n: number) => ({ link: `https://x.com/${n}`, publisher: `V${n}`, title: `T${n}` });
+const codes = new Map([1, 2].map((n) => [`N${n}`, src(n)]));
+
+test("newsletter: citações viram links sem parênteses duplicados", () => {
+  const go = (t: string) => linkSources(plainText(t), codes).text;
+  const one = "Fato ([V1](https://x.com/1)).", two = "Fato ([V1](https://x.com/1), [V2](https://x.com/2)).";
+  for (const t of ["Fato [V](N1).", "Fato ([V](N1)).", "Fato (\u200b[V](N1)).", "Fato (N1).", "Fato [N1].", "Fato 【V】(N1)."]) assert.equal(go(t), one, t);
+  for (const t of ["Fato ([V](N1);\u200b[W](N2)).", "Fato [V](N1) [W](N2).", "Fato ([V](N1), [W](N2)).", "Fato ([V](N1) e [W](N2))."]) assert.equal(go(t), two, t);
+  assert.equal(go("Fato [site](https://falso.com/a)."), "Fato site.");
+  assert.equal(go("Fato [V](N9)."), "Fato.");
+});
+
+test("newsletter: item sem fonte some do resumo e da agenda", () => {
+  const set = new Set(codes.keys());
+  const t = dropUncited("## Resumo do dia\n- A [V](N1).\n- B.\n\n## Cripto\nTexto.\n\n## O que acompanhar\n- Decisão do FMI (citado nas manchetes).\n- C [V](N9).", set);
+  assert.ok(t.includes("- A") && !t.includes("- B") && t.includes("Texto.") && !t.includes("FMI") && !t.includes("- C"));
+  assert.match(t, /Sem eventos citados nas fontes de hoje\./);
+  assert.doesNotMatch(dropUncited("## O que acompanhar\n- D [V](N2).", set), /Sem eventos/);
 });

@@ -6,7 +6,7 @@ import { closeEdition, dailyConcept } from "@/lib/daily-concept";
 import { fmtPct } from "@/lib/format";
 import { getLiveSnapshot } from "@/lib/live-snapshot";
 import { fmtTape, type LiveSnapshot } from "@/lib/live-types";
-import { factCheck } from "@/lib/newsletter-check";
+import { dropUncited, factCheck, linkSources, plainText } from "@/lib/newsletter-check";
 import { getNews, NEWS_TOPICS, type NewsItem } from "@/lib/news";
 
 export type Newsletter = {
@@ -45,8 +45,8 @@ ajudarem (ex.: Selic, CDI, dólar, Ibovespa, variação de ativos do radar, taxa
 manchetes, escreva só: "Sem manchetes relevantes nas fontes hoje." e, se houver, comente os números de <dados>.
 
 ## O que acompanhar
-3 a 5 bullets com próximos passos citados nas próprias manchetes (votações, decisões, divulgações). Não invente datas
-nem eventos que não estejam nas manchetes; se não houver, escreva "Sem eventos citados nas fontes de hoje."
+3 a 5 bullets com próximos passos citados nas próprias manchetes (votações, decisões, divulgações). Cada bullet cita a
+manchete de onde saiu; bullet sem citação é apagado. Não invente datas nem eventos; se não houver, escreva "Sem eventos citados nas fontes de hoje."
 
 Regras obrigatórias:
 - Cite as fontes SEMPRE no formato [Veículo](N12), usando o código da manchete entre parênteses (o site troca pelo link).
@@ -57,6 +57,7 @@ Regras obrigatórias:
 - Use apenas fatos do título e do resumo das manchetes e números de <dados>. Não acrescente números, citações, nomes
   ou previsões que não estejam lá. Não acrescente cargos nem títulos a pessoas (ex.: "presidente", "ex-ministro")
   se a manchete não os trouxer. Se faltar contexto, diga só o que a manchete informa.
+- Não elogie nem critique ativos (ex.: "reforça a atratividade", "distribuição robusta").
 - Não faça recomendação de compra ou venda nem projeção de preço. Variação de preço não é recomendação.
 - Não repita o título da newsletter nem crie tabela com os números do painel (ele já é inserido pelo site).
 - Termine em "O que acompanhar": não escreva conceito, exemplo de cálculo nem aviso final.
@@ -174,39 +175,13 @@ async function generate(date: string): Promise<Newsletter> {
   let body = hasGroq() ? await generateGroq(prompt) : await generateAnthropic(prompt);
   if (!body) throw new Error("Newsletter vazia.");
 
-  const checked = factCheck(body, `${prompt}\n${marketPanel(snap)}`);
+  const checked = factCheck(plainText(body), `${prompt}\n${marketPanel(snap)}`);
   if (checked.removed) console.info(`Newsletter ${date}: ${checked.removed} frase(s) removida(s) pela checagem de números.`);
   body = checked.text;
 
-  // Troca os códigos de citação pelos links reais (aceita [Veículo](N12), 【Veículo】(N12), (N12) e [N12])
-  // e remove links que não vieram das manchetes. O nome do veículo vem sempre da própria manchete.
-  const cited = new Map<string, string>();
-  const link = (code: string) => {
-    const n = codes.get(code);
-    if (!n) return "";
-    cited.set(n.link, `${n.publisher}: ${n.title}`);
-    return ` ([${n.publisher}](${n.link}))`;
-  };
-  body = body
-    .replace(/\s*(?:\[[^\]\n]{1,60}\]|【[^】\n]{1,60}】)\s*\(\s*\[?(N\d+)\]?\s*\)/g, (_m, code: string) => link(code))
-    .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, (m, label: string, url: string) =>
-      headlines.some((n) => n.link === url) ? m : label,
-    )
-    .replace(/\s*[(\[【]\s*(N\d+)\s*[)\]】]/g, (_m, code: string) => link(code))
-    .replace(/\)\)\s*\(\[/g, "), [")
-    .replace(/\)\)\s*([.,;])/g, "))$1")
-    .replace(/^#\s.*\n+/, "")
-    // Fórmulas em LaTeX viram texto simples
-    .replace(/^\s*\\?[[\]]\s*$/gm, "")
-    .replace(/\\times/g, "×")
-    .replace(/\\frac\{([^}]*)\}\{([^}]*)\}/g, "$1 / $2")
-    .replace(/\\[ ,;]/g, " ")
-    // Junta fontes repetidas na mesma citação: ([A](x), [A](x), [B](y)) -> ([A](x), [B](y))
-    .replace(/\)\),\s*\(\[/g, "), [")
-    .replace(/\((\[[^\]]+\]\([^)]+\)(?:,\s*\[[^\]]+\]\([^)]+\))+)\)/g, (_m, group: string) => {
-      const parts = group.match(/\[[^\]]+\]\([^)]+\)/g) ?? [];
-      return `(${[...new Set(parts)].join(", ")})`;
-    });
+  const linked = linkSources(dropUncited(body, new Set(codes.keys())), codes);
+  const cited = linked.cited;
+  body = linked.text;
 
   // O conceito do dia e suas contas são do site, nunca da IA
   const rate = (k: string) => {
@@ -243,7 +218,7 @@ export function getDailyNewsletter(date = todayKeyBR()): Promise<Newsletter> {
   if (Date.now() - lastFailure < FAILURE_COOLDOWN_MS) {
     return Promise.reject(new Error("Geração da newsletter em espera após falha recente."));
   }
-  const p = unstable_cache(() => generate(date), ["monixing-newsletter-v6", date], {
+  const p = unstable_cache(() => generate(date), ["monixing-newsletter-v7", date], {
     revalidate: 60 * 60 * 24,
     tags: ["newsletter"],
   })()
