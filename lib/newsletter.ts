@@ -57,6 +57,9 @@ Regras obrigatórias:
 - Use apenas fatos do título e do resumo das manchetes e números de <dados>. Não acrescente números, citações, nomes
   ou previsões que não estejam lá. Não acrescente cargos nem títulos a pessoas (ex.: "presidente", "ex-ministro")
   se a manchete não os trouxer. Se faltar contexto, diga só o que a manchete informa.
+- Variação nominal não é real: só escreva "em termos reais" junto do número que a fonte chama de real. Se ela compara
+  o número com a inflação, mantenha a comparação.
+- A citação vai no fim da frase, nunca no meio ("citado em..."). Não escreva o horário dos dados.
 - Não interprete: nada de "o que pode...", "reforçando...", "indicando...". Não elogie nem critique ativos.
 - Não transforme possibilidade em fato ("pode subir" não é "vai subir"). Não abra siglas: escreva como na manchete.
 - Nomes próprios que não estejam nas manchetes ou nos dados também fazem a frase ser apagada.
@@ -167,7 +170,7 @@ async function generate(date: string): Promise<Newsletter> {
 
   const headlinesBlock = headlines.length
     ? headlines
-        .map((n, i) => `[N${i + 1}] ${n.publisher} | ${TOPIC_SECTION[n.topic] ?? n.topic} | ${hhmm(n.publishedAt)} | ${n.title}${n.summary ? ` — ${n.summary.slice(0, 170)}` : ""}`)
+        .map((n, i) => `[N${i + 1}] ${n.publisher} | ${TOPIC_SECTION[n.topic] ?? n.topic} | ${hhmm(n.publishedAt)} | ${n.title}${n.summary ? ` — ${n.summary}` : ""}`)
         .join("\n")
     : "Manchetes indisponíveis hoje: nas seções de notícias escreva 'Notícias indisponíveis nas fontes hoje.'";
 
@@ -220,7 +223,7 @@ export function getDailyNewsletter(date = todayKeyBR()): Promise<Newsletter> {
   if (Date.now() - lastFailure < FAILURE_COOLDOWN_MS) {
     return Promise.reject(new Error("Geração da newsletter em espera após falha recente."));
   }
-  const p = unstable_cache(() => generate(date), ["monixing-newsletter-v9", date], {
+  const p = unstable_cache(() => generate(date), ["monixing-newsletter-v10", date], {
     revalidate: 60 * 60 * 24,
     tags: ["newsletter"],
   })()
