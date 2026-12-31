@@ -173,3 +173,12 @@ export function wholeSections(text: string): string | null {
   const parts = text.trim().split(/^(?=##\s)/m).filter((p) => p.startsWith("##")).slice(0, -1);
   return parts.length >= 5 ? parts.join("").trim() : null;
 }
+
+/** Acabamento aplicado na leitura: códigos soltos, citações coladas e "em termos reais" num número comparado com a inflação. */
+export function polish(markdown: string): string {
+  return markdown
+    .replace(/\s*\(N\d*\)/g, "")
+    .replace(/\)\)\s*;\s*\(\[/g, "), [")
+    // Variação real já desconta a inflação: se a frase a compara com a inflação, o número é nominal
+    .replace(/(\d\s*%)\s+em termos reais(?=,?\s+(?:abaixo|acima)\s+da\s+inflação)/gi, "$1");
+}

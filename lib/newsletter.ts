@@ -6,7 +6,7 @@ import { closeEdition, dailyConcept } from "@/lib/daily-concept";
 import { fmtPct } from "@/lib/format";
 import { getLiveSnapshot } from "@/lib/live-snapshot";
 import { fmtTape, type LiveSnapshot } from "@/lib/live-types";
-import { dropUncited, factCheck, isExplainer, linkSources, plainText, wholeSections } from "@/lib/newsletter-check";
+import { dropUncited, factCheck, isExplainer, linkSources, plainText, polish, wholeSections } from "@/lib/newsletter-check";
 import { getNews, NEWS_TOPICS, type NewsItem } from "@/lib/news";
 
 export type Newsletter = {
@@ -235,6 +235,7 @@ export function getDailyNewsletter(date = todayKeyBR()): Promise<Newsletter> {
     revalidate: 60 * 60 * 24,
     tags: ["newsletter"],
   })()
+    .then((n) => ({ ...n, markdown: polish(n.markdown) }))
     .catch((err) => {
       lastFailure = Date.now();
       throw err;

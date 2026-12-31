@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { CONCEPTS, closeEdition, dailyConcept } from "../lib/daily-concept";
-import { dropUncited, factCheck, isExplainer, linkSources, plainText, trimOpinion, wholeSections } from "../lib/newsletter-check";
+import { dropUncited, factCheck, isExplainer, linkSources, plainText, polish, trimOpinion, wholeSections } from "../lib/newsletter-check";
 
 const rates = { cdi: 0.1365, ipca: 0.0482 };
 const get = (id: string) => CONCEPTS.find((c) => c.id === id)!.text(rates)!.replace(/\u00a0/g, " ");
@@ -110,4 +110,10 @@ test("newsletter: resposta cortada aproveita só as seções completas", () => {
   assert.ok(cut?.endsWith("item 5.") && !cut.includes("S6"));
   assert.equal(wholeSections(sec(4)), null);
   assert.equal(wholeSections(""), null);
+});
+
+test("newsletter: acabamento na leitura", () => {
+  assert.equal(polish("Ticket subiu 0,5 % em termos reais, abaixo da inflação de 5,08 %."), "Ticket subiu 0,5 %, abaixo da inflação de 5,08 %.");
+  assert.equal(polish("Queda de 4,4% em termos reais."), "Queda de 4,4% em termos reais.");
+  assert.equal(polish("Vale caiu(N). Fato ([A](https://x.com/1)); ([B](https://x.com/2))."), "Vale caiu. Fato ([A](https://x.com/1), [B](https://x.com/2)).");
 });
