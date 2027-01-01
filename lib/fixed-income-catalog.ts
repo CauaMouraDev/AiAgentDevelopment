@@ -211,7 +211,7 @@ export async function getFixedIncomeCatalog(): Promise<FixedIncomeCatalog> {
       rateLabel = `IPCA + ${pct(o.rate)}%`;
       gross = ipca === null ? null : ((1 + o.rate / 100) * (1 + ipca / 100) - 1) * 100;
     }
-    // Lei 15.588/2026: LCI/LCA/CRI/CRA emitidas a partir de 2027 pagam 5% (sem data de emissão, vale a da referência da oferta).
+    // Lei 15.588/2026: LCI/LCA/CRI/CRA/LIG emitidas ou integralizadas a partir de 2027 pagam 5% (sem data de emissão, vale a da referência da oferta).
     const five = o.taxExempt && ir5Alcanca(o.kind) ? ir5Rate(o.issueDate ?? o.referenceDate) : 0;
     const net = gross === null ? null : netOf(gross, years, o.taxExempt, five ? five : undefined);
     rows.push({
@@ -248,7 +248,7 @@ export async function getFixedIncomeCatalog(): Promise<FixedIncomeCatalog> {
     unavailable,
     assumptions: [
       "Rentabilidades estimadas supondo que Selic, CDI e IPCA (acumulado em 12 meses) fiquem constantes até o vencimento. São premissas, não previsões.",
-      "Líquido = após IR da tabela regressiva pelo prazo até o vencimento. Debêntures incentivadas e poupança não pagam IR para pessoa física; LCI, LCA, CRI e CRA são isentas se emitidas até 31/12/2026 e pagam 5% se emitidas a partir de 1º/01/2027 (Lei 15.588/2026).",
+      "Líquido = após IR da tabela regressiva pelo prazo até o vencimento. Debêntures incentivadas e poupança não pagam IR para pessoa física; LCI, LCA, CRI, CRA e LIG são isentas se emitidas e integralizadas até 31/12/2026 e pagam 5% se emitidas ou integralizadas a partir de 1º/01/2027 (Lei 15.588/2026).",
       "Não considera taxa de custódia da B3 no Tesouro Direto (0,20% a.a. sobre o que passar de R$ 10 mil no Tesouro Selic, e sobre todo o valor nos demais títulos), IOF em resgates antes de 30 dias nem marcação a mercado em vendas antecipadas.",
       "Títulos IGP-M+ não têm rentabilidade estimada por falta de uma projeção oficial do IGP-M nesta página.",
       "Renda+ e Educa+: a data exibida é o fim dos pagamentos mensais; os pagamentos começam antes (ver regras de cada título).",

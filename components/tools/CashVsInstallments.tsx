@@ -268,7 +268,7 @@ export function CashVsInstallmentsTool({ cdi, ipca, cdiLive, cdiDate, id = "avis
             {tie ? "Dá praticamente no mesmo: escolha pelo que for mais confortável para o seu caixa."
               : parcWins ? <>Reservando {R$(d.cash)} hoje e pagando as parcelas com esse dinheiro aplicado, ainda sobram <strong>{R$(Math.max(0, d.finalSurplus))}</strong> em {dmy(d.lastDate)}. Só vale se o dinheiro ficar guardado até a última parcela.</>
                 : <>O desconto {kind === "com" ? "e os juros da loja pesam" : "pesa"} mais que o rendimento: parcelar equivale a pagar <strong>{pct(r.implied)} ao mês</strong>, e a aplicação rende {pct(r.netMonthly)} ao mês líquido.</>}
-            {where === "lci" && " LCI e LCA novas têm prazo mínimo de 6 meses (CMN, desde ago/2025): só funcionam se o dinheiro puder ficar parado nesse prazo. As emitidas a partir de 1º/01/2027 pagam 5% de IR (Lei 15.588/2026), e a conta já considera isso pela data de hoje."}
+            {where === "lci" && " LCI e LCA novas têm prazo mínimo de 6 meses (CMN, desde ago/2025): só funcionam se o dinheiro puder ficar parado nesse prazo. As emitidas ou integralizadas a partir de 1º/01/2027 pagam 5% de IR (Lei 15.588/2026), e a conta já considera isso pela data de hoje."}
           </p>
 
           <div className="duel-infl" aria-label="Efeito da inflação">

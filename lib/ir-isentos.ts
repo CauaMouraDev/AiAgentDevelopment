@@ -2,7 +2,7 @@
  * IR de 5% sobre títulos que eram isentos (Lei 15.588/2026, originada do PL 6.155/2026).
  *
  * Lei de 15/12/2026, sancionada sem vetos e publicada no Diário Oficial em 16/12/2026. Para pessoa física:
- * - LCI, LCA, CRI, CRA e LIG emitidos a partir de 1º/01/2027 pagam 5% de IR na fonte sobre o rendimento, em qualquer prazo;
+ * - LCI, LCA, CRI, CRA e LIG emitidos ou integralizados a partir de 1º/01/2027 pagam 5% de IR na fonte sobre o rendimento, em qualquer prazo;
  * - os emitidos e integralizados até 31/12/2026 seguem isentos até o vencimento, inclusive se vendidos no mercado secundário;
  * - debêntures incentivadas, poupança, LCD, CPR, CDCA e letra hipotecária continuam isentas;
  * - FIIs e Fiagros pagam 5% sobre o que ganham com esses títulos novos; os rendimentos distribuídos
@@ -20,17 +20,17 @@ export const IR5_INICIO = "2027-01-01";
 export const IR5_TIPOS = ["LCI", "LCA", "CRI", "CRA", "LIG"] as const;
 
 /** Uma linha, para rodapés e dicas. */
-export const IR5_CURTO = "LCI, LCA, CRI e CRA emitidas a partir de 1º/01/2027 pagam 5% de IR (Lei 15.588/2026); as emitidas até 31/12/2026 seguem isentas";
+export const IR5_CURTO = "LCI, LCA, CRI, CRA e LIG emitidas ou integralizadas a partir de 1º/01/2027 pagam 5% de IR (Lei 15.588/2026); as emitidas e integralizadas até 31/12/2026 seguem isentas";
 
 /** Explicação completa, para glossário, guias e o FinAgent. */
 export const IR5_LONGO =
-  "A Lei 15.588/2026, publicada em 16/12/2026, cria IR de 5% na fonte, em qualquer prazo, sobre o rendimento de LCI, LCA, CRI, CRA e LIG emitidas a partir de 1º/01/2027. " +
+  "A Lei 15.588/2026, publicada em 16/12/2026, cria IR de 5% na fonte, em qualquer prazo, sobre o rendimento de LCI, LCA, CRI, CRA e LIG emitidas ou integralizadas a partir de 1º/01/2027. " +
   "Os títulos emitidos e integralizados até 31/12/2026 continuam isentos até o vencimento, mesmo se vendidos no mercado secundário. " +
   "Debêntures incentivadas e poupança seguem isentas.";
 
 /** Efeito nos fundos imobiliários e Fiagros. */
 export const IR5_FII =
-  "Pela Lei 15.588/2026, FIIs e Fiagros pagam 5% sobre o que ganham com LCI, LCA, CRI e CRA emitidos a partir de 2027, o que reduz um pouco a renda dos fundos de papel; os rendimentos distribuídos ao cotista pessoa física seguem isentos nas regras atuais.";
+  "Pela Lei 15.588/2026, FIIs e Fiagros pagam 5% sobre o que ganham com LCI, LCA, CRI, CRA e LIG emitidos ou integralizados a partir de 2027, o que reduz um pouco a renda dos fundos de papel; os rendimentos distribuídos ao cotista pessoa física seguem isentos nas regras atuais.";
 
 const isoDay = (d: Date) => new Date(d.getTime() - 3 * 3600e3).toISOString().slice(0, 10); // dia em Brasília
 

@@ -79,8 +79,8 @@ export function CompoundSimulator({ defaultRate, defaultInflation, rateSource }:
           <div className="field"><label htmlFor="cs-t">Imposto de renda</label>
             <select id="cs-t" value={tax} onChange={(e) => setTax(e.target.value as "regressivo" | "isento" | "isento2027")}>
               <option value="regressivo">Tabela regressiva</option>
-              <option value="isento">LCI/LCA emitida até 31/12/2026 (isenta)</option>
-              <option value="isento2027">LCI/LCA emitida a partir de 2027 (IR de 5%)</option>
+              <option value="isento">LCI/LCA emitida e integralizada até 31/12/2026 (isenta)</option>
+              <option value="isento2027">LCI/LCA emitida ou integralizada a partir de 2027 (IR de 5%)</option>
             </select></div>
         </div>
         <p className="dim">{rateSource}</p>

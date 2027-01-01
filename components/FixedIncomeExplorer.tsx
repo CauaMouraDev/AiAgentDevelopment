@@ -263,7 +263,7 @@ function OfferSimulator({ cdi, ipca }: { cdi: number | null; ipca: number | null
     base === null ? null : indexer === "CDI" ? cdiPctAnnual(base / 100, rate / 100) * 100 : indexer === "IPCA+" ? ((1 + rate / 100) * (1 + base / 100) - 1) * 100 : rate;
   const days = Math.round(years * 365);
   const regIr = irRate(days) * 100;
-  const ir = taxMode === "isento" ? 0 : taxMode === "isento2027" ? 5 : regIr; // Lei 15.588/2026: 5% para LCI/LCA/CRI/CRA emitidas a partir de 2027
+  const ir = taxMode === "isento" ? 0 : taxMode === "isento2027" ? 5 : regIr; // Lei 15.588/2026: 5% para LCI/LCA/CRI/CRA/LIG emitidas ou integralizadas a partir de 2027
   // Mesmo motor das ferramentas: IOF (se < 30 dias) e IR sobre o rendimento, nunca sobre o capital
   const net = gross === null ? null : (Math.pow(1 + netYield(Math.pow(1 + gross / 100, years) - 1, days, exempt ? ir / 100 : undefined, !exempt).net, 1 / years) - 1) * 100;
   const real = net === null || ipca === null ? null : ((1 + net / 100) / (1 + ipca / 100) - 1) * 100;
@@ -303,8 +303,8 @@ function OfferSimulator({ cdi, ipca }: { cdi: number | null; ipca: number | null
           <label htmlFor="os-ir">Imposto de renda</label>
           <select id="os-ir" value={taxMode} onChange={(e) => setTaxMode(e.target.value as typeof taxMode)}>
             <option value="tributado">Tributado (CDB, LC, debênture)</option>
-            <option value="isento">Isento (LCI, LCA, CRI, CRA emitidos até 2026; incentivada)</option>
-            <option value="isento2027">IR de 5% (LCI, LCA, CRI, CRA emitidos a partir de 2027)</option>
+            <option value="isento">Isento (LCI, LCA, CRI, CRA, LIG emitidos e integralizados até 2026; incentivada)</option>
+            <option value="isento2027">IR de 5% (LCI, LCA, CRI, CRA, LIG emitidos ou integralizados a partir de 2027)</option>
           </select>
         </div>
       </div>
@@ -318,7 +318,7 @@ function OfferSimulator({ cdi, ipca }: { cdi: number | null; ipca: number | null
           <div className="stat">
             <div className="stat-label">{exempt ? "Equivale a um CDB de" : "Equivale a uma LCI/LCA isenta de"}</div>
             <div className="stat-value" style={{ fontSize: "1.4rem" }}>{equivalent === null ? "—" : `${fmtPct(equivalent).replace(",00", "")} do CDI`}</div>
-            {equivalent2027 !== null && <div className="stat-foot">ou {fmtPct(equivalent2027).replace(",00", "")} do CDI numa emitida a partir de 2027 (IR de 5%)</div>}
+            {equivalent2027 !== null && <div className="stat-foot">ou {fmtPct(equivalent2027).replace(",00", "")} do CDI numa emitida ou integralizada a partir de 2027 (IR de 5%)</div>}
           </div>
         </div>
       )}

@@ -164,9 +164,9 @@ posterior, confirme com web_search e cite a fonte):
 - Renda fixa tributada (CDB, Tesouro, debêntures comuns): IR regressivo de 22,5% (até 180 dias), 20% (181 a 360),
   17,5% (361 a 720) e 15% (acima de 720) sobre o rendimento; IOF regressivo só nos primeiros 30 dias.
 - Debêntures incentivadas e poupança: isentas de IR para pessoa física. LCI, LCA, CRI, CRA e LIG: isentas para pessoa
-  física quando emitidas até 31/12/2026 (seguem isentas até o vencimento, inclusive no mercado secundário). A Lei
+  física quando emitidas e integralizadas até 31/12/2026 (seguem isentas até o vencimento, inclusive no mercado secundário). A Lei
   15.588/2026, sancionada sem vetos em 15/12/2026 e publicada em 16/12/2026 (origem: PL 6.155/2026), criou IR de 5% na fonte, em
-  qualquer prazo, para os emitidos a partir de 1º/01/2027. FIIs e Fiagros pagam 5% sobre o que ganham com esses títulos
+  qualquer prazo, para os emitidos ou integralizados a partir de 1º/01/2027. FIIs e Fiagros pagam 5% sobre o que ganham com esses títulos
   novos; o rendimento distribuído ao cotista pessoa física segue isento. A Receita ainda vai regulamentar a retenção.
   Ao comparar, use a data de emissão e a ferramenta compare_fixed_income. A equivalência CDB × LCI se calcula pelos
   rendimentos LÍQUIDOS após a capitalização diária do CDI (ex.: LCI 90% do CDI, CDI 13,65%, 1 ano → CDB de 107,83%,
@@ -231,7 +231,7 @@ diga isso e não estime. Para montar carteira, pergunte objetivo, prazo, reserva
 REGRAS VIGENTES (dez/2026):
 - IR da renda fixa por dias corridos: até 180 = 22,5%; 181 a 360 = 20%; 361 a 720 = 17,5%; acima de 720 = 15%. IOF só nos primeiros 30 dias.
 - Debêntures incentivadas e poupança: isentas para pessoa física. LCI, LCA, CRI, CRA e LIG: isentas se emitidas até
-  31/12/2026; as emitidas a partir de 1º/01/2027 pagam 5% de IR na fonte (Lei 15.588/2026, publicada em 16/12/2026).
+  31/12/2026; as emitidas ou integralizadas a partir de 1º/01/2027 pagam 5% de IR na fonte (Lei 15.588/2026, publicada em 16/12/2026).
 - Prazo mínimo de LCI/LCA: 6 meses (pós ou prefixadas); 36 meses (LCI) e 12 meses (LCA) se atreladas a índice de preços.
 - Ações: 15% sobre o lucro, isenção em vendas de até R$ 20 mil/mês (não vale para ETFs, FIIs nem day trade); day trade 20%.
 - Prejuízo na bolsa compensa lucro dos meses seguintes, sem prazo, só dentro do mesmo grupo: operações comuns, day trade ou FII/Fiagro. Lucro isento em ações não gasta prejuízo. DARF 6015 até o último dia útil do mês seguinte; abaixo de R$ 10 acumula. Para apurar, indique [IR de ações e FIIs](/ferramentas#ir-bolsa).

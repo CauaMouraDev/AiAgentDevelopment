@@ -58,11 +58,11 @@ export const isRV = (k: Kind) => k === "acao" || k === "fii" || k === "etf" || k
 export const isRF = (k: Kind) => KINDS.find((x) => x.k === k)?.group === "rf";
 /** Produtos bancários cobertos pelo FGC (até R$ 250 mil por CPF por instituição). */
 export const FGC_KINDS: Kind[] = ["cdb", "lci", "lca", "lc"];
-/** Tipos que eram isentos de IR para pessoa física (LCI/LCA/CRI/CRA emitidas a partir de 2027 pagam 5%). */
+/** Tipos que eram isentos de IR para pessoa física (LCI/LCA/CRI/CRA/LIG emitidas ou integralizadas a partir de 2027 pagam 5%). */
 const exemptKind = (h: Pick<Holding, "kind" | "incentivada">) => ["lci", "lca", "cri", "cra", "poupanca"].includes(h.kind) || (h.kind === "debenture" && !!h.incentivada);
 /**
  * Alíquota fixa de IR da posição, ou null quando segue a tabela regressiva.
- * Lei 15.588/2026: LCI, LCA, CRI e CRA emitidas a partir de 1º/01/2027 pagam 5%. A data da aplicação faz as vezes
+ * Lei 15.588/2026: LCI, LCA, CRI, CRA e LIG emitidas ou integralizadas a partir de 1º/01/2027 pagam 5%. A data da aplicação faz as vezes
  * da data de emissão (compra no secundário de um título antigo segue isenta, mas a carteira não sabe a emissão).
  */
 export function fixedTaxRate(h: Pick<Holding, "kind" | "incentivada"> & { buyDate?: string | null }, today = new Date()): number | null {
@@ -554,9 +554,9 @@ export function reinvestOptions(h: Holding, horizonDays: number, tesouro: Tesour
   }
   // Mesma linha do título que vence: a taxa mínima que uma nova oferta precisa ter para valer a pena
   const best = opts.reduce((m, o) => Math.max(m, o.net), 0);
-  // Lei 15.588/2026: IR de 5% para LCI/LCA/CRI/CRA emitidas a partir de 2027. Reinvestir no vencimento = título novo.
+  // Lei 15.588/2026: IR de 5% para LCI/LCA/CRI/CRA/LIG emitidas ou integralizadas a partir de 2027. Reinvestir no vencimento = título novo.
   const from2027 = (h.maturity ? new Date(h.maturity) : today) >= new Date("2027-01-01T00:00:00");
-  const plNote = (net: number) => from2027 ? ` Atenção: uma nova emitida a partir de 2027 paga 5% de IR (Lei 15.588/2026), e o líquido cai para cerca de ${(net * 95).toFixed(2).replace(".", ",")}% a.a.` : "";
+  const plNote = (net: number) => from2027 ? ` Atenção: uma nova emitida ou integralizada a partir de 2027 paga 5% de IR (Lei 15.588/2026), e o líquido cai para cerca de ${(net * 95).toFixed(2).replace(".", ",")}% a.a.` : "";
   if (h.indexer === "cdi" && h.rate) {
     // A reinvestida é um título novo, emitido no vencimento da atual.
     const newRate = fixedTaxRate({ kind: h.kind, incentivada: h.incentivada, buyDate: (h.maturity ?? isoToday(today)) });
@@ -567,14 +567,14 @@ export function reinvestOptions(h: Holding, horizonDays: number, tesouro: Tesour
       gross: cdiPctAnnual(cdi, h.rate / 100), net: cur,
       note: free ? `Isento de IR. Um CDB precisaria pagar ${(cdiPctFor(cdi, cur / (1 - ir)) * 100).toFixed(1).replace(".", ",")}% do CDI para empatar.${plNote(cur)}`
         : five ? `Emitida a partir de 2027, paga 5% de IR (Lei 15.588/2026). Um CDB empata pagando ${(cdiPctFor(cdi, cur / (1 - ir)) * 100).toFixed(1).replace(".", ",")}% do CDI.`
-        : from2027 ? `Uma LCI ou LCA emitida a partir de 2027 (IR de 5%) empata pagando ${(cdiPctFor(cdi, cur / (1 - IR5)) * 100).toFixed(1).replace(".", ",")}% do CDI` : `Uma LCI ou LCA empata pagando ${(cdiPctFor(cdi, cur) * 100).toFixed(1).replace(".", ",")}% do CDI`,
+        : from2027 ? `Uma LCI ou LCA emitida ou integralizada a partir de 2027 (IR de 5%) empata pagando ${(cdiPctFor(cdi, cur / (1 - IR5)) * 100).toFixed(1).replace(".", ",")}% do CDI` : `Uma LCI ou LCA empata pagando ${(cdiPctFor(cdi, cur) * 100).toFixed(1).replace(".", ",")}% do CDI`,
       line: true,
     });
   }
   if (best > 0) {
     const cdbMin = cdiPctFor(cdi, best / (1 - ir)) * 100, lciMin = cdiPctFor(cdi, best) * 100;
     opts.push({ id: "alvo", title: "Alvo mínimo para ofertas de banco", where: "Seus bancos e corretoras", rateText: `CDB ≥ ${cdbMin.toFixed(0)}% · LCI/LCA ≥ ${lciMin.toFixed(0)}% do CDI`, gross: best / (1 - ir), net: best,
-      note: `Abaixo disso, o Tesouro rende mais líquido no mesmo prazo, com risco soberano.${from2027 ? ` LCI/LCA emitidas a partir de 2027 pagam 5% de IR (Lei 15.588/2026) e precisam de ${(lciMin / 0.95).toFixed(0)}% do CDI.` : ""}`, line: false });
+      note: `Abaixo disso, o Tesouro rende mais líquido no mesmo prazo, com risco soberano.${from2027 ? ` LCI/LCA emitidas ou integralizadas a partir de 2027 pagam 5% de IR (Lei 15.588/2026) e precisam de ${(lciMin / 0.95).toFixed(0)}% do CDI.` : ""}`, line: false });
   }
   return opts.sort((a, b) => b.net - a.net);
 }

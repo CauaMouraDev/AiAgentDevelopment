@@ -50,7 +50,7 @@ export function FixedIncomeTool({ cdi, ipca }: Rates) {
   return (
     <Tool id="renda-fixa" title="CDB × LCI/LCA" tag="Renda fixa"
       intro={pro ? "Rendimento líquido com IR regressivo e IOF, gross-up, taxa real e inflação implícita entre prefixado e IPCA+." : "Descubra se vale mais um CDB (paga IR) ou uma LCI/LCA (isenta até 2026, 5% de IR a partir de 2027) para o seu prazo."}
-      foot={<>CDI {pct(cdiIn / 100)} (BCB) · IR {pct(r.ir, 1)} para {days} dias · LCI/LCA têm prazo mínimo de 6 meses (CMN 5.215/2025) e são isentas só para pessoa física; as emitidas a partir de 1º/01/2027 pagam IR de 5% (Lei 15.588/2026)</>}>
+      foot={<>CDI {pct(cdiIn / 100)} (BCB) · IR {pct(r.ir, 1)} para {days} dias · LCI/LCA têm prazo mínimo de 6 meses (CMN 5.215/2025) e são isentas só para pessoa física; as emitidas ou integralizadas a partir de 1º/01/2027 pagam IR de 5% (Lei 15.588/2026)</>}>
       <div className="tool-grid">
         <Field label="Valor investido" prefix="R$" value={amount} onChange={setAmount} step={1000} />
         <Field label="Prazo" suffix="dias" value={days} onChange={(v) => setDays(Math.max(1, Math.round(v)))} step={30} min={1} max={3650} />

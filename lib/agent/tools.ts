@@ -135,7 +135,7 @@ export const CLIENT_TOOLS: Anthropic.Beta.BetaTool[] = [
         tributacao: {
           type: "string",
           enum: ["regressivo", "isento", "aliquota_fixa"],
-          description: "regressivo = tabela da renda fixa; isento = LCI/LCA/CRI/CRA emitidas até 31/12/2026, debêntures incentivadas e poupança; aliquota_fixa = informe aliquota_fixa_percentual (use 5 para LCI/LCA/CRI/CRA emitidas a partir de 1º/01/2027, Lei 15.588/2026)",
+          description: "regressivo = tabela da renda fixa; isento = LCI/LCA/CRI/CRA/LIG emitidas e integralizadas até 31/12/2026, debêntures incentivadas e poupança; aliquota_fixa = informe aliquota_fixa_percentual (use 5 para LCI/LCA/CRI/CRA/LIG emitidas ou integralizadas a partir de 1º/01/2027, Lei 15.588/2026)",
         },
         aliquota_fixa_percentual: { type: "number", description: "Alíquota de IR sobre o lucro em %, só com aliquota_fixa" },
       },
@@ -167,7 +167,7 @@ export const CLIENT_TOOLS: Anthropic.Beta.BetaTool[] = [
         tributacao: {
           type: "string",
           enum: ["regressivo", "isento", "aliquota_fixa"],
-          description: "regressivo = CDB/LC/RDB; isento = LCI/LCA emitidas até 31/12/2026; aliquota_fixa com 5 = LCI/LCA emitidas a partir de 1º/01/2027 (Lei 15.588/2026)",
+          description: "regressivo = CDB/LC/RDB; isento = LCI/LCA emitidas e integralizadas até 31/12/2026; aliquota_fixa com 5 = LCI/LCA emitidas ou integralizadas a partir de 1º/01/2027 (Lei 15.588/2026)",
         },
         aliquota_fixa_percentual: { type: "number", description: "Só com aliquota_fixa" },
         convencao: {
@@ -210,7 +210,7 @@ export const CLIENT_TOOLS: Anthropic.Beta.BetaTool[] = [
               },
               emitido_a_partir_de_2027: {
                 type: "boolean",
-                description: "Só para LCI, LCA, CRI e CRA com isento_ir true: true se a emissão é de 1º/01/2027 em diante, que paga IR de 5% (Lei 15.588/2026)",
+                description: "Só para LCI, LCA, CRI, CRA e LIG com isento_ir true: true se a emissão ou a aplicação (integralização) é de 1º/01/2027 em diante, que paga IR de 5% (Lei 15.588/2026)",
               },
             },
             required: ["nome", "tipo", "taxa_percentual", "isento_ir"],

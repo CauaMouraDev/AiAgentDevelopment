@@ -28,7 +28,7 @@ export type DatedInput = {
   /** CDI anual (fração) e % do CDI da aplicação (1 = 100%). */
   cdi: number;
   cdiPct: number;
-  /** Alíquota fixa de IR (0 = isento; 0,05 = LCI/LCA emitida a partir de 2027). Ausente = tabela regressiva. */
+  /** Alíquota fixa de IR (0 = isento; 0,05 = LCI/LCA emitida ou integralizada a partir de 2027). Ausente = tabela regressiva. */
   irFixed?: number;
   /** Aplica IOF regressivo em resgates com menos de 30 dias (não se aplica a LCI/LCA). */
   iof?: boolean;

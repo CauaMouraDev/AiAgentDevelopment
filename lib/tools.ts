@@ -14,7 +14,7 @@ export { iofRate, irRate };
 
 export type RFRow = { name: string; gross: number; iof: number; ir: number; net: number; netAnnual: number; realAnnual: number };
 
-/** Compara CDB (tributado) e LCI/LCA (isenta até 2026; 5% se emitida a partir de 2027) indexados ao CDI. */
+/** Compara CDB (tributado) e LCI/LCA (isenta até 2026; 5% se emitida ou integralizada a partir de 2027) indexados ao CDI. */
 export function compareFixedIncome(p: { amount: number; days: number; cdi: number; cdbPct: number; lciPct: number; ipca: number; /** IR da LCI/LCA: 0 (emitida até 2026) ou 0,05 (a partir de 2027, Lei 15.588/2026) */ lciTax?: number }) {
   const t = Math.max(1, p.days) / 365;
   const lciTax = p.lciTax ?? 0;

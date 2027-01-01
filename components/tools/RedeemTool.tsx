@@ -61,7 +61,7 @@ export function RedeemTool({ cdi }: { cdi: number }) {
       intro={pro
         ? "Cada aporte é um lote com custo e prazo próprios. IR e IOF incidem só sobre o rendimento da parte resgatada de cada lote, pela idade dele; a parte que fica leva o custo proporcional. Inclui a taxa de empate resolvida numericamente."
         : "Quanto sai de imposto se você resgatar parte de uma aplicação que recebeu vários depósitos? Cada depósito tem o próprio prazo, então paga a própria alíquota."}
-      foot={<>CDI de {num(cdiIn, 2)}% a.a. constante no período (para datas passadas, o valor real depende do CDI de cada dia) · dias úteis com feriados nacionais · IR regressivo e IOF por dias corridos de cada lote · {product === "lci27" ? `IR de 5% (${IR5_LEI})` : product === "lci26" ? "LCI/LCA de pessoa física emitida até 31/12/2026: isenta" : "CDB: IOF até 29 dias"} · confira no contrato a ordem de resgate do emissor</>}>
+      foot={<>CDI de {num(cdiIn, 2)}% a.a. constante no período (para datas passadas, o valor real depende do CDI de cada dia) · dias úteis com feriados nacionais · IR regressivo e IOF por dias corridos de cada lote · {product === "lci27" ? `IR de 5% (${IR5_LEI})` : product === "lci26" ? "LCI/LCA de pessoa física emitida e integralizada até 31/12/2026: isenta" : "CDB: IOF até 29 dias"} · confira no contrato a ordem de resgate do emissor</>}>
       <div className="dd-fields">
         {lots.map((l, i) => (
           <div key={i} className="rd-lot">

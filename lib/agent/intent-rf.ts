@@ -66,8 +66,8 @@ export function parseRFQuestion(text: string, opts: { lciTax?: number } = {}): R
   const tax: RFTax = !exempt ? { regime: "regressivo" } : lciTax > 0 ? { regime: "fixo", rate: lciTax } : { regime: "isento" };
   const taxNote = exempt
     ? lciTax > 0
-      ? `${product} emitida a partir de 1º/01/2027: IR de 5% (Lei 15.588/2026).`
-      : `${product} emitida até 31/12/2026, isenta de IR para pessoa física; as emitidas a partir de 1º/01/2027 pagam 5% (Lei 15.588/2026).`
+      ? `${product} emitida ou integralizada a partir de 1º/01/2027: IR de 5% (Lei 15.588/2026).`
+      : `${product} emitida e integralizada até 31/12/2026, isenta de IR para pessoa física; as emitidas ou integralizadas a partir de 1º/01/2027 pagam 5% (Lei 15.588/2026).`
     : null;
   return { principal, term: { unit, n } as RFTerm, indexer, product, tax, taxNote };
 }
